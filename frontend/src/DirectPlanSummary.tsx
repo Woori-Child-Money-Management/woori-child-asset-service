@@ -1,0 +1,207 @@
+import {
+  AccentTitle,
+  BigNumber,
+  Button,
+  Card,
+  KeyValueRow,
+  Pill,
+  ProductRow,
+} from "./components";
+import { duration, isMember, memberLabel, money, type Parent, type Portfolio } from "./model";
+import type { FlowProps } from "./Registration";
+import { directCatalog } from "./plan-catalog";
+import { currentDesign, designFromPortfolio, wonAmount } from "./plan-calculations";
+import { BudgetChart, ForecastChart } from "./DirectCharts";
+
+export default function DirectPlanSummary({
+  s,
+  update,
+  go,
+  footer,
+  save,
+  saving,
+  portfolio: p,
+}: FlowProps & { save: () => void; saving: boolean; portfolio: Portfolio }) {
+  const saved = s.screen === "dashboard",
+    snapshot = p.design!;
+  const goal = saved ? s.savedPlan!.goal : s.goal,
+    child = saved ? s.savedPlan!.child : s.child;
+  const redesign =
+    !saved &&
+    !!s.savedPlan &&
+    !!s.replanDraft &&
+    !s.resolvedSurplusEvents?.includes(s.replanDraft.eventId);
+  const before = redesign ? s.savedPlan!.portfolio : null;
+  return (
+    <>
+      <div className="flow-head">
+        <Pill tone="outline">{saved ? "확정한 계획 · 모의 저장" : "확정 전 · 최종 확인"}</Pill>
+        <AccentTitle lines={["아이를 위한 계획을", "한눈에 살펴보세요"]} />
+        <p className="flow-lead">목표·예산·상품·예상 결과를 확인한 뒤 모의 저장해요.</p>
+      </div>
+      <Card className="flow-card plan-summary">
+        <div className="flow-card-head">
+          <span>
+            {child.name}의 {goal.name}
+          </span>
+          <Pill tone="sky">{saved ? "모의 저장됨" : "저장 전"}</Pill>
+        </div>
+        <BigNumber
+          size="display"
+          value={(goal.amount / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}
+          unit={`만 원 · ${duration(p.months)}`}
+        />
+        <div className="home-rows">
+          <KeyValueRow label="설정 월 예산" value={wonAmount(snapshot.budget)} />
+          <KeyValueRow label="월 적립·투자" value={money(p.investment)} />
+          <KeyValueRow label="월 보험료" value={money(p.premium)} />
+          <KeyValueRow label="신규 적립 기준" value="기존 자금 미합산" />
+          <KeyValueRow label="월 총부담" value={money(p.monthly)} className="is-total" />
+        </div>
+      </Card>
+      {before && (
+        <Card className="flow-card">
+          <div className="flow-card-head">
+            <strong className="flow-card-title">변경 전후 핵심 비교</strong>
+            <Pill tone="sky">계획 복사본</Pill>
+          </div>
+          <div className="home-rows">
+            <KeyValueRow
+              label="월 총 납입액"
+              value={`${money(before.monthly)} → ${money(p.monthly)}`}
+            />
+            <KeyValueRow
+              label="목표시점 예상 수령액"
+              value={`${money(before.result)} → ${money(p.result)}`}
+            />
+            <KeyValueRow
+              label="예상 수령액 증가분"
+              value={`+${money(Math.max(0, p.result - before.result))}`}
+              className="is-total"
+            />
+          </div>
+          <p className="flow-card-text">
+            실제 납입 실행 내역이 없어 납입 완료액은 0원, 남은 기간은 {duration(p.months)} 전체로
+            계산했어요. 기존 상품별 계산 가정은 그대로 적용했어요.
+          </p>
+        </Card>
+      )}
+      <BudgetChart amounts={p.amounts} budget={snapshot.budget} />
+      <div className="flow-subheading">
+        <h2>선택한 상품 구성</h2>
+        <Pill tone="white">읽기 전용</Pill>
+      </div>
+      <Card className="flow-card">
+        <div className="product-rows">
+          {snapshot.lines.map((line, i) => {
+            const product = directCatalog.find((item) => item.id === line.productId);
+            return (
+              <div className="plan-line" key={line.productId}>
+                <ProductRow
+                  color={
+                    [
+                      "var(--color-primary)",
+                      "var(--color-primary-mid)",
+                      "var(--color-level-below)",
+                      "var(--color-primary-soft)",
+                      "var(--color-primary-strong)",
+                    ][i % 5]
+                  }
+                  name={product?.name ?? line.productId}
+                  description={`납입기간 ${duration(line.months)}`}
+                  amount={wonAmount(line.monthly)}
+                  percent={`${(snapshot.budget ? (line.monthly / snapshot.budget) * 100 : 0).toFixed(1)}%`}
+                />
+                <KeyValueRow
+                  label={`목표시점 예상 ${product?.group === "보험" ? "환급금" : "수령액"}`}
+                  value={wonAmount(line.receipt)}
+                />
+                <details className="plan-line-details">
+                  <summary>상품별 계산 상세</summary>
+                  <p>
+                    목표일까지 납입 {product?.group === "보험" ? "보험료" : "원금"}{" "}
+                    {wonAmount(line.paid)}
+                  </p>
+                  {product?.group !== "보험" && (
+                    <p>
+                      예상 이자·평가손익 {wonAmount(line.gain)} · 예상 세금 {wonAmount(line.tax)}
+                    </p>
+                  )}
+                  <p>{line.timing}</p>
+                  <p>{line.assumption}</p>
+                </details>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+      <ForecastChart expected={p.result} target={goal.amount} />
+      <Card className="flow-card">
+        <div className="flow-card-head">
+          <strong className="flow-card-title">공동 승인</strong>
+          <Pill tone="outline">방식 검토 중</Pill>
+        </div>
+        <ul className="approval-rows">
+          {(["A", "B"] as Parent[])
+            .filter((parent) => isMember(s, parent))
+            .map((parent) => (
+              <li key={parent}>
+                <span className="home-avatar is-sky">
+                  {s.members[parent].role || s.members[parent].name.slice(0, 2) || parent}
+                </span>
+                <span>
+                  <strong>{memberLabel(s, parent)}</strong>
+                  <small>{saved ? "모의 저장 완료 · 실제 승인 아님" : "승인 기능 준비 중"}</small>
+                </span>
+              </li>
+            ))}
+        </ul>
+        <p className="flow-card-text">
+          모의 저장은 실제 상품 가입·납입·거래나 공동 승인 완료가 아니에요. 기존과 같이 공동 승인
+          정책은 미정으로 유지해요.
+        </p>
+      </Card>
+      <details className="flow-card flow-details">
+        <summary>저장할 계산 가정</summary>
+        {snapshot.assumptions.map((text) => (
+          <p key={text}>{text}</p>
+        ))}
+      </details>
+      <div className="flow-secondary">
+        <Button
+          variant="secondary"
+          onClick={() => {
+            if (redesign) {
+              go(s.replanDraft?.mode === "increase" ? "replan-compare" : "products");
+              return;
+            }
+            if (saved)
+              update({
+                goal: { ...goal },
+                planDesign: designFromPortfolio(p),
+                draftPortfolio: structuredClone(p),
+                amounts: p.amounts,
+                selected: p.productIds,
+              });
+            else update({ planDesign: currentDesign(s) });
+            go("products");
+          }}
+        >
+          {redesign ? "수정하기" : "3단계에서 상품 설계 수정하기"}
+        </Button>
+      </div>
+      {footer(
+        saved
+          ? "홈으로 돌아가기"
+          : saving
+            ? "계획 모의 저장 중…"
+            : redesign
+              ? "변경 계획 확인하고 저장"
+              : "이 계획으로 확정하기",
+        () => (saved ? go("home") : save()),
+        saving,
+        "저장 전 수정 내용은 홈의 기존 계획에 반영되지 않아요.",
+      )}
+    </>
+  );
+}

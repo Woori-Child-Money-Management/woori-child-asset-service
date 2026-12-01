@@ -1,122 +1,590 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Button, Icon, KeyValueRow, Notice } from "./components";
+import { duration, initialState, loadState, money, STORAGE_KEY, type Screen, type State } from "./model";
+import { applyDraftPatch, createSavedPlan, validPortfolio } from "./planning";
+import { createDemoState } from "./demo";
+import { mockApi, type AnalysisMode } from "./services";
+import Onboarding, { onboardingScreens } from "./Onboarding";
+import Registration from "./Registration";
+import Home from "./Home";
+import PlanFlow from "./PlanFlow";
+import ReplanFlow from "./ReplanFlow";
+import { finishReplan, increasePreview, mockSurplusEvent } from "./replan";
+import { canAnalyzeParent } from "./plan-household";
+import HouseholdAnalysis from "./HouseholdAnalysis";
+import {
+  analysisConfirmed,
+  plansOf,
+  startPlanFor,
+  targetChildId,
+  upsertPlan,
+} from "./household-plans";
+import { budgetIssue } from "./plan-calculations";
+import SurveyFlow, { surveyScreens } from "./SurveyFlow";
 
-function App() {
-  const [count, setCount] = useState(0)
-
+const titles: Record<Screen, string> = {
+  "surplus-proposal": "잉여자금 활용 제안",
+  "replan-compare": "변경 전후 비교",
+  "replan-products": "변경 상품 구성 확인",
+  "replan-complete": "계획 변경 완료",
+  splash: "우리 아이 WON해",
+  home: "우리 아이 WON해",
+  start: "가족 등록",
+  "child-count": "자녀 등록",
+  child: "자녀 등록",
+  assets: "자녀 관련 자산 등록",
+  connect: "마이데이터 연결",
+  "household-analysis": "가구 재무 분석 확정",
+  family: "가족·연결 상태",
+  invite: "배우자 초대",
+  "survey-intro": "고객 선호도 수집",
+  survey: "고객 선호도 수집",
+  "survey-result": "선호도·투자유형 확인",
+  goal: "자녀별 목표 설정",
+  "goal-details": "목표금액·기간",
+  analysis: "가계 분석·예산 입력",
+  recommend: "가계 분석·예산 입력",
+  portfolio: "추천 · 계획 확정",
+  products: "아이 목표자금 설계",
+  approval: "계획 한눈에 보기",
+  dashboard: "내 계획 한눈에 보기",
+  complete: "모의 저장 결과",
+};
+const registrationStep: Partial<Record<Screen, number>> = {
+  start: 0,
+  invite: 0,
+  connect: 1,
+  "household-analysis": 2,
+  "child-count": 3,
+  child: 3,
+};
+const registrationScreens = Object.keys(registrationStep) as Screen[];
+const planScreens: Screen[] = [
+  "analysis",
+  "recommend",
+  "portfolio",
+  "products",
+  "approval",
+  "dashboard",
+];
+// 계획 만들기 진행 단계: 자녀별 목표 → 고객 선호도 → 추천·계획 확정
+const planStep: Partial<Record<Screen, number>> = {
+  goal: 0,
+  "goal-details": 0,
+  analysis: 0,
+  recommend: 0,
+  "survey-intro": 1,
+  survey: 1,
+  "survey-result": 1,
+  portfolio: 2,
+  products: 2,
+  approval: 2,
+};
+// 확정 분석 없이는 들어갈 수 없는 화면 (흐름도 하단 안내)
+const analysisGatedScreens: Screen[] = [
+  "child-count",
+  "child",
+  "goal",
+  "goal-details",
+  "analysis",
+  "recommend",
+  "survey-intro",
+  "survey",
+  "survey-result",
+  "portfolio",
+  "products",
+  "approval",
+  "dashboard",
+];
+export default function App() {
+  const [s, setS] = useState<State>(loadState);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  const [mode, setMode] = useState<AnalysisMode>("success");
+  const [saving, setSaving] = useState(false);
+  const [storageFailed, setStorageFailed] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(false);
+  const savingRef = useRef(false),
+    requestId = useRef(0);
+  const navigation = useRef<Screen[]>([]);
+  const connectionReturn = useRef<Screen>("family");
+  const screen = s.screen;
+  const update = (patch: Partial<State>, affectsPlan = false) =>
+    setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
+  const go = (requested: Screen) => {
+    // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
+    const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
+    // 확정한 가구 재무 분석이 있어야 자녀 등록·목표·추천·대시보드를 쓸 수 있어요.
+    const gated = analysisGatedScreens.includes(wanted);
+    let next: Screen = wanted;
+    if (gated && !canAnalyzeParent(s, s.parent)) {
+      next = s.registrationCompleted ? "family" : "connect";
+      notify("마이데이터 연결과 분석 동의를 먼저 해주세요.");
+    } else if (gated && !analysisConfirmed(s)) {
+      next = "household-analysis";
+      notify("가구 재무 분석을 먼저 확정해 주세요.");
+    }
+    if (["connect", "invite"].includes(next) && !["connect", "invite"].includes(screen))
+      connectionReturn.current = screen === "assets" ? "assets" : "family";
+    // Finish connection/invitation subflows at their hub without keeping them in back history.
+    const returnIndex = navigation.current.lastIndexOf(next);
+    if (
+      ["connect", "invite"].includes(screen) &&
+      next === connectionReturn.current &&
+      returnIndex >= 0
+    )
+      navigation.current = navigation.current.slice(0, returnIndex);
+    else if (next !== screen) navigation.current.push(screen);
+    setError("");
+    setPromptOpen(false);
+    update({ screen: next });
+    window.scrollTo(0, 0);
+  };
+  const notify = (message: string) => setToast(message);
+  const back = () => {
+    setError("");
+    if (screen === "survey" && s.survey.index > 0) {
+      update({ survey: { ...s.survey, index: s.survey.index - 1 } });
+      return;
+    }
+    const fallback: Partial<Record<Screen, Screen>> = {
+      start: "home",
+      "household-analysis": s.registrationCompleted ? "family" : "connect",
+      "child-count": "household-analysis",
+      child: s.registrationCompleted ? "home" : "child-count",
+      assets: "home",
+      connect: s.registrationCompleted ? connectionReturn.current : "invite",
+      family: "home",
+      invite: s.registrationCompleted ? "family" : "start",
+      "survey-intro": "goal",
+      survey: "survey-intro",
+      "survey-result": "goal",
+      goal: "home",
+      "goal-details": "goal",
+      analysis: "goal",
+      recommend: "goal",
+      portfolio: "survey-result",
+      products: "portfolio",
+      approval: "products",
+    };
+    if (["dashboard", "complete"].includes(screen)) {
+      update({ screen: "home" });
+      return;
+    }
+    const previous = navigation.current.pop();
+    update({ screen: previous && previous !== "splash" ? previous : (fallback[screen] ?? "home") });
+    window.scrollTo(0, 0);
+  };
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+      setStorageFailed(false);
+    } catch {
+      setStorageFailed(true);
+    }
+  }, [s]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  useEffect(() => {
+    if (screen !== "splash") return;
+    const timer = setTimeout(() => {
+      const code = new URLSearchParams(window.location.search).get("invite");
+      setS((prev) => ({
+        ...prev,
+        screen:
+          code === prev.invitation.code && prev.invitation.status !== "none" ? "invite" : "home",
+      }));
+    }, 1100);
+    return () => clearTimeout(timer);
+  }, [screen]);
+  useEffect(() => {
+    if (
+      screen === "home" &&
+      s.registrationCompleted &&
+      canAnalyzeParent(s, s.parent) &&
+      analysisConfirmed(s) &&
+      !s.planningPromptSeen &&
+      !plansOf(s).length
+    ) {
+      setPromptOpen(true);
+      setS((prev) => ({ ...prev, planningPromptSeen: true }));
+    }
+  }, [
+    screen,
+    s.registrationCompleted,
+    s.planningPromptSeen,
+    s.savedPlan,
+    s.plans,
+    s.confirmedAnalysis,
+    s.parent,
+    s.family,
+    s.invitation,
+  ]);
+  useEffect(() => {
+    if (plansOf(s).length && !s.surplusEvent)
+      setS((prev) => ({ ...prev, surplusEvent: mockSurplusEvent(prev) }));
+  }, [s.savedPlan, s.plans, s.surplusEvent]);
+  const saveIncrease = async () => {
+    if (savingRef.current) return;
+    const preview = increasePreview(s);
+    if (preview.error || preview.validation || !preview.snapshot || !preview.prepared) {
+      setError(preview.error || preview.validation || "변경 내용을 확인해 주세요.");
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await mockApi.save();
+      setS((prev) => ({
+        ...finishReplan(prev, preview.snapshot!, "increase"),
+        planDesign: preview.prepared!.planDesign,
+        draftPortfolio: preview.portfolio,
+        version: prev.version + 1,
+        approvals: { A: null, B: null },
+      }));
+      window.scrollTo(0, 0);
+    } catch {
+      setError("모의 저장에 실패했어요. 다시 시도해 주세요.");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+  const beginAnalysis = () => {
+    if (
+      !s.goal.name.trim() ||
+      !Number.isSafeInteger(s.goal.amount) ||
+      s.goal.amount <= 0 ||
+      !Number.isInteger(s.goal.months) ||
+      s.goal.months <= 0 ||
+      s.goal.months > 600
+    ) {
+      setError("목표금액은 0원보다 큰 정수, 기간은 1~600개월로 입력하고 목적을 확인해 주세요.");
+      return;
+    }
+    if (!canAnalyzeParent(s, s.parent)) {
+      go("family");
+      notify("금융자산 수집 화면에서 본인의 연결과 분석 동의를 먼저 확인해 주세요.");
+      return;
+    }
+    if (!s.registrationCompleted || !s.child.saved) {
+      notify("자녀 정보를 먼저 저장해 주세요.");
+      go("start");
+      return;
+    }
+    const issue = budgetIssue(s);
+    if (issue) {
+      setError(issue);
+      return;
+    }
+    // 추천 전 고객 선호도 수집: 가족당 한 번, 이미 했으면 결과를 확인하고 재사용해요.
+    go(s.survey.completed ? "survey-result" : "survey-intro");
+  };
+  const save = async () => {
+    if (savingRef.current || !s.draftPortfolio) return;
+    if (!validPortfolio(s, s.draftPortfolio)) {
+      setError(
+        "3단계에서 예산·상품 조건을 확인하고, 예산이 잉여액을 넘으면 2단계의 확인란도 다시 확인해 주세요.",
+      );
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    setError("");
+    const redesign =
+      s.replanDraft?.mode === "new" && !s.resolvedSurplusEvents?.includes(s.replanDraft.eventId);
+    if (redesign && s.savedPlan?.fingerprint !== s.replanDraft?.baseFingerprint) {
+      savingRef.current = false;
+      setSaving(false);
+      setError("기준 계획이 변경됐어요. 홈에서 제안을 다시 확인해 주세요.");
+      return;
+    }
+    const snapshot = { ...createSavedPlan(s, s.draftPortfolio), childId: targetChildId(s) };
+    snapshot.id = `plan-${snapshot.childId}`;
+    try {
+      await mockApi.save();
+      setS((prev) => ({
+        ...(redesign ? finishReplan(prev, snapshot, "new") : prev),
+        savedPlan: snapshot,
+        plans: upsertPlan(plansOf(prev), snapshot),
+        savedVersion: s.version,
+        screen: redesign ? "replan-complete" : "complete",
+        planningPromptSeen: true,
+      }));
+      navigation.current = [];
+      window.scrollTo(0, 0);
+    } catch {
+      setError("모의 저장에 실패했어요. 입력한 내용은 남아 있으니 다시 시도해 주세요.");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+  const footer = (label: string, action: () => void, disabled = false, subtitle?: string) =>
+    createPortal(
+      <div className="bottom-bar">
+        {subtitle && <small>{subtitle}</small>}
+        <Button disabled={disabled} onClick={action}>
+          {label}
+          <Icon name="arrow" size={18} />
+        </Button>
+      </div>,
+      document.body,
+    );
+  const props = { s, update, go, footer, notify, fail: setError };
+  const loadDemo = (demo: "new" | "registered" | "existing" | "reset") => {
+    if (savingRef.current) return;
+    requestId.current++;
+    navigation.current = [];
+    setError("");
+    setMode("success");
+    setPromptOpen(false);
+    setS(demo === "reset" ? structuredClone(initialState) : createDemoState(demo));
+    setDemoOpen(false);
+    window.scrollTo(0, 0);
+    notify("시연용 모의 상태로 전환했어요.");
+  };
+  if (screen === "splash")
+    return (
+      <div className="app-shell splash-screen">
+        <div className="splash-wordmark">
+          <span className="brand-mark">
+            <Icon name="spark" size={34} />
+          </span>
+          <h1>
+            우리 아이 <span>WON해</span>
+          </h1>
+          <p>함께 준비하는 우리 아이의 내일</p>
+        </div>
+      </div>
+    );
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+    <div className="app-shell">
+      <header className={`header ${["home", "start"].includes(screen) ? "start-header" : ""}`}>
+        {["home", "start"].includes(screen) ? (
+          <button className="brand-mark" aria-label="홈으로 이동" onClick={() => go("home")}>
+            <Icon name="spark" size={18} />
+          </button>
+        ) : (
+          <button className="icon-button" aria-label="뒤로 가기" onClick={back}>
+            <Icon name="back" />
+          </button>
+        )}
+        <strong>{titles[screen]}</strong>
+        <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
+          DEMO
         </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      </header>
+      {!s.registrationCompleted &&
+        s.parent === s.invitation.from &&
+        registrationScreens.includes(screen) && (
+          <div className="stepper">
+            <div>
+              {["가족 연결", "동의·금융정보", "재무 분석 확정", "자녀 등록"].map((label, i) => (
+                <span className={i <= registrationStep[screen]! ? "done" : ""} key={label}>
+                  <i />
+                  {label}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      {planStep[screen] !== undefined && (
+        <div className="stepper">
+          <div>
+            {["자녀별 목표", "선호도 확인", "추천·계획 확정"].map((label, i) => (
+              <span className={i <= planStep[screen]! ? "done" : ""} key={label}>
+                <i />
+                {label}
+              </span>
+            ))}
+          </div>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
+      )}
+      <main
+        key={screen}
+        className={`main screen-${screen} ${[...onboardingScreens, ...surveyScreens, "assets", "household-analysis"].includes(screen) ? "compact-screen" : ""}`}
+      >
+        {storageFailed && (
+          <Notice warning>
+            브라우저에 저장할 수 없어 새로고침 시 진행 내용이 사라질 수 있어요.
+          </Notice>
+        )}
+        {screen === "home" && <Home {...props} />}
+        {(surveyScreens as readonly Screen[]).includes(screen) && <SurveyFlow {...props} />}
+        {screen === "household-analysis" && <HouseholdAnalysis {...props} />}
+        {["surplus-proposal", "replan-compare", "replan-products", "replan-complete"].includes(
+          screen,
+        ) && <ReplanFlow {...props} save={saveIncrease} saving={saving} />}
+        {["start", "assets"].includes(screen) && <Registration {...props} />}
+        {onboardingScreens.includes(screen) && !["home", "start"].includes(screen) && (
+          <Onboarding
+            {...props}
+            analyze={beginAnalysis}
+            mode={mode}
+            setMode={setMode}
+            connectionReturn={connectionReturn.current}
+          />
+        )}
+        {planScreens.includes(screen) && (
+          <PlanFlow
+            {...props}
+            save={s.replanDraft?.mode === "increase" ? saveIncrease : save}
+            saving={saving}
+          />
+        )}
+        {screen === "complete" && (
+          <div className="save-complete complete-split">
+            <section className="complete-hero">
+              <span className="pill pill-blue complete-pill">계획 확정 · 모의 저장</span>
+              <span className="complete-check">
+                <Icon name="check" size={28} />
+              </span>
+              <h1>
+                {s.child.name ? `${s.child.name}의 ` : "아이의 "}계획을
+                <br />
+                확정했어요
+              </h1>
+              <p>
+                홈 대시보드에서 가구 전체 납입 계획과
+                <br />
+                자녀별 달성 전망을 확인할 수 있어요.
+              </p>
+              {s.savedPlan && (
+                <div className="complete-timeline">
+                  <div>
+                    <span>지금 · {new Date(s.savedPlan.savedAt).toLocaleDateString("ko-KR")}</span>
+                    <span>
+                      {s.savedPlan.goal.name} · {duration(s.savedPlan.goal.months)} 뒤
+                    </span>
+                  </div>
+                  <i />
+                </div>
+              )}
+            </section>
+            <section className="complete-sheet">
+              {s.savedPlan && (
+                <div className="home-rows">
+                  <KeyValueRow
+                    label="목표"
+                    value={`${s.savedPlan.goal.name} ${money(s.savedPlan.goal.amount)}`}
+                  />
+                  <KeyValueRow label="기간" value={duration(s.savedPlan.goal.months)} />
+                  <KeyValueRow
+                    label="월 총부담"
+                    value={money(s.savedPlan.portfolio.monthly)}
+                    className="is-total"
+                  />
+                </div>
+              )}
+              <p className="complete-note">
+                실제 공동 승인·상품 가입·납입·거래가 완료된 것은 아니에요. 공동 승인 방식은 아직 검토
+                중이에요.
+              </p>
+            </section>
+            {footer("홈에서 내 계획 확인하기", () => go("home"))}
+          </div>
+        )}
+      </main>
+      {error && (
+        <div className="error-message" role="alert">
+          <Icon name="info" size={18} />
+          {error}
+          <button onClick={() => setError("")} aria-label="오류 닫기">
+            ×
+          </button>
         </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      )}
+      <div className="app-bottom-note">
+        <button onClick={() => go("home")}>
+          <Icon name="home" size={12} />
+          홈으로
+        </button>
+        <button onClick={() => setDemoOpen(true)}>
+          <Icon name="reset" size={12} />
+          시연 설정·초기화
+        </button>
+      </div>
+      {toast && (
+        <div className="toast" role="status">
+          <Icon name="check" size={16} />
+          {toast}
+        </div>
+      )}
+      {promptOpen && (
+        <div className="modal-backdrop">
+          <section
+            className="reset-dialog planning-prompt"
+            role="dialog"
+            aria-modal="true"
+            aria-label="자녀별 목표 설정 시작"
+          >
+            <span className="icon-tile">
+              <Icon name="goal" />
+            </span>
+            <span className="eyebrow">가족 등록을 마쳤어요</span>
+            <h2>
+              이제 아이별 목표를 정하고
+              <br />
+              맞춤 계획을 만들어볼까요?
+            </h2>
+            <p>
+              확정한 가구 분석을 보면서 목표와 월 납입액을 정하면,
+              <br />
+              선호도에 맞는 포트폴리오를 추천해드려요.
+              <br />
+              나중에 홈의 자녀별 카드에서 다시 시작할 수 있어요.
+            </p>
+            <Button
+              onClick={() => {
+                update(startPlanFor(s, s.children[0]?.id ?? ""), true);
+                go("goal");
+              }}
+            >
+              {s.children[0] ? `${s.children[0].name} 목표 설정하기` : "자녀별 목표 설정하기"}
+            </Button>
+            <Button variant="text" onClick={() => setPromptOpen(false)}>
+              나중에 할게요
+            </Button>
+          </section>
+        </div>
+      )}
+      {demoOpen && (
+        <div className="modal-backdrop">
+          <section
+            className="reset-dialog demo-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="시연 전용 설정"
+          >
+            <span className="badge">시연 전용 · 일반 사용자 기능 아님</span>
+            <h2>어떤 상황을 살펴볼까요?</h2>
+            <p>
+              선택하면 현재 브라우저의 모의 데이터가 교체돼요.
+              <br />
+              실제 고객 정보나 거래에는 영향을 주지 않아요.
+            </p>
+            <Button variant="secondary" onClick={() => loadDemo("new")}>
+              최초 가입 과정 시연
+            </Button>
+            <Button variant="secondary" onClick={() => loadDemo("registered")}>
+              가입 직후 홈 시연 · 계획 없음
+            </Button>
+            <Button onClick={() => loadDemo("existing")}>기존 이용자 홈 시연 · 모의 계획</Button>
+            <Button variant="text" onClick={() => loadDemo("reset")}>
+              데모 초기화
+            </Button>
+            <Button variant="text" onClick={() => setDemoOpen(false)}>
+              계속 둘러보기
+            </Button>
+          </section>
+        </div>
+      )}
+    </div>
+  );
 }
-
-export default App
