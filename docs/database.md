@@ -1,5 +1,11 @@
 # DB명세서 및 DB모델링
 
+기준은 **팀 ERD v5.2 통합안**이다. 기존 DB-01~40을 유지하고 BE3 기존 9개 테이블을 확장했다. 새 테이블 11개에 DB-41~51을 부여해 총 **51개 테이블**을 정리했다.
+
+- **P0**에는 수시입출금·적금·펀드 상세와 추천 정책 버전을 포함한다. 펀드 월말 총수익지수는 산정 방식에 따라 선택한다.
+- **보험 추천 확장**의 상세·환급표 구조와 **P2** 모의 가입·모의금융 요청·만기 수령 테이블도 ERD에 표시한다. 전체 구조의 문서화와 MVP 구현·마이그레이션 승인은 별도다.
+- 원화는 `BIGINT`, 금리·연수익률은 소수 비율 `DECIMAL`로 기록한다. 3.2%는 `0.032`다. 지급일은 `DATE`, 시각은 UTC `DATETIME(6)`이다. 원천 미확인 `UNKNOWN`, 적용 불가 `NA`, 한도 없음 `UNLIMITED`는 0·false와 구분한다. 승인된 대체값이 없는 필수 미확인 상품은 추천 후보에서 제외한다.
+
 ## DB-01 — users (보호자)
 
 로그인과 가족 서비스에서 사용하는 보호자 계정
@@ -318,6 +324,10 @@
 | investor_type | VARCHAR(24) | NO | - |
 | preferences | JSON | NO | - |
 | created_at | DATETIME(6) | NO | - |
+| income_stability_score | SMALLINT | YES | - |
+| preference_type | VARCHAR(24) | YES | - |
+
+인덱스·기본값 — UNIQUE `(user_id, revision_no)`
 
 
 ## DB-21 — products (상품 카탈로그)
@@ -334,6 +344,16 @@ MVP 추천 상품의 기본 정보와 상세·우대조건
 | description | TEXT | YES | - |
 | preferential_terms | TEXT | YES | - |
 | status | VARCHAR(16) | NO | - |
+| asset_class | VARCHAR(24) | YES | - |
+| eligibility_rule | JSON | YES | - |
+| sale_available | BOOLEAN | YES | - |
+| terms_as_of | DATE | YES | - |
+| source_url | TEXT | YES | - |
+| source_verified | BOOLEAN | NO | - |
+| catalog_version | VARCHAR(40) | YES | - |
+| source_attributes | JSON | YES | - |
+
+인덱스·기본값 — UNIQUE `(provider_name, product_code)`, INDEX `(asset_class, status, sale_available)`, `source_verified` DEFAULT `false`
 
 
 ## DB-22 — product_options (상품 가입 옵션)
@@ -353,6 +373,24 @@ MVP 추천 상품의 기본 정보와 상세·우대조건
 | eligibility_rules | JSON | NO | - |
 | return_scenario_rules | JSON | NO | - |
 | status | VARCHAR(16) | NO | - |
+| payment_type | VARCHAR(16) | YES | - |
+| term_months | INT | YES | - |
+| payment_term_months | INT | YES | - |
+| min_initial_amount | BIGINT | YES | - |
+| min_additional_amount | BIGINT | YES | - |
+| max_total_krw | BIGINT | YES | - |
+| base_annual_rate | DECIMAL(12,8) | YES | - |
+| max_preferred_rate | DECIMAL(12,8) | YES | - |
+| preferred_rate_condition | JSON | YES | - |
+| payment_cycle | VARCHAR(20) | YES | - |
+| payment_changeable | BOOLEAN | YES | - |
+| payment_suspendable | BOOLEAN | YES | - |
+| additional_payment_allowed | BOOLEAN | YES | - |
+| payment_condition_rules | JSON | YES | - |
+| field_provenance | JSON | YES | - |
+| option_condition_overrides | JSON | YES | - |
+
+인덱스·기본값 — UNIQUE `(product_id, option_code)`
 
 
 ## DB-23 — recommendation_runs (상품 추천 실행)
@@ -370,6 +408,24 @@ MVP 추천 상품의 기본 정보와 상세·우대조건
 | target_input_snapshot | JSON | NO | - |
 | status | VARCHAR(20) | NO | - |
 | created_at | DATETIME(6) | NO | - |
+| policy_version_id | CHAR(36) | YES | FK |
+| catalog_version | VARCHAR(40) | YES | - |
+| mode | VARCHAR(8) | YES | - |
+| insurance_opt_in | BOOLEAN | YES | - |
+| insurance_risk_acknowledged | BOOLEAN | YES | - |
+| insurance_acknowledged_at | DATETIME(6) | YES | - |
+| insurance_notice_version | VARCHAR(40) | YES | - |
+| monthly_budget_krw | BIGINT | YES | - |
+| unallocated_krw | BIGINT | YES | - |
+| catalog_snapshot | JSON | YES | - |
+| allocation_snapshot | JSON | YES | - |
+| product_scores | JSON | YES | - |
+| result_summary | JSON | YES | - |
+| household_budget_snapshot | JSON | YES | - |
+| input_hash | CHAR(64) | YES | - |
+| expires_at | DATETIME(6) | YES | - |
+
+인덱스·기본값 — INDEX `(family_id, draft_key, created_at)`, INDEX `input_hash`
 
 
 ## DB-24 — recommendation_candidates (상품 추천 후보)
@@ -382,6 +438,15 @@ MVP 추천 상품의 기본 정보와 상세·우대조건
 | run_id | CHAR(36) | NO | FK |
 | rank_no | INT | NO | - |
 | score_details | JSON | YES | - |
+| candidate_key | CHAR(64) | YES | - |
+| score | DECIMAL(12,6) | YES | - |
+| expected_amount_krw | BIGINT | YES | - |
+| pessimistic_amount_krw | BIGINT | YES | - |
+| optimistic_amount_krw | BIGINT | YES | - |
+| warnings_json | JSON | YES | - |
+| recommendation_reasons | JSON | YES | - |
+
+인덱스·기본값 — UNIQUE `(run_id, rank_no)`, UNIQUE `(run_id, candidate_key)`
 
 
 ## DB-25 — recommendation_candidate_items (후보 구성 상품)
@@ -395,6 +460,8 @@ MVP 추천 상품의 기본 정보와 상세·우대조건
 | proposed_monthly_krw | BIGINT | NO | - |
 | term_months | INT | YES | - |
 | option_snapshot | JSON | NO | - |
+| forecast_snapshot | JSON | YES | - |
+| product_score_snapshot | JSON | YES | - |
 
 
 ## DB-26 — plan_simulations (계획 계산 결과)
@@ -423,6 +490,18 @@ MVP 추천 상품의 기본 정보와 상세·우대조건
 | scenario_snapshot | JSON | YES | - |
 | created_at | DATETIME(6) | NO | - |
 | valid_until | DATETIME(6) | YES | - |
+| run_id | CHAR(36) | YES | FK |
+| policy_version_id | CHAR(36) | YES | FK |
+| catalog_version | VARCHAR(40) | YES | - |
+| risk_preference_id | CHAR(36) | YES | FK |
+| requested_by_user_id | CHAR(36) | YES | FK |
+| input_snapshot | JSON | YES | - |
+| input_hash | CHAR(64) | YES | - |
+| household_budget_snapshot | JSON | YES | - |
+| forecast_basis | VARCHAR(24) | YES | - |
+| registered_assets_krw | BIGINT | YES | - |
+| secured_maturity_amount_krw | BIGINT | YES | - |
+| warnings_json | JSON | YES | - |
 
 
 ## DB-27 — initial_plan_intents (최초 구성 확인안)
@@ -489,6 +568,20 @@ MVP 추천 상품의 기본 정보와 상세·우대조건
 | surplus_krw | BIGINT | YES | - |
 | achievement_rate | DECIMAL(14,6) | YES | - |
 | confirmed_at | DATETIME(6) | NO | - |
+| budget_snapshot_krw | BIGINT | YES | - |
+| unallocated_krw | BIGINT | YES | - |
+| policy_version_id | CHAR(36) | YES | FK |
+| catalog_version | VARCHAR(40) | YES | - |
+| forecast_assumptions | JSON | YES | - |
+| household_budget_snapshot | JSON | YES | - |
+| registered_assets_krw | BIGINT | YES | - |
+| secured_maturity_amount_krw | BIGINT | YES | - |
+| secured_maturity_snapshot | JSON | YES | - |
+| confirmed_by_user_id | CHAR(36) | YES | FK |
+| save_request_key | VARCHAR(128) | YES | - |
+| save_request_hash | CHAR(64) | YES | - |
+
+인덱스·기본값 — UNIQUE `current_plan_key`, UNIQUE `(plan_id, save_request_key)`
 
 
 ## DB-31 — plan_revision_items (확정 버전 상품 배분)
@@ -506,6 +599,14 @@ MVP 추천 상품의 기본 정보와 상세·우대조건
 | term_months | INT | YES | - |
 | option_snapshot | JSON | NO | - |
 | mock_contract_key | VARCHAR(128) | YES | - |
+| origin_item_id | CHAR(36) | YES | FK |
+| replaces_item_id | CHAR(36) | YES | FK |
+| payment_months | INT | YES | - |
+| item_status | VARCHAR(16) | YES | - |
+| expected_receipt_krw | BIGINT | YES | - |
+| forecast_snapshot | JSON | YES | - |
+
+인덱스·기본값 — UNIQUE `(plan_id, revision_no, product_option_id)`, UNIQUE `(plan_id, revision_no, position_no)`
 
 
 ## DB-32 — notification_devices (푸시 단말)
@@ -644,16 +745,304 @@ BE3 계산 결과를 보호자가 확인할 수 있도록 연결한 옵션
 | applied_at | DATETIME(6) | NO | - |
 
 
+## DB-41 — cash_terms (수시입출금 상품 상세)
+
+수시입출금 원천 속성. 옵션의 중복 필드는 파생/동기화만, cash_terms가 원천. NULL 상태는 products.source_attributes로 구분
+
+**범위** — P0
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| product_id | CHAR(36) | NO | PK, FK |
+| min_amount | BIGINT | YES | - |
+| max_amount | BIGINT | YES | - |
+| principal_guaranteed | BOOLEAN | YES | - |
+| deposit_protected | BOOLEAN | YES | - |
+| deposit_protection_rule | JSON | YES | - |
+| base_rate | DECIMAL(12,8) | YES | - |
+| max_preferred_rate | DECIMAL(12,8) | YES | - |
+| preferred_rate_condition | JSON | YES | - |
+| balance_rate_tiers | JSON | YES | - |
+| interest_payment_cycle | VARCHAR(20) | YES | - |
+| interest_calculation_type | VARCHAR(30) | YES | - |
+| tax_rule | JSON | YES | - |
+| payment_changeable | BOOLEAN | YES | - |
+| payment_suspendable | BOOLEAN | YES | - |
+| additional_payment_allowed | BOOLEAN | YES | - |
+| partial_withdrawal_allowed | BOOLEAN | YES | - |
+| full_withdrawal_allowed | BOOLEAN | YES | - |
+| settlement_days | INT | YES | - |
+| withdrawal_rule | JSON | YES | - |
+
+
+## DB-42 — deposit_savings_terms (적금 상품 상세)
+
+납입방식·기간별 금리·한도·유연성은 product_options. available_term_months/term_rate_tiers는 옵션 행에서 도출. 옵션별 상이한 상세 조건은 option_condition_overrides에 기록
+
+**범위** — P0
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| product_id | CHAR(36) | NO | PK, FK |
+| principal_guaranteed | BOOLEAN | YES | - |
+| deposit_protected | BOOLEAN | YES | - |
+| deposit_protection_rule | JSON | YES | - |
+| interest_calculation_type | VARCHAR(30) | YES | - |
+| interest_payment_type | VARCHAR(30) | YES | - |
+| tax_rule | JSON | YES | - |
+| partial_withdrawal_allowed | BOOLEAN | YES | - |
+| early_termination_allowed | BOOLEAN | YES | - |
+| early_termination_rate_rule | JSON | YES | - |
+| settlement_days | INT | YES | - |
+
+
+## DB-43 — fund_terms (펀드 상품 상세)
+
+최초/추가/최대 투자액·납입 유연성·존속기간은 product_options. 비용 포함 범위 중복 차감 금지
+
+**범위** — P0
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| product_id | CHAR(36) | NO | PK, FK |
+| fund_code | VARCHAR(50) | YES | - |
+| fund_type | VARCHAR(32) | YES | - |
+| fund_class | VARCHAR(20) | YES | - |
+| asset_manager | VARCHAR(100) | YES | - |
+| inception_date | DATE | YES | - |
+| risk_grade | SMALLINT | YES | - |
+| installment_available | BOOLEAN | YES | - |
+| return_1y | DECIMAL(12,8) | YES | - |
+| return_3y | DECIMAL(12,8) | YES | - |
+| return_5y | DECIMAL(12,8) | YES | - |
+| return_as_of | DATE | YES | - |
+| annual_management_fee | DECIMAL(12,8) | YES | - |
+| total_expense_ratio | DECIMAL(12,8) | YES | - |
+| synthetic_expense_ratio | DECIMAL(12,8) | YES | - |
+| front_end_fee | DECIMAL(12,8) | YES | - |
+| back_end_fee | DECIMAL(12,8) | YES | - |
+| redemption_fee_rule | JSON | YES | - |
+| tax_rule | JSON | YES | - |
+| partial_redemption_allowed | BOOLEAN | YES | - |
+| full_redemption_allowed | BOOLEAN | YES | - |
+| settlement_days | INT | YES | - |
+| settlement_days_after_cutoff | INT | YES | - |
+| redemption_restriction | JSON | YES | - |
+| historical_returns | JSON | YES | - |
+| fund_attributes | JSON | YES | - |
+| return_assumptions | JSON | YES | - |
+
+
+## DB-44 — fund_total_return_indices (펀드 월말 총수익지수)
+
+선택적 원천 시계열. 동일 클래스 월말 37개, q10/q50/q90 산정. 승인 가정 사용 시 불필요
+
+**범위** — P0 선택 데이터
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| id | CHAR(36) | NO | PK |
+| product_id | CHAR(36) | NO | FK |
+| series_version | VARCHAR(40) | NO | - |
+| month_end | DATE | NO | - |
+| index_value | DECIMAL(24,10) | NO | - |
+| source_url | TEXT | YES | - |
+| as_of | DATE | NO | - |
+| dividends_reinvested | BOOLEAN | NO | - |
+| costs_included | BOOLEAN | NO | - |
+
+인덱스·기본값 — UNIQUE `(product_id, series_version, month_end)`
+
+
+## DB-45 — insurance_terms (저축성 보험 상품 상세)
+
+원화 비변액 월납 일시금만. 보험료 한도·계약기간·납입기간·변경조건은 옵션; 환급값은 quote/values. 공시이율 직접 복리 금지
+
+**범위** — 보험 추천 확장·구현 범위 협의
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| product_id | CHAR(36) | NO | PK, FK |
+| insurance_type | VARCHAR(32) | YES | - |
+| currency_code | CHAR(3) | YES | - |
+| is_variable | BOOLEAN | YES | - |
+| payout_type | VARCHAR(20) | YES | - |
+| eligible_age_range | JSON | YES | - |
+| contract_eligibility_rule | JSON | YES | - |
+| sales_channel | VARCHAR(40) | YES | - |
+| maturity_payout_rule | JSON | YES | - |
+| deposit_protected | BOOLEAN | YES | - |
+| deposit_protection_rule | JSON | YES | - |
+| minimum_guaranteed_rate | DECIMAL(12,8) | YES | - |
+| average_declared_rate | DECIMAL(12,8) | YES | - |
+| declared_rate | DECIMAL(12,8) | YES | - |
+| rate_as_of | DATE | YES | - |
+| expense_rule | JSON | YES | - |
+| tax_rule | JSON | YES | - |
+| partial_withdrawal_allowed | BOOLEAN | YES | - |
+| early_termination_allowed | BOOLEAN | YES | - |
+| settlement_days | INT | YES | - |
+| withdrawal_penalty | JSON | YES | - |
+
+
+## DB-46 — insurance_refund_quotes (보험 환급표 버전)
+
+실제 납입 스케줄·보험료·날짜·가입조건 일치 검증. 보험사 환급표/API 결과 불변 보관. 임의 비례·보간 금지
+
+**범위** — 보험 추천 확장·구현 범위 협의
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| id | CHAR(36) | NO | PK |
+| product_option_id | CHAR(36) | NO | FK |
+| quote_version | VARCHAR(40) | NO | - |
+| as_of | DATE | NO | - |
+| monthly_premium_krw | BIGINT | NO | - |
+| insured_age | SMALLINT | NO | - |
+| contract_condition_snapshot | JSON | NO | - |
+| premium_schedule | JSON | NO | - |
+| premium_term_months | INT | NO | - |
+| contract_term_months | INT | NO | - |
+| contract_start_date | DATE | NO | - |
+| maturity_date | DATE | NO | - |
+| condition_hash | CHAR(64) | NO | - |
+| source_url | TEXT | YES | - |
+| data_mode | VARCHAR(12) | NO | - |
+
+인덱스·기본값 — UNIQUE `(product_option_id, quote_version, condition_hash)`
+
+
+## DB-47 — insurance_refund_values (보험 시점별 환급액)
+
+12/36/60개월 보증 해지 및 목표일 시나리오. 기준=평균과 현재 중 낮은 이율, 낙관=현재, 비관=보증. 금리확정형 동일. 상호 배타 만기/해지 중복 합산 금지
+
+**범위** — 보험 추천 확장·구현 범위 협의
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| id | CHAR(36) | NO | PK |
+| quote_id | CHAR(36) | NO | FK |
+| elapsed_months | INT | NO | - |
+| refund_date | DATE | NO | - |
+| available_on | DATE | NO | - |
+| payout_type | VARCHAR(16) | NO | - |
+| scenario | VARCHAR(16) | NO | - |
+| payout_key | VARCHAR(80) | NO | - |
+| refund_amount_krw | BIGINT | NO | - |
+| guaranteed | BOOLEAN | NO | - |
+| applied_rate | DECIMAL(12,8) | YES | - |
+| tax_included | BOOLEAN | NO | - |
+| fee_included | BOOLEAN | NO | - |
+| remaining_tax_krw | BIGINT | YES | - |
+| remaining_fee_krw | BIGINT | YES | - |
+| liquidity_conditions | JSON | YES | - |
+
+인덱스·기본값 — UNIQUE `(quote_id, payout_type, refund_date, scenario, payout_key)`
+
+
+## DB-48 — recommendation_policy_versions (추천 정책 버전)
+
+불변 정책: 배분표·위험 상한·SFRL/GSFL/WSM·TopK·보험 적격성·DEMO 가정. 변경은 새 버전
+
+**범위** — P0
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| id | CHAR(36) | NO | PK |
+| version_code | VARCHAR(40) | NO | - |
+| config_json | JSON | NO | - |
+| config_hash | CHAR(64) | NO | - |
+| created_at | DATETIME(6) | NO | - |
+
+인덱스·기본값 — UNIQUE `version_code`
+
+
+## DB-49 — plan_holdings (모의 가입 계약)
+
+P2. 최초 lineage item에 연결. 모의 원장 외부 참조는 물리 FK 없음. 보험 가입 실행 범위 별도 승인
+
+**범위** — P2·후속 범위
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| id | CHAR(36) | NO | PK |
+| plan_item_id | CHAR(36) | NO | FK |
+| status | VARCHAR(24) | NO | - |
+| mock_account_ref | CHAR(36) | YES | - |
+| mock_instruction_ref | CHAR(36) | YES | - |
+| mock_contract_ref | VARCHAR(128) | YES | - |
+| actual_state_snapshot | JSON | YES | - |
+| actual_state_as_of | DATETIME(6) | YES | - |
+| monthly_obligation_krw | BIGINT | YES | - |
+| remaining_premium_term_months | INT | YES | - |
+| next_due_date | DATE | YES | - |
+| payout_date | DATE | YES | - |
+| current_refund_krw | BIGINT | YES | - |
+| updated_at | DATETIME(6) | NO | - |
+
+인덱스·기본값 — UNIQUE `plan_item_id`
+
+
+## DB-50 — banking_operations (모의금융 요청 기록)
+
+P2. 타임아웃 UNKNOWN, 동일 키 결과조회
+
+**범위** — P2·후속 범위
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| id | CHAR(36) | NO | PK |
+| holding_id | CHAR(36) | NO | FK |
+| operation_type | VARCHAR(24) | NO | - |
+| status | VARCHAR(12) | NO | - |
+| request_key | CHAR(36) | NO | - |
+| request_hash | CHAR(64) | NO | - |
+| request_snapshot | JSON | NO | - |
+| result_snapshot | JSON | YES | - |
+| error_code | VARCHAR(40) | YES | - |
+| created_at | DATETIME(6) | NO | - |
+| updated_at | DATETIME(6) | NO | - |
+
+인덱스·기본값 — INDEX `(holding_id, created_at)`, INDEX `(status, updated_at)`, UNIQUE `request_key`
+
+
+## DB-51 — goal_maturity_receipts (모의 만기·환급 수령금)
+
+P2. 실제 수령금 1회만 반영. 보험 복수 지급 가능성은 settlement ID별 중복 제거, 적금 만기 1회는 서비스 검증
+
+**범위** — P2·후속 범위
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| id | CHAR(36) | NO | PK |
+| goal_id | CHAR(36) | NO | FK |
+| holding_id | CHAR(36) | NO | FK |
+| mock_settlement_ref | VARCHAR(128) | NO | - |
+| received_amount_krw | BIGINT | NO | - |
+| received_at | DATETIME(6) | NO | - |
+| recorded_at | DATETIME(6) | NO | - |
+
+인덱스·기본값 — INDEX `(goal_id, received_at)`, UNIQUE `mock_settlement_ref`
+
+
+## 적용 전 확인 사항
+
+- **최초 추천 식별자** — v5.2 물리 모델은 목표 생성 전 `draft_key`를 사용하며, 확정 계획은 고정 `planId`와 `plan_revisions`로 관리한다. BE2 기능 명세는 최초 추천부터 `planId`로 연결하므로 BE2·BE3가 발급 시점과 `draft_key` 매핑, API DTO를 합의한다. [API 연동 명세](api-spec.md)의 미확정 항목을 참조한다.
+- **가구 예산** — BE2의 가용금액 초과 경고와 v5.2의 가구 예산 부족 시 확정 보류 사이의 적용 기준을 합의한다. v5.2는 납입 전 가용금액과 산정 기준을 스냅샷에 담을 수 있다.
+- **보험·P2** — 보험 추천과 모의 가입·납입·만기 처리의 구현 범위, 가입 자격에 필요한 보호자 및 보유 상품 정보 제공은 팀 확인 대상이다. P2 3개 테이블의 마이그레이션은 후속 범위이며 모의금융 원장 식별자는 외부 참조로 보관한다.
+- **저장 책임·마이그레이션** — 하단 DBML의 TableGroup은 v5.2 원문을 유지한다. 실제 마이데이터 업무 분장은 저장소 개발 지침과 BE2 기능 명세를 적용하며, 원천·수집 테이블의 저장 책임과 Flyway 순서는 팀과 확인한다. 신규 UNIQUE를 적용하기 전에 기존 데이터의 중복을 검증한다.
+
+
 # DB모델링
 
 ## 1. 통합 ERD (DBML)
 
-아래 코드를 [dbdiagram.io](https://dbdiagram.io/d)에 붙여넣으면 통합 ERD를 확인할 수 있습니다. 제공된 DBML 원문을 유지했습니다. FK 대상은 원문에서 추론한 관계이며, 명시되지 않은 UNIQUE 및 DEFAULT는 추가하지 않았습니다.
+아래 DBML은 제공된 팀 ERD v5.2 원문이다. dbdiagram.io에 붙여넣어 통합 ERD를 확인할 수 있다. FK와 제약의 실제 MySQL 적용은 별도 검증 대상이다.
 
 ```dbml
 Project woori_first_won {
   database_type: 'MySQL'
-  Note: '7. DB명세서 기준. FK 대상은 컬럼명과 테이블 구조에서 추론. 명시되지 않은 UNIQUE 및 DEFAULT는 추가하지 않음.'
+  Note: '팀 ERD 40개 유지 + BE3 v1.1 및 추천정책 v5.2 확장안. P2 모의금융은 후속 범위. 원화 BIGINT, 금리 소수비율, UTC DATETIME(6).'
 }
 
 // DB-01 users (보호자)
@@ -929,7 +1318,12 @@ Table risk_preferences {
   investor_type varchar(24) [not null]
   preferences json [not null]
   created_at datetime(6) [not null]
-  Note: '보호자별 투자유형과 내부 선호의 버전 이력'
+  income_stability_score smallint [note: '0~4, 신규 보험 필수']
+  preference_type varchar(24) [note: '기존 preferences JSON과 동일 값, 신규 필수']
+  indexes {
+    (user_id, revision_no) [unique]
+  }
+  Note: '보호자별 투자유형과 내부 선호의 버전 이력. 보험 의사와 동의는 목표별 추천 실행에 저장, 성향과 구분'
 }
 
 // DB-21 products (상품 카탈로그)
@@ -942,7 +1336,19 @@ Table products {
   description text [null]
   preferential_terms text [null]
   status varchar(16) [not null]
-  Note: 'MVP 추천 상품의 기본 정보와 상세·우대조건'
+  asset_class varchar(24) [note: 'CASH/SAVINGS/BOND_FUND/EQUITY_FUND/INSURANCE']
+  eligibility_rule json [note: '가입 대상·연령·중복가입 등 구조화 규칙']
+  sale_available boolean [note: 'NULL=UNKNOWN, false=판매불가; status는 운영 활성 상태']
+  terms_as_of date
+  source_url text
+  source_verified boolean [not null, default: false]
+  catalog_version varchar(40)
+  source_attributes json [note: '필드별 KNOWN/UNKNOWN/NA/UNLIMITED, 출처 및 DEMO 대체값 별도']
+  indexes {
+    (provider_name, product_code) [unique]
+    (asset_class, status, sale_available)
+  }
+  Note: 'MVP 추천 상품의 기본 정보와 상세·우대조건. category는 상품 유형 CASH/SAVINGS/FUND/SAVINGS_INSURANCE, name=product_name, provider_name=financial_company. 신규 필수 속성은 검증 후 등록'
 }
 
 // DB-22 product_options (상품 가입 옵션)
@@ -956,9 +1362,28 @@ Table product_options {
   max_term_months int [null]
   redemption_days int [null]
   eligibility_rules json [not null]
-  return_scenario_rules json [not null]
+  return_scenario_rules json [not null, note: '펀드 3종 연율, 승인 상태·출처·기준일·정책 버전·비용 포함 플래그; 다른 상품군은 해당 없음']
   status varchar(16) [not null]
-  Note: '추천 필터와 시뮬레이션에서 검사하는 상품별 선택 조건'
+  payment_type varchar(16) [note: 'FIXED/FLEXIBLE/MONTHLY']
+  term_months int [note: '정확한 계약기간, 무기한은 NULL']
+  payment_term_months int [note: '보험 납입기간, 계약기간과 별도']
+  min_initial_amount bigint
+  min_additional_amount bigint
+  max_total_krw bigint
+  base_annual_rate decimal(12,8)
+  max_preferred_rate decimal(12,8)
+  preferred_rate_condition json
+  payment_cycle varchar(20)
+  payment_changeable boolean
+  payment_suspendable boolean
+  additional_payment_allowed boolean
+  payment_condition_rules json [note: '보험 변경/중단/추가 조건·비용, 적금 누락 조건']
+  field_provenance json
+  option_condition_overrides json [note: '상품 유형별 조건이 옵션에 따라 다른 경우 적용, 원천과 상태 기록']
+  indexes {
+    (product_id, option_code) [unique]
+  }
+  Note: '추천 필터와 시뮬레이션에서 검사하는 상품별 선택 조건. 옵션 단위 정액/자유·기간별 금리와 한도, 보험 계약기간×납입기간 조합. min/max_term_months는 기존 호환, 정확한 옵션 우선. 상품 가입 공통조건과 옵션 추가조건 AND'
 }
 
 // DB-23 recommendation_runs (상품 추천 실행)
@@ -972,7 +1397,27 @@ Table recommendation_runs {
   target_input_snapshot json [not null]
   status varchar(20) [not null]
   created_at datetime(6) [not null]
-  Note: '작성 중 목표·예산과 성향 버전을 바인딩한 추천 요청'
+  policy_version_id char(36)
+  catalog_version varchar(40)
+  mode varchar(8) [note: 'DEMO/STRICT']
+  insurance_opt_in boolean
+  insurance_risk_acknowledged boolean
+  insurance_acknowledged_at datetime(6)
+  insurance_notice_version varchar(40)
+  monthly_budget_krw bigint
+  unallocated_krw bigint
+  catalog_snapshot json
+  allocation_snapshot json
+  product_scores json
+  result_summary json
+  household_budget_snapshot json
+  input_hash char(64)
+  expires_at datetime(6)
+  indexes {
+    (family_id, draft_key, created_at)
+    input_hash
+  }
+  Note: '작성 중 목표·예산과 성향 버전을 바인딩한 추천 요청. 최초 목표 저장 전 draft_key 유지. 보험 동의 NULL/false는 보험 제외. 성향 버전은 risk_preference_id. H 기준과 월, 분석 버전, 타 목표 확정액·의무액 스냅샷'
 }
 
 // DB-24 recommendation_candidates (상품 추천 후보)
@@ -981,7 +1426,18 @@ Table recommendation_candidates {
   run_id char(36) [not null]
   rank_no int [not null]
   score_details json [null]
-  Note: '한 추천 실행에서 반환하는 순위별 조합 후보'
+  candidate_key char(64)
+  score decimal(12,6)
+  expected_amount_krw bigint
+  pessimistic_amount_krw bigint
+  optimistic_amount_krw bigint
+  warnings_json json
+  recommendation_reasons json
+  indexes {
+    (run_id, rank_no) [unique]
+    (run_id, candidate_key) [unique]
+  }
+  Note: '한 추천 실행에서 반환하는 순위별 조합 후보. 유효 조합 최대 243, 반환 TOP3. score_details는 GSFL 및 가중치'
 }
 
 // DB-25 recommendation_candidate_items (후보 구성 상품)
@@ -992,10 +1448,12 @@ Table recommendation_candidate_items {
   term_months int [null]
   option_snapshot json [not null]
 
+  forecast_snapshot json [note: '상품별 3시나리오, 금액, 원금, 비용, 적용 가정·환급표 ID']
+  product_score_snapshot json
   indexes {
     (candidate_id, product_option_id) [pk]
   }
-  Note: '선택 후보 안에서 편집할 수 있는 상품 옵션과 최초 배분'
+  Note: '선택 후보 안에서 편집할 수 있는 상품 옵션과 최초 배분. 기존 복합 PK 유지; 동일 자산군 최대 1상품은 서비스 검증'
 }
 
 // DB-26 plan_simulations (계획 계산 결과)
@@ -1020,7 +1478,19 @@ Table plan_simulations {
   scenario_snapshot json [null]
   created_at datetime(6) [not null]
   valid_until datetime(6) [null]
-  Note: '최초 편집 A05와 기존 계획 감액 A09의 검증된 계산 스냅샷'
+  run_id char(36)
+  policy_version_id char(36)
+  catalog_version varchar(40)
+  risk_preference_id char(36)
+  requested_by_user_id char(36)
+  input_snapshot json
+  input_hash char(64)
+  household_budget_snapshot json
+  forecast_basis varchar(24)
+  registered_assets_krw bigint
+  secured_maturity_amount_krw bigint
+  warnings_json json
+  Note: '최초 편집 A05와 기존 계획 감액 A09의 검증된 계산 스냅샷. 최초는 후보/실행 출처, 변경은 기준 plan+revision. INVALID 결과 확정 금지'
 }
 
 // DB-27 initial_plan_intents (최초 구성 확인안)
@@ -1079,10 +1549,24 @@ Table plan_revisions {
   achievement_rate decimal(14,6) [null]
   confirmed_at datetime(6) [not null]
 
+  budget_snapshot_krw bigint
+  unallocated_krw bigint
+  policy_version_id char(36)
+  catalog_version varchar(40)
+  forecast_assumptions json
+  household_budget_snapshot json
+  registered_assets_krw bigint
+  secured_maturity_amount_krw bigint
+  secured_maturity_snapshot json
+  confirmed_by_user_id char(36)
+  save_request_key varchar(128)
+  save_request_hash char(64)
   indexes {
+    current_plan_key [unique]
+    (plan_id, save_request_key) [unique]
     (plan_id, revision_no) [pk]
   }
-  Note: '확정 배분과 목표일 전망의 불변 버전 내역'
+  Note: '확정 배분과 목표일 전망의 불변 버전 내역. current_plan_key는 현재 버전만 plan_id, 과거 NULL. plan 행 잠금과 원자적 교체. 월 납입액은 해당 버전 item 합계와 일치'
 }
 
 // DB-31 plan_revision_items (확정 버전 상품 배분)
@@ -1096,7 +1580,17 @@ Table plan_revision_items {
   term_months int [null]
   option_snapshot json [not null]
   mock_contract_key varchar(128) [null]
-  Note: '확정 버전별 상품 납입액과 당시 적용한 조건'
+  origin_item_id char(36)
+  replaces_item_id char(36)
+  payment_months int
+  item_status varchar(16) [note: 'PLANNED/ACTIVE/ENDED']
+  expected_receipt_krw bigint
+  forecast_snapshot json
+  indexes {
+    (plan_id, revision_no, product_option_id) [unique]
+    (plan_id, revision_no, position_no) [unique]
+  }
+  Note: '확정 버전별 상품 납입액과 당시 적용한 조건. 동일 상품 다른 옵션 중복 및 자산군 중복은 서비스 검증. origin_item_id 최초 가입 계보; mock_contract_key 기존 호환 참조'
 }
 
 // DB-32 notification_devices (푸시 단말)
@@ -1216,6 +1710,215 @@ Table plan_change_history {
   Note: '하나의 이벤트에서 한 번만 적용된 계획 변경 기록'
 }
 
+
+// BE3 catalog extensions (P0 recommendation)
+Table cash_terms {
+  product_id char(36) [pk, not null]
+  min_amount bigint
+  max_amount bigint
+  principal_guaranteed boolean
+  deposit_protected boolean
+  deposit_protection_rule json
+  base_rate decimal(12,8)
+  max_preferred_rate decimal(12,8)
+  preferred_rate_condition json
+  balance_rate_tiers json
+  interest_payment_cycle varchar(20)
+  interest_calculation_type varchar(30)
+  tax_rule json
+  payment_changeable boolean
+  payment_suspendable boolean
+  additional_payment_allowed boolean
+  partial_withdrawal_allowed boolean
+  full_withdrawal_allowed boolean
+  settlement_days int
+  withdrawal_rule json
+  Note: '수시입출금 원천 속성. 옵션의 중복 필드는 파생/동기화만, cash_terms가 원천. NULL 상태는 products.source_attributes로 구분'
+}
+Table deposit_savings_terms {
+  product_id char(36) [pk, not null]
+  principal_guaranteed boolean
+  deposit_protected boolean
+  deposit_protection_rule json
+  interest_calculation_type varchar(30)
+  interest_payment_type varchar(30)
+  tax_rule json
+  partial_withdrawal_allowed boolean
+  early_termination_allowed boolean
+  early_termination_rate_rule json
+  settlement_days int
+  Note: '납입방식·기간별 금리·한도·유연성은 product_options. available_term_months/term_rate_tiers는 옵션 행에서 도출. 옵션별 상이한 상세 조건은 option_condition_overrides에 기록'
+}
+Table fund_terms {
+  product_id char(36) [pk, not null]
+  fund_code varchar(50)
+  fund_type varchar(32)
+  fund_class varchar(20)
+  asset_manager varchar(100)
+  inception_date date
+  risk_grade smallint
+  installment_available boolean
+  return_1y decimal(12,8)
+  return_3y decimal(12,8)
+  return_5y decimal(12,8)
+  return_as_of date
+  annual_management_fee decimal(12,8)
+  total_expense_ratio decimal(12,8)
+  synthetic_expense_ratio decimal(12,8)
+  front_end_fee decimal(12,8)
+  back_end_fee decimal(12,8)
+  redemption_fee_rule json
+  tax_rule json
+  partial_redemption_allowed boolean
+  full_redemption_allowed boolean
+  settlement_days int
+  settlement_days_after_cutoff int
+  redemption_restriction json
+  historical_returns json
+  fund_attributes json
+  return_assumptions json [note: '원천 아님: 옵션 return_scenario_rules의 승인된 가정 참조/호환용, 3종 연율·출처·버전·비용 포함 여부']
+  Note: '최초/추가/최대 투자액·납입 유연성·존속기간은 product_options. 비용 포함 범위 중복 차감 금지'
+}
+Table fund_total_return_indices {
+  id char(36) [pk, not null]
+  product_id char(36) [not null]
+  series_version varchar(40) [not null]
+  month_end date [not null]
+  index_value decimal(24,10) [not null]
+  source_url text
+  as_of date [not null]
+  dividends_reinvested boolean [not null]
+  costs_included boolean [not null]
+  indexes {
+    (product_id, series_version, month_end) [unique]
+  }
+  Note: '선택적 원천 시계열. 동일 클래스 월말 37개, q10/q50/q90 산정. 승인 가정 사용 시 불필요'
+}
+Table insurance_terms {
+  product_id char(36) [pk, not null]
+  insurance_type varchar(32)
+  currency_code char(3)
+  is_variable boolean
+  payout_type varchar(20)
+  eligible_age_range json
+  contract_eligibility_rule json
+  sales_channel varchar(40)
+  maturity_payout_rule json
+  deposit_protected boolean
+  deposit_protection_rule json
+  minimum_guaranteed_rate decimal(12,8)
+  average_declared_rate decimal(12,8)
+  declared_rate decimal(12,8)
+  rate_as_of date
+  expense_rule json
+  tax_rule json
+  partial_withdrawal_allowed boolean
+  early_termination_allowed boolean
+  settlement_days int
+  withdrawal_penalty json
+  Note: '원화 비변액 월납 일시금만. 보험료 한도·계약기간·납입기간·변경조건은 옵션; 환급값은 quote/values. 공시이율 직접 복리 금지'
+}
+Table insurance_refund_quotes {
+  id char(36) [pk, not null]
+  product_option_id char(36) [not null]
+  quote_version varchar(40) [not null]
+  as_of date [not null]
+  monthly_premium_krw bigint [not null]
+  insured_age smallint [not null]
+  contract_condition_snapshot json [not null, note: '성별 등 필요한 가입조건·계약관계, 개인 식별정보 제외']
+  premium_schedule json [not null]
+  premium_term_months int [not null]
+  contract_term_months int [not null]
+  contract_start_date date [not null]
+  maturity_date date [not null]
+  condition_hash char(64) [not null]
+  source_url text
+  data_mode varchar(12) [not null]
+  indexes {
+    (product_option_id, quote_version, condition_hash) [unique]
+  }
+  Note: '실제 납입 스케줄·보험료·날짜·가입조건 일치 검증. 보험사 환급표/API 결과 불변 보관. 임의 비례·보간 금지'
+}
+Table insurance_refund_values {
+  id char(36) [pk, not null]
+  quote_id char(36) [not null]
+  elapsed_months int [not null]
+  refund_date date [not null]
+  available_on date [not null]
+  payout_type varchar(16) [not null, note: 'MATURITY/SURRENDER']
+  scenario varchar(16) [not null, note: 'PESSIMISTIC/BASE/OPTIMISTIC']
+  payout_key varchar(80) [not null, note: '동일 시나리오의 지급분 식별']
+  refund_amount_krw bigint [not null]
+  guaranteed boolean [not null]
+  applied_rate decimal(12,8)
+  tax_included boolean [not null]
+  fee_included boolean [not null]
+  remaining_tax_krw bigint
+  remaining_fee_krw bigint
+  liquidity_conditions json [note: '부분/전액·지급기간·불이익, 12/36/60개월 최악조건']
+  indexes {
+    (quote_id, payout_type, refund_date, scenario, payout_key) [unique]
+  }
+  Note: '12/36/60개월 보증 해지 및 목표일 시나리오. 기준=평균과 현재 중 낮은 이율, 낙관=현재, 비관=보증. 금리확정형 동일. 상호 배타 만기/해지 중복 합산 금지'
+}
+Table recommendation_policy_versions {
+  id char(36) [pk, not null]
+  version_code varchar(40) [not null, unique]
+  config_json json [not null]
+  config_hash char(64) [not null]
+  created_at datetime(6) [not null]
+  Note: '불변 정책: 배분표·위험 상한·SFRL/GSFL/WSM·TopK·보험 적격성·DEMO 가정. 변경은 새 버전'
+}
+// BE3 P2 extensions: not included in team P0 migration
+Table plan_holdings {
+  id char(36) [pk, not null]
+  plan_item_id char(36) [not null, unique]
+  status varchar(24) [not null]
+  mock_account_ref char(36)
+  mock_instruction_ref char(36)
+  mock_contract_ref varchar(128)
+  actual_state_snapshot json
+  actual_state_as_of datetime(6)
+  monthly_obligation_krw bigint [note: '보험 등 유효 계약 의무액, 확정 계획과 중복 금지']
+  remaining_premium_term_months int
+  next_due_date date
+  payout_date date
+  current_refund_krw bigint
+  updated_at datetime(6) [not null]
+  Note: 'P2. 최초 lineage item에 연결. 모의 원장 외부 참조는 물리 FK 없음. 보험 가입 실행 범위 별도 승인'
+}
+Table banking_operations {
+  id char(36) [pk, not null]
+  holding_id char(36) [not null]
+  operation_type varchar(24) [not null]
+  status varchar(12) [not null]
+  request_key char(36) [not null, unique]
+  request_hash char(64) [not null]
+  request_snapshot json [not null]
+  result_snapshot json
+  error_code varchar(40)
+  created_at datetime(6) [not null]
+  updated_at datetime(6) [not null]
+  indexes {
+    (holding_id, created_at)
+    (status, updated_at)
+  }
+  Note: 'P2. 타임아웃 UNKNOWN, 동일 키 결과조회'
+}
+Table goal_maturity_receipts {
+  id char(36) [pk, not null]
+  goal_id char(36) [not null]
+  holding_id char(36) [not null]
+  mock_settlement_ref varchar(128) [not null, unique]
+  received_amount_krw bigint [not null]
+  received_at datetime(6) [not null]
+  recorded_at datetime(6) [not null]
+  indexes {
+    (goal_id, received_at)
+  }
+  Note: 'P2. 실제 수령금 1회만 반영. 보험 복수 지급 가능성은 settlement ID별 중복 제거, 적금 만기 1회는 서비스 검증'
+}
+
 // Foreign key relationships (inferred from spreadsheet column names)
 Ref: family_members.family_id > families.id
 Ref: family_members.user_id > users.id
@@ -1286,6 +1989,27 @@ Ref: plan_change_history.(plan_id, new_revision_no) > plan_revisions.(plan_id, r
 Ref: plan_change_history.event_id > review_events.id
 Ref: plan_change_history.approval_round_id > plan_change_approval_rounds.id
 
+Ref: cash_terms.product_id - products.id
+Ref: deposit_savings_terms.product_id - products.id
+Ref: fund_terms.product_id - products.id
+Ref: insurance_terms.product_id - products.id
+Ref: fund_total_return_indices.product_id > fund_terms.product_id
+Ref: insurance_refund_quotes.product_option_id > product_options.id
+Ref: insurance_refund_values.quote_id > insurance_refund_quotes.id
+Ref: recommendation_runs.policy_version_id > recommendation_policy_versions.id
+Ref: plan_simulations.run_id > recommendation_runs.id
+Ref: plan_simulations.policy_version_id > recommendation_policy_versions.id
+Ref: plan_simulations.risk_preference_id > risk_preferences.id
+Ref: plan_simulations.requested_by_user_id > users.id
+Ref: plan_revisions.policy_version_id > recommendation_policy_versions.id
+Ref: plan_revisions.confirmed_by_user_id > users.id
+Ref: plan_revision_items.origin_item_id > plan_revision_items.id
+Ref: plan_revision_items.replaces_item_id > plan_revision_items.id
+Ref: plan_holdings.plan_item_id - plan_revision_items.id
+Ref: banking_operations.holding_id > plan_holdings.id
+Ref: goal_maturity_receipts.goal_id > goals.id
+Ref: goal_maturity_receipts.holding_id > plan_holdings.id
+
 TableGroup BE1 {
   users
   families
@@ -1312,6 +2036,14 @@ TableGroup BE2 {
 }
 
 TableGroup BE3 {
+  cash_terms
+  deposit_savings_terms
+  fund_terms
+  fund_total_return_indices
+  insurance_terms
+  insurance_refund_quotes
+  insurance_refund_values
+  recommendation_policy_versions
   risk_preferences
   products
   product_options
@@ -1337,9 +2069,17 @@ TableGroup BE4 {
   plan_change_apply_requests
   plan_change_history
 }
+
+TableGroup BE3_P2 {
+  plan_holdings
+  banking_operations
+  goal_maturity_receipts
+}
 ```
 
 ## 2. 영역별 ERD 이미지
+
+아래 이미지는 기존 40개 테이블 기준의 참고 자료다. 추천·포트폴리오의 v5.2 확장 구조는 위 통합 DBML을 참조한다.
 
 ### 가족/인증 관련 ERD
 
