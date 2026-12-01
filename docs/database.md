@@ -1,5 +1,13 @@
 # DB명세서 및 DB모델링
 
+개발 환경의 논리 DB는 **우리 서비스용 `woori_child_asset`**과 **금융모의서버용 `mock_mydata`**로 분리한다. 각 서버는 자신의 DB에 연결하고, 은행·카드 원천은 금융모의서버의 HTTP API로 조회한다. DB 간 물리 FK나 JOIN을 사용하지 않는다.
+
+- [우리 서비스 DB ERD](#1-우리-서비스-db-erd-dbml)
+- [금융모의서버 DB ERD](#3-금융모의서버-db-erd)
+- [개발서버 배포와 초기 적재](architecture.md#개발서버-배포-구성)
+
+DB-01~51은 우리 서비스 기준이다. 이 중 DB-05~08은 서비스가 관리하는 연결·동의·수집 기록이며, DB-09~13은 서비스가 HTTP로 받아 보관하는 원천 자료의 사본이다. 금융모의서버 DB의 모의 계좌·거래·카드 청구 행은 별도 원천이다. 서비스 DB의 P2 테이블은 후속 실행의 참조와 처리 내역 설계에 해당한다.
+
 기준은 **팀 ERD v5.2 통합안**이다. 기존 DB-01~40을 유지하고 BE3 기존 9개 테이블을 확장했다. 새 테이블 11개에 DB-41~51을 부여해 총 **51개 테이블**을 정리했다.
 
 - **P0**에는 수시입출금·적금·펀드 상세와 추천 정책 버전을 포함한다. 펀드 월말 총수익지수는 산정 방식에 따라 선택한다.
@@ -1035,7 +1043,9 @@ P2. 실제 수령금 1회만 반영. 보험 복수 지급 가능성은 settlemen
 
 # DB모델링
 
-## 1. 통합 ERD (DBML)
+<a id="1-통합-erd-dbml"></a>
+
+## 1. 우리 서비스 DB ERD (DBML)
 
 아래 DBML은 제공된 팀 ERD v5.2 원문이다. dbdiagram.io에 붙여넣어 통합 ERD를 확인할 수 있다. FK와 제약의 실제 MySQL 적용은 별도 검증 대상이다.
 
@@ -2079,24 +2089,196 @@ TableGroup BE3_P2 {
 
 ## 2. 영역별 ERD 이미지
 
-아래 이미지는 기존 40개 테이블 기준의 참고 자료다. 추천·포트폴리오의 v5.2 확장 구조는 위 통합 DBML을 참조한다.
+모의금융 P2를 제외한 팀 ERD v5.2의 테이블 48개를 아래 영역별 PNG로 정리했다. 이미지 하단에서 출발 컬럼과 참조 컬럼을 확인할 수 있다. 추천·포트폴리오 영역은 상품 카탈로그, 추천·시뮬레이션, 최초 확정으로 나눴다. 보험은 추천 확장 설계이며, 모의금융 P2는 후속 범위다.
 
-### 가족/인증 관련 ERD
+### 가족·인증 ERD
 
-![가족/인증 관련 ERD](assets/가족인증%20관련%20ERD.png)
+![가족·인증 ERD v5.2](assets/erd-v5.2-family-auth.png)
 
-### 금융정보 수집 관련 ERD
+### 금융정보 수집 ERD
 
-![금융정보 수집 관련 ERD](assets/금융정보%20수집%20관련%20ERD.png)
+![금융정보 수집 ERD v5.2](assets/erd-v5.2-financial-data.png)
 
-### 재무분석/자녀 목표 관련 ERD
+### 재무 분석·자녀 목표 ERD
 
-![재무분석/자녀 목표 관련 ERD](assets/재무분석자녀%20목표%20관련%20ERD.png)
+![재무 분석·자녀 목표 ERD v5.2](assets/erd-v5.2-finance-goals.png)
 
-### 추천/포트폴리오 관련 ERD
+### 상품 카탈로그·보험 추천 확장 ERD
 
-![추천/포트폴리오 관련 ERD](assets/추천포트폴리오%20관련%20ERD.png)
+![상품 카탈로그·보험 추천 확장 ERD v5.2](assets/erd-v5.2-product-catalog.png)
 
-### 알림/계획 관련 ERD
+### 상품 추천·시뮬레이션 ERD
 
-![알림/계획 관련 ERD](assets/알림계획%20관련%20ERD.png)
+![상품 추천·시뮬레이션 ERD v5.2](assets/erd-v5.2-recommendation.png)
+
+### 포트폴리오·최초 확정 ERD
+
+![포트폴리오·최초 확정 ERD v5.2](assets/erd-v5.2-portfolio.png)
+
+### 알림·감액 검토 ERD
+
+![알림·감액 검토 ERD v5.2](assets/erd-v5.2-notifications-reviews.png)
+
+## 3. 금융모의서버 DB ERD
+
+**논리 DB `mock_mydata` · MySQL 8.4 · 은행·카드 조회 MVP.** 금융모의서버가 보관하는 시연용 원천 설계다. 우리 서비스의 수집 사본, 가족·동의, 분석 결과, 계획은 `woori_child_asset`에 보관한다.
+
+![금융모의서버 DB ERD · 컬럼과 외래 키](assets/erd-mock-mydata.png)
+
+### 테이블과 API
+
+| 테이블 | 저장 내용 | 조회 계약 |
+| --- | --- | --- |
+| `mock_subjects`, `mock_institutions` | 시연 보호자의 `subjectKey`와 은행·카드 기관 코드 | 각 요청에서 조회 대상과 기관을 식별 |
+| `mock_bank_accounts`, `mock_bank_transactions` | 계좌 목록과 원천 거래 | 계좌 키로 소유 관계 확인. 거래일 범위 및 페이지별 조회 |
+| `mock_cards`, `mock_card_statements`, `mock_card_statement_items` | 카드 목록, 청구월별 청구서, 상품·가맹점별 청구 상세 | 카드·청구서 키로 소유 관계 확인. 청구월 범위 및 페이지별 조회 |
+| `mock_month_coverage` | 보호자·기관·자료 유형·원천 계좌/카드·월별 제공 가능 여부 | 기간 조회의 커버리지 산정. 제공 가능한 월의 정상 0건과 미확보월을 구분 |
+
+금융모의서버는 HTTP 요청의 `subjectKey`와 `institutionCode`를 먼저 확인한다. 계좌·카드 목록은 허용 키가 지정되면 그 범위로 제한하며, 거래·청구 상세 조회에서도 소유 관계를 검증한다. 은행은 거래일, 카드는 청구월을 기준으로 조회한다. 거래일·청구월과 내부 행 ID 등으로 안정적인 정렬 순서를 정하고 커서로 이어서 조회한다. API의 청구월은 `YYYY-MM`, DB에는 해당 월의 첫날을 저장한다. `cardBillingHint`와 `paymentAccountHint`는 원천 문자열로 보존해 BE2 대조에 사용한다.
+
+커버리지는 금융모의서버가 **제공할 수 있는 월**이다. **실제로 수집을 끝냈는지**는 우리 서비스가 페이지와 오류를 검사해 `finance_collection_months`에 기록한다. 카드 미보유는 정상으로 확인한 카드 목록에 카드가 없는 상태다. 범위 밖 자원이나 조회 실패는 정상 0건과 구분한다. 커버리지의 `resource_key`는 자료 유형에 따라 계좌 또는 카드 키를 가리키므로, 적재와 조회 때 동일 보호자·기관의 자원인지 확인한다.
+
+### 독립 DBML
+
+아래 블록은 금융모의서버 전용이다. 위의 우리 서비스 DBML과 각각 별개로 dbdiagram.io에 붙여넣는다.
+
+```dbml
+Project mock_mydata {
+  database_type: 'MySQL'
+  Note: '금융모의서버 소유. Mock MyData HTTP 조회용 원천. 서비스 DB와 물리 FK 없음.'
+}
+
+Table mock_subjects {
+  id bigint [pk, increment]
+  subject_key varchar(128) [not null, unique]
+}
+
+Table mock_institutions {
+  id bigint [pk, increment]
+  institution_code varchar(40) [not null, unique]
+  sector varchar(16) [not null, note: 'BANK 또는 CARD']
+}
+
+Table mock_bank_accounts {
+  id bigint [pk, increment]
+  subject_id bigint [not null]
+  institution_id bigint [not null]
+  account_key varchar(128) [not null]
+  currency_code char(3) [not null]
+
+  indexes {
+    (subject_id, institution_id, account_key) [unique]
+  }
+}
+
+Table mock_bank_transactions {
+  id bigint [pk, increment]
+  account_id bigint [not null]
+  source_row_key varchar(128) [not null]
+  transaction_number varchar(128)
+  transaction_date date [not null]
+  transaction_at datetime(6)
+  direction varchar(8) [not null]
+  original_type_code varchar(24) [not null]
+  method varchar(24)
+  currency_code char(3) [not null]
+  amount_krw bigint
+  balance_after_krw bigint
+  memo varchar(255)
+  counterparty_account_key varchar(128)
+  original_transaction_key varchar(128)
+  card_billing_hint varchar(128)
+
+  indexes {
+    (account_id, source_row_key) [unique]
+    (account_id, transaction_date, id)
+  }
+}
+
+Table mock_cards {
+  id bigint [pk, increment]
+  subject_id bigint [not null]
+  institution_id bigint [not null]
+  card_key varchar(128) [not null]
+
+  indexes {
+    (subject_id, institution_id, card_key) [unique]
+  }
+}
+
+Table mock_card_statements {
+  id bigint [pk, increment]
+  card_id bigint [not null]
+  statement_key varchar(128) [not null]
+  billing_month date [not null, note: '청구월의 첫날. HTTP는 YYYY-MM']
+  billed_total_krw bigint
+  payment_account_hint varchar(128)
+
+  indexes {
+    (card_id, statement_key) [unique]
+    (card_id, billing_month, id)
+  }
+}
+
+Table mock_card_statement_items {
+  id bigint [pk, increment]
+  statement_id bigint [not null]
+  item_key varchar(128) [not null]
+  approval_key varchar(128)
+  original_item_key varchar(128)
+  merchant_name varchar(160)
+  used_on date
+  currency_code char(3) [not null]
+  purchase_amount_krw bigint
+  billed_amount_krw bigint
+  installment_no int
+  installment_count int
+  adjustment_type varchar(24)
+  adjustment_included_in_amount boolean
+
+  indexes {
+    (statement_id, item_key) [unique]
+  }
+}
+
+Table mock_month_coverage {
+  id bigint [pk, increment]
+  subject_id bigint [not null]
+  institution_id bigint [not null]
+  resource_type varchar(32) [not null, note: 'BANK_TRANSACTIONS 또는 CARD_STATEMENTS']
+  resource_key varchar(128) [not null, note: '자료 유형에 따른 계좌 또는 카드 원천 키']
+  month_start date [not null]
+  coverage_status varchar(20) [not null, note: 'AVAILABLE 또는 UNAVAILABLE. 수집 품질 판정은 우리 서비스 소유']
+
+  indexes {
+    (subject_id, institution_id, resource_type, resource_key, month_start) [unique]
+  }
+
+  Note: 'resource_key의 소유 관계는 적재 및 조회 시 자료 유형에 따라 같은 보호자·기관의 계좌 또는 카드를 검증한다.'
+}
+
+Ref: mock_bank_accounts.subject_id > mock_subjects.id
+Ref: mock_bank_accounts.institution_id > mock_institutions.id
+Ref: mock_bank_transactions.account_id > mock_bank_accounts.id
+Ref: mock_cards.subject_id > mock_subjects.id
+Ref: mock_cards.institution_id > mock_institutions.id
+Ref: mock_card_statements.card_id > mock_cards.id
+Ref: mock_card_statement_items.statement_id > mock_card_statements.id
+Ref: mock_month_coverage.subject_id > mock_subjects.id
+Ref: mock_month_coverage.institution_id > mock_institutions.id
+```
+
+### 시연 데이터 적재 기준
+
+첨부 ZIP **첫아이-가구-시연데이터-v1.zip**에서 확인한 각 파일의 용도다.
+
+| 첨부 파일 | 적용 대상 | 적용 방법 |
+| --- | --- | --- |
+| `mock-mydata.json` | `mock_mydata` 초기 적재 | 정적 응답 27개의 요청 키와 `items`를 테이블 행으로 변환한다. 보호자 2명, 계좌 2개, 은행 거래 42건, 카드 1장, 청구서 6건, 청구 상세 12건을 확인했다. |
+| `01-baseline.sql` → `02-decrease.sql` | 격리된 우리 서비스 시연 DB | 기존 분석·목표·계획 조회와 감액 화면 검수용이다. 현재 스키마와 삽입 컬럼을 대조하고 마이그레이션 후 번호 순서대로 적용한다. 수집부터 재현하는 시연은 보호자·가족·동의만 준비하고 분석 결과는 실행 중에 확정한다. |
+| `시연조회.sqlite`, `검수.sql` | 로컬 비교·검수 | 월별 집계 및 상품 배분을 대조한다. |
+| `mock-contracts.json` | BE3·BE4 감액 검수 | 모의 계약의 기준 잔액과 감액 조건 자료다. 은행·카드 조회용 테이블을 채우는 데 사용하지 않는다. 모의 가입·자동이체 실행은 후속 설계에 포함한다. |
+
+원천 JSON의 거래·청구월은 **2025년 10월~2026년 3월**이다. 응답 27개는 모두 단일 페이지 예시이고 `coverage`가 없다. 적재 시 요청 구간을 근거로 시연용 커버리지를 별도로 만든다. 목록에서 확인되지 않은 보호자의 카드 미보유와 정상 빈 거래·미확보월·여러 페이지·중간 페이지 실패는 테스트 사례를 추가해 검증한다.
+
+개발·시연용 업무 기준일을 **2026-01-01**로 두면 2025년 10~12월의 최초 월 가용금액 **50만 원**을 검수할 수 있다. **2026-04-01** 기준으로 2026년 1~3월의 월별 가용금액 **45만·42만·40만 원**과 BE4 하락 이벤트 한 건을 확인한다. [개발서버 초기 설정 순서](architecture.md#초기-설정-순서)
