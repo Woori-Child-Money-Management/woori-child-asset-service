@@ -8,7 +8,7 @@
 
 | 항목 | 계약 |
 | --- | --- |
-| 기본 경로 | 표의 서비스 HTTP 경로 앞에 `/api/v1`을 붙인다. 기존 헬스 경로는 `GET /api/health`이며 응답은 `200 {"status":"UP"}`이다. Mock MyData는 별도 서버의 경로를 사용한다. |
+| 기본 경로 | 우리 서비스 서버의 표기 경로 앞에 `/api/v1`을 붙인다. 기존 헬스 경로는 `GET /api/health`이며 응답은 `200 {"status":"UP"}`이다. 금융모의서버의 마이데이터 조회는 별도 서버 주소의 `/mock/v1` 경로를 사용한다. |
 | 인증 | 로그인과 헬스는 공개. 서비스 보호 API는 `Authorization: Bearer <JWT>`를 사용한다. 요청 보호자는 JWT에서 구하고 서버가 가족·대상 자녀/목표·기능별 권한과 현재 동의·공유 범위를 확인한다. |
 | JSON | 성공 `{"data": …}`. 오류 `{"code": "…", "message": "…", "details": {}, "traceId": "…"}`. `details`는 선택이며 비밀값과 원천 금융정보를 포함하지 않는다. `204`는 본문이 없다. |
 | 타입 | `*Id`는 UUID 문자열을 기본으로 한다. 원천 식별자는 문자열이다. `*Krw`는 원 단위 정수이며 분석 가용금액·참고 잔여금액은 음수 허용. 날짜 `YYYY-MM-DD`, 월 `YYYY-MM`, 시각 ISO 8601 오프셋 포함. BE3 비율 `0.032`는 3.2%, `achievementRate: 86`은 86%다. |
@@ -80,7 +80,9 @@
 
 ### 3.2 BE2 → 독립 Mock MyData HTTP 제안
 
-이 경계는 BE2 서버가 사용한다. 모든 경로에서 `subjectKey`와 `institutionCode`를 요청 범위에 맞게 지정한다. 동의가 일부 계좌·카드로 제한되면 목록 요청도 허용 키로 제한한다. 목록·거래 API는 `cursor?`를 사용하며 기간 조회에는 `from`, `to`를 전달한다. 응답은 `{items, nextCursor, coverage?}`이며 `nextCursor: null`로 종료한다. 기간 조회의 `coverage`는 실제 제공 가능 월과 확보 범위 밖의 월을 구분한다. 구체적인 목록 필터·오류 응답 계약은 Mock 운영 담당과 확정한다.
+호출자는 우리 서비스 서버의 BE2이며 제공자는 금융모의서버다. 이번 구현에서 금융모의서버가 제공하는 기능은 아래 은행·카드 조회다. 모의 상품 가입·자동이체는 후속 범위다. [서버 구성](architecture.md#서비스-구성)
+
+모든 경로에서 `subjectKey`와 `institutionCode`를 요청 범위에 맞게 지정한다. 동의가 일부 계좌·카드로 제한되면 목록 요청도 허용 키로 제한한다. 목록·거래 API는 `cursor?`를 사용하며 기간 조회에는 `from`, `to`를 전달한다. 응답은 `{items, nextCursor, coverage?}`이며 `nextCursor: null`로 종료한다. 기간 조회의 `coverage`는 실제 제공 가능 월과 확보 범위 밖의 월을 구분한다. 구체적인 목록 필터·오류 응답 계약은 Mock 운영 담당과 확정한다.
 
 | Method / URI 후보 | 응답 주요 필드 |
 | --- | --- |
@@ -191,7 +193,7 @@ D01의 자녀 계획 예시에서 설정 월 예산과 확정 월 납입액은 �
 | `AdjustmentPreviewResult` | `basePlanId`, `baseRevision`, `status=VALID/INVALID/INSUFFICIENT_ADJUSTABLE_CAPACITY`, `requiredCutKrw`, `remainingCutKrw`, 전후 월 납입액·예상액·목표일 부족액, `changes[]`, `simulationId`(nullable), `canConfirm`, `violations[]`, `explanationEvidence` |
 | `BankingOperationResult`, `HoldingDetail` · P2 | 처리 결과 `operationId`, `holdingId`, `operationType`, `status=PENDING/SUCCEEDED/FAILED/UNKNOWN`, 모의 계좌·자동이체 참조, `errorCode`, `updatedAt`. 가입 현황은 상품·계약, 자동이체, 실제 모의 원장 및 납입 목록을 구분 |
 
-BE3 DTO의 필드·타입·필수성은 [부록 A](#부록-a-be3-원본-dto-필드-사전)를 사용한다. A08·A09는 BE3 PDF의 P1이고, 공통 시연에서는 BE4 감액 경로의 선행 계약이다. A10~A13은 P2 모의 상품 실행이다. BE2의 은행·카드 수집용 Mock MyData와 별개 서비스 계약이다.
+BE3 DTO의 필드·타입·필수성은 [부록 A](#부록-a-be3-원본-dto-필드-사전)를 사용한다. A08·A09는 BE3 PDF의 P1이고, 공통 시연에서는 BE4 감액 경로의 선행 계약이다. A10~A13은 우리 서비스 서버의 P2 모의 상품 실행 연동 계약이다. 이를 지원할 금융모의서버의 상품 실행 API는 후속 설계에서 정의한다.
 
 ## 6. BE4 이벤트·감액·확인·이력
 
