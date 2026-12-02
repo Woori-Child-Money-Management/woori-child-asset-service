@@ -19,3 +19,20 @@ AWS 인프라, 컨테이너 및 배포 환경 관리
 ```
 
 조회는 `/mock/v1` 아래에서 `subjectKey`, `institutionCode`, 반복 가능한 `allowedKey`를 받는다. 목록과 상세의 페이지는 `offset`, `totalCount`, `nextCursor`를 반환한다. 기간 조회는 요청한 모든 월의 `coverage`를 반환하며 월 전체가 제공되는 경우만 `AVAILABLE`로 표시한다. 이 형식은 로컬 Mock 검증에 사용한다.
+
+## Apidog에서 H01 분석 시작 확인
+
+1. `runMockMyData`를 `127.0.0.1:8081`에서 실행한다.
+2. IntelliJ에서 `backend` Gradle 실행 설정의 **Tasks and arguments**에 `runLocalBackend`를 입력한다. 기존 서비스 애플리케이션이 `127.0.0.1:8080`에서 뜨며, 로컬 실행에 BE1 권한·공통 DB 대역과 메모리 검토안 저장소를 연결한다. 일반 서비스 실행과 로컬 실행은 같은 백엔드 포트를 사용한다.
+3. Apidog에서 아래 요청을 전송한다.
+
+```http
+POST http://127.0.0.1:8080/api/v1/families/10000000-0000-0000-0000-000000000001/finance-analyses
+Authorization: Bearer be2-h01-demo
+Content-Type: application/json
+Idempotency-Key: 30000000-0000-0000-0000-000000000001
+
+{}
+```
+
+`201` 응답의 `data.status=DRAFT`, `availabilityCode=NORMAL`, 2026년 1~3월과 `reviewGroups`를 확인한다. 같은 멱등 키로 재전송하면 같은 `analysisId`가 반환된다. URL의 가족 ID 마지막 자리를 `2`로 바꾸면 테스트 대역이 유효 동의 없음으로 응답하여 `200`과 `data.reasonCode=NO_CONSENT`가 반환된다.

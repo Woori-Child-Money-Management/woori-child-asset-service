@@ -68,3 +68,11 @@ tasks.register('runMockMyData', JavaExec) {
     mainClass = 'com.woori.mockmydata.MockMyDataServer'
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
+
+tasks.register('runLocalBackend', JavaExec) {
+    group = 'application'
+    description = 'Runs the service backend locally with test access and storage.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.woori.localbackend.LocalBackendApplication'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
