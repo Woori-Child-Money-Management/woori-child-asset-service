@@ -1,0 +1,24 @@
+name: Mock DB CI
+
+on:
+  push:
+    branches: [develop, main]
+    paths:
+      - 'infra/database/mock/**'
+      - '.github/workflows/mock-db-ci.yml'
+  pull_request:
+    paths:
+      - 'infra/database/mock/**'
+      - '.github/workflows/mock-db-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify mock schema and seed migrations on isolated MySQL
+        run: bash infra/database/mock/ci-test.sh
