@@ -69,7 +69,14 @@ const registrationStep: Partial<Record<Screen, number>> = {
 };
 const registrationScreens = Object.keys(registrationStep) as Screen[];
 // 가입 화면 공통 부품(SignupHeader·SignupProgress·SignupFooter)을 쓰는 화면. 한 화면씩 늘려가요.
-const signupScreens: Screen[] = ["connect", "household-analysis", "child-count", "child"];
+const signupScreens: Screen[] = [
+  "connect",
+  "household-analysis",
+  "child-count",
+  "child",
+  "goal",
+  "goal-details",
+];
 const signupStepLabels = ["가족 연결", "동의 · 금융정보 수집", "가구 재무 분석 확정", "자녀 등록"];
 const planScreens: Screen[] = [
   "analysis",
@@ -466,7 +473,7 @@ export default function App() {
             </div>
           </div>
         )}
-      {planStep[screen] !== undefined && (
+      {!isSignup && planStep[screen] !== undefined && (
         <div className="stepper">
           <div>
             {["자녀별 목표", "선호도 확인", "추천·계획 확정"].map((label, i) => (

@@ -3015,3 +3015,145 @@
   font-size: 13px;
   font-weight: 400;
 }
+
+/* ───────── 14 자녀별 목표 설정 (goal) ───────── */
+:root .app-shell .goal-title {
+  margin: 24px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .app-shell .goal-title span {
+  color: var(--color-primary);
+}
+:root .app-shell .goal-lead {
+  margin: 12px 4px 0;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .goal-section {
+  margin-top: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+:root .app-shell .goal-question {
+  margin: 0;
+  padding: 0 4px;
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .goal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root .app-shell .goal-chips button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 400;
+}
+:root .app-shell .goal-chips.is-small button {
+  padding: 0 14px;
+  font-size: 14px;
+}
+:root .app-shell .goal-chips button.active {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+:root .app-shell .goal-hint {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+/* 기존 Field(라벨 + 입력 + 단위)를 가입 입력칸 모양으로 */
+:root .app-shell .screen-goal .field {
+  margin: 0;
+  gap: 8px;
+}
+:root .app-shell .screen-goal .field > span {
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .screen-goal .input-wrap {
+  min-height: 56px;
+  padding: 0 18px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-input);
+  background: var(--color-gray-bg);
+  box-shadow: none;
+}
+:root .app-shell .screen-goal .input-wrap:focus-within {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+}
+:root .app-shell .screen-goal .input-wrap input {
+  min-width: 0;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--color-ink);
+  background: transparent;
+}
+:root .app-shell .screen-goal .input-wrap .suffix {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+:root .app-shell .screen-goal .field small {
+  padding-left: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .goal-budget {
+  padding: 8px 20px;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+}
+:root .goal-budget > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .goal-budget > div.is-total {
+  border-top: 1px solid color-mix(in srgb, var(--color-primary) 15%, transparent);
+}
+:root .app-shell .goal-budget .is-total strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .app-shell .goal-budget .is-total strong.is-negative {
+  color: var(--color-error);
+}
+:root .app-shell .goal-budget-note {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .screen-goal > .notice {
+  margin-top: 20px;
+}
