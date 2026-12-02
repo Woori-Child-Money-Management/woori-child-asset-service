@@ -76,6 +76,8 @@ const signupScreens: Screen[] = [
   "household-analysis",
   "child-count",
   "child",
+  "family",
+  "assets",
   "goal",
   "goal-details",
   "dashboard",

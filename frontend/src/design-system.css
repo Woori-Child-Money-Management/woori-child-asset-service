@@ -3081,17 +3081,17 @@
   color: var(--color-muted);
 }
 /* 기존 Field(라벨 + 입력 + 단위)를 가입 입력칸 모양으로 */
-:root .app-shell .screen-goal .field {
+:root .app-shell :is(.screen-goal, .screen-assets) .field {
   margin: 0;
   gap: 8px;
 }
-:root .app-shell .screen-goal .field > span {
+:root .app-shell :is(.screen-goal, .screen-assets) .field > span {
   padding-left: 4px;
   font-size: 13px;
   font-weight: 400;
   color: var(--color-muted);
 }
-:root .app-shell .screen-goal .input-wrap {
+:root .app-shell :is(.screen-goal, .screen-assets) .input-wrap {
   min-height: 56px;
   padding: 0 18px;
   border: 2px solid transparent;
@@ -3099,11 +3099,11 @@
   background: var(--color-gray-bg);
   box-shadow: none;
 }
-:root .app-shell .screen-goal .input-wrap:focus-within {
+:root .app-shell :is(.screen-goal, .screen-assets) .input-wrap:focus-within {
   border-color: var(--color-primary);
   background: var(--color-surface);
 }
-:root .app-shell .screen-goal .input-wrap input {
+:root .app-shell :is(.screen-goal, .screen-assets) .input-wrap input {
   min-width: 0;
   padding: 0;
   font-size: 17px;
@@ -3111,13 +3111,13 @@
   color: var(--color-ink);
   background: transparent;
 }
-:root .app-shell .screen-goal .input-wrap .suffix {
+:root .app-shell :is(.screen-goal, .screen-assets) .input-wrap .suffix {
   font-size: 14px;
   font-weight: 400;
   color: var(--color-muted);
   white-space: nowrap;
 }
-:root .app-shell .screen-goal .field small {
+:root .app-shell :is(.screen-goal, .screen-assets) .field small {
   padding-left: 4px;
   font-size: 12px;
   font-weight: 400;
@@ -3647,4 +3647,170 @@
 }
 :root .invite-status-text {
   word-break: keep-all;
+}
+
+/* ───────── 가족·연결 상태 (family) · 확인·요약형(11번 틀) ───────── */
+:root .family-card {
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+:root .signup-lead + .family-card {
+  margin-top: 36px;
+}
+:root .family-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:root .app-shell .family-card-head strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .family-card-line,
+:root .app-shell .family-card-note {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .app-shell .family-card-action {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .app-shell .family-card-action:disabled {
+  color: var(--color-muted);
+}
+
+/* ───────── 자녀 관련 자산 등록 (assets) · 입력형(12번 틀) ───────── */
+:root .app-shell .screen-assets .asset-connection {
+  align-items: center;
+}
+:root .app-shell .screen-assets .asset-connection > span {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .app-shell .screen-assets .asset-connection button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .screen-assets .asset-tabs {
+  margin-top: 28px;
+}
+:root .app-shell .screen-assets .asset-choices {
+  margin-top: 16px;
+  padding: 8px 22px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+}
+:root .app-shell .screen-assets .asset-choice {
+  min-height: 56px;
+  margin: 0;
+  padding: 16px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-gray-bg);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:root .app-shell .screen-assets .asset-choice:last-child {
+  border-bottom: 0;
+}
+:root .app-shell .screen-assets .asset-choice input {
+  appearance: none;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: 1.5px solid var(--color-line);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+}
+:root .app-shell .screen-assets .asset-choice input:checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E")
+    center / 14px no-repeat;
+}
+:root .app-shell .screen-assets .asset-choice > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .app-shell .screen-assets .asset-choice strong {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .app-shell .screen-assets .asset-choice small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .screen-assets .asset-choice b {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .screen-assets .manual-asset {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+:root .app-shell .screen-assets .manual-asset .button {
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .app-shell .screen-assets .summary-line {
+  margin-top: 20px;
+  padding: 16px 4px;
+  border-top: 1px solid var(--color-border);
+  font-size: 15px;
+  font-weight: 400;
+}
+:root .app-shell .screen-assets .summary-line strong {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .app-shell .screen-assets .disclaimer {
+  margin: 8px 4px 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
 }

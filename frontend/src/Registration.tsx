@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AmountField, Button, Card, Field, Icon, Notice, Tabs } from "./components";
+import { AmountField, Button, Field, Icon, Notice } from "./components";
 import { assetTotal, money, type Screen, type State } from "./model";
 import { mockChildAssets } from "./portfolio-data";
 import { useState } from "react";
@@ -23,12 +23,13 @@ export default function Registration({ s, update, go, footer, notify, fail }: Fl
     );
   return (
     <>
-      <div className="page-intro compact-intro">
-        <span className="eyebrow">자녀 관련 자산 · 선택 등록</span>
-        <h1>아이를 위해 모아둔 자산을 알려주세요.</h1>
-        <p>부모 {s.parent} 본인 명의의 자산만 선택·등록해요.</p>
-      </div>
-      <div className="asset-connection">
+      <h1 className="signup-title">
+        아이를 위해 모아둔
+        <br />
+        <span>자산을 알려주세요</span>
+      </h1>
+      <p className="signup-lead">부모 {s.parent} 본인 명의의 자산만 선택·등록해요.</p>
+      <div className="signup-info asset-connection">
         <Icon name="shield" size={20} />
         <span>
           {connected
@@ -43,7 +44,20 @@ export default function Registration({ s, update, go, footer, notify, fail }: Fl
         </Notice>
       ) : (
         <>
-          <Tabs options={["모의 자산 선택", "직접 등록"]} value={tab} onChange={setTab} />
+          <div className="goal-chips asset-tabs" role="tablist" aria-label="자산 등록 방법">
+            {["모의 자산 선택", "직접 등록"].map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="tab"
+                aria-selected={tab === option}
+                className={tab === option ? "active" : ""}
+                onClick={() => setTab(option)}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
           {tab === "모의 자산 선택" ? (
             <div className="asset-choices">
               {mockChildAssets
@@ -73,7 +87,7 @@ export default function Registration({ s, update, go, footer, notify, fail }: Fl
                 })}
             </div>
           ) : (
-            <Card className="manual-asset">
+            <section className="manual-asset">
               <Field
                 label="자산 이름"
                 placeholder="예: 아이 교육자금 통장"
@@ -115,7 +129,7 @@ export default function Registration({ s, update, go, footer, notify, fail }: Fl
               >
                 자산 목록에 추가
               </Button>
-            </Card>
+            </section>
           )}
           <div className="summary-line">
             <span>선택·등록한 자산 {s.assets.length}개</span>
