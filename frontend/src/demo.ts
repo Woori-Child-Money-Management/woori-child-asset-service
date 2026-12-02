@@ -5,7 +5,8 @@ import { confirmAnalysis } from "./household-plans";
 
 export function createDemoState(mode: "new" | "registered" | "existing"): State {
   const s = structuredClone(initialState);
-  s.screen = mode === "new" ? "start" : "home";
+  // 최초 가입 시연은 09 도입 페이지(splash)부터 시작해요.
+  s.screen = mode === "new" ? "splash" : "home";
   if (mode === "new") return s;
   s.members = { A: { name: "김수연", role: "엄마" }, B: { name: "", role: "" } };
   s.child = { name: "지우", birth: `${new Date().getFullYear() - 8}-01-01`, saved: true };

@@ -1,29 +1,96 @@
-.splash-screen {
-  justify-content: center;
-  align-items: center;
-  background: var(--color-soft);
-}
-.splash-wordmark {
-  text-align: center;
-  animation: enter 0.6s ease-out;
-}
-.splash-wordmark .brand-mark {
-  width: 72px;
-  height: 72px;
-  border-radius: 25px 25px 25px 9px;
-  margin: 0 auto 16px;
-  box-shadow: none;
-}
-.splash-wordmark h1 {
-  font-size: var(--text-page);
-}
-.splash-wordmark h1 span {
+/* 09 도입 페이지 (design/09-splash.html): 사이트 첫 장면, 헤더 없음 */
+:root .app-shell.splash-screen {
+  display: flex;
+  flex-direction: column;
+  padding: 40px 24px 32px;
+  background: var(--color-surface);
   color: var(--color-ink);
 }
-.splash-wordmark p {
-  margin-top: 8px;
-  font-size: var(--text-description);
+:root .splash-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 8px;
+  animation: enter 0.6s ease-out;
+}
+:root .app-shell .splash-title {
+  margin: 0;
+  font-size: var(--text-display);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--color-ink);
+}
+:root .app-shell .splash-title span {
+  color: var(--color-primary);
+}
+:root .app-shell .splash-lead {
+  margin: 16px 0 0;
+  font-size: var(--text-body);
+  font-weight: 400;
+  line-height: 1.6;
   color: var(--color-muted);
+}
+:root .splash-features {
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+:root .splash-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+:root .splash-feature-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .splash-feature-icon svg {
+  width: 20px;
+  height: 20px;
+}
+:root .splash-features strong {
+  display: block;
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.4;
+}
+:root .app-shell .splash-features small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+:root .splash-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+:root .app-shell .splash-actions .button {
+  width: 100%;
+  min-height: 56px;
+  border-radius: var(--radius-button);
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .app-shell .splash-actions .button.secondary {
+  min-height: 48px;
+  border: 0;
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
 }
 .compact-screen {
   padding-top: 8px;

@@ -150,7 +150,7 @@ export default function App() {
       return;
     }
     const fallback: Partial<Record<Screen, Screen>> = {
-      start: "home",
+      start: s.registrationCompleted ? "home" : "splash",
       "household-analysis": s.registrationCompleted ? "family" : "connect",
       "child-count": "household-analysis",
       child: s.registrationCompleted ? "home" : "child-count",
@@ -174,7 +174,7 @@ export default function App() {
       return;
     }
     const previous = navigation.current.pop();
-    update({ screen: previous && previous !== "splash" ? previous : (fallback[screen] ?? "home") });
+    update({ screen: previous ?? fallback[screen] ?? "home" });
     window.scrollTo(0, 0);
   };
   useEffect(() => {
@@ -190,18 +190,6 @@ export default function App() {
     const timer = setTimeout(() => setToast(""), 4000);
     return () => clearTimeout(timer);
   }, [toast]);
-  useEffect(() => {
-    if (screen !== "splash") return;
-    const timer = setTimeout(() => {
-      const code = new URLSearchParams(window.location.search).get("invite");
-      setS((prev) => ({
-        ...prev,
-        screen:
-          code === prev.invitation.code && prev.invitation.status !== "none" ? "invite" : "home",
-      }));
-    }, 1100);
-    return () => clearTimeout(timer);
-  }, [screen]);
   useEffect(() => {
     if (
       screen === "home" &&
@@ -349,20 +337,71 @@ export default function App() {
     window.scrollTo(0, 0);
     notify("시연용 모의 상태로 전환했어요.");
   };
-  if (screen === "splash")
+  if (screen === "splash") {
+    // 09 도입 페이지: 사이트 첫 장면이에요. 버튼을 눌러야 다음으로 넘어가요.
+    const startPlan = () => go(s.registrationCompleted ? "home" : "start");
+    const joinByInvite = () => {
+      const code = new URLSearchParams(window.location.search).get("invite");
+      if (code === s.invitation.code && s.invitation.status !== "none") go("invite");
+      else notify("시연용: 배우자가 보낸 초대 링크로 들어오면 참여할 수 있어요.");
+    };
     return (
       <div className="app-shell splash-screen">
-        <div className="splash-wordmark">
-          <span className="brand-mark">
-            <Icon name="spark" size={34} />
-          </span>
-          <h1>
-            우리 아이 <span>WON해</span>
+        <div className="splash-body">
+          <h1 className="splash-title">
+            우리 아이
+            <br />
+            <span>WON해</span>
           </h1>
-          <p>함께 준비하는 우리 아이의 내일</p>
+          <p className="splash-lead">
+            엄마 아빠가 함께 준비하는
+            <br />
+            우리 아이의 내일
+          </p>
+          <ul className="splash-features">
+            <li>
+              <span className="splash-feature-icon">
+                <Icon name="spark" size={20} />
+              </span>
+              <span>
+                <strong>우리 가족에 맞는 계획을 추천해요</strong>
+                <small>
+                  간단한 질문으로 투자 성향을 파악해
+                  <br />
+                  아이별 포트폴리오를 짜드려요
+                </small>
+              </span>
+            </li>
+            <li>
+              <span className="splash-feature-icon">
+                <Icon name="bell" size={20} />
+              </span>
+              <span>
+                <strong>여윳돈이 생기면 먼저 알려드려요</strong>
+                <small>
+                  가계 변화를 살피다가
+                  <br />
+                  더 나은 방법을 제안해요
+                </small>
+              </span>
+            </li>
+          </ul>
         </div>
+        <div className="splash-actions">
+          <Button onClick={startPlan}>우리 아이 계획 시작하기</Button>
+          <Button variant="secondary" onClick={joinByInvite}>
+            초대 코드로 참여하기
+          </Button>
+        </div>
+        {toast && (
+          <div className="toast" role="status">
+            <Icon name="check" size={16} />
+            {toast}
+          </div>
+        )}
       </div>
     );
+  }
   return (
     <div className="app-shell">
       <header className={`header ${["home", "start"].includes(screen) ? "start-header" : ""}`}>
