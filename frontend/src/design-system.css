@@ -2769,3 +2769,178 @@
 :root .screen-connect :is(.own-summary, .notice, .demo-options) {
   margin-top: 16px;
 }
+
+/* ───────── 11 가구 재무 분석 확정 (household-analysis) ───────── */
+:root .app-shell .analysis-title {
+  margin: 24px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .screen-household-analysis > .big-number-hero {
+  margin: 10px 4px 0;
+  color: var(--color-primary);
+}
+:root .screen-household-analysis > .big-number-hero > span {
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+:root .screen-household-analysis > .big-number-hero > small {
+  font-size: 18px;
+  font-weight: 400;
+}
+:root .analysis-card {
+  margin-top: 20px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+:root .screen-household-analysis .analysis-card:first-of-type {
+  margin-top: 36px;
+}
+:root .analysis-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+:root .app-shell .analysis-card-label {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .analysis-pill {
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .analysis-bar {
+  margin-top: 20px;
+}
+:root .analysis-bar .ratio-bar {
+  height: 12px;
+  border-radius: var(--radius-button);
+}
+:root .analysis-rows {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+}
+:root .analysis-rows > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-gray-bg);
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .analysis-rows > div:last-child {
+  border-bottom: 0;
+}
+:root .analysis-rows > div > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:root .app-shell .analysis-rows .is-total strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .analysis-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--color-primary);
+}
+:root .analysis-dot.is-soft {
+  background: var(--color-primary-soft);
+}
+:root .analysis-card .big-number {
+  margin-top: 10px;
+  gap: 4px;
+  color: var(--color-ink);
+}
+:root .analysis-card .big-number > span {
+  font-size: var(--text-number);
+  font-weight: 300;
+  letter-spacing: -0.015em;
+}
+:root .analysis-card .big-number > small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .analysis-owners {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+:root .analysis-owners > div {
+  padding: 12px 14px;
+  border-radius: var(--radius-input);
+  background: var(--color-gray-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+:root .app-shell .analysis-owners span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .analysis-owners strong {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .app-shell .analysis-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .analysis-card .scope-details {
+  margin-top: 8px;
+}
+:root .screen-household-analysis :is(.analysis-compare, .notice) {
+  margin-top: 20px;
+}
+:root .app-shell .screen-household-analysis > .big-number-hero > small {
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--color-primary);
+}
+:root .app-shell .analysis-card .scope-details {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+:root .app-shell .analysis-card .scope-details summary {
+  min-height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+  background: transparent;
+}
+:root .app-shell .analysis-card .scope-details p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}

@@ -1,11 +1,11 @@
-import { Card, Notice } from "./components";
-import { memberLabel, type State } from "./model";
+import { BigNumber, Card, Notice, RatioBar } from "./components";
+import { memberLabel, money, type State } from "./model";
 import type { FlowProps } from "./Registration";
-import { householdAnalysis } from "./plan-household";
+import { householdAnalysis, parentFinances } from "./plan-household";
 import { wonAmount } from "./plan-calculations";
 import { analysisConfirmed, confirmAnalysis } from "./household-plans";
 
-/** 가구 재무 분석 요약 (소득·지출·잉여액·자산). 확정 스냅샷 또는 지금 분석을 보여줘요. */
+/** 가구 재무 분석 요약 (design/11-household-analysis.html). 소득 중 지출·여유 막대와 부부 금융자산을 보여줘요. */
 export function AnalysisSummaryCard({
   s,
   data,
@@ -17,37 +17,64 @@ export function AnalysisSummaryCard({
 }) {
   const has = data.included.length > 0;
   return (
-    <Card className="direct-financial-totals">
-      <div className="row">
-        <h2>부부 금융자산</h2>
-        <span className="badge push">{badge}</span>
-      </div>
-      <strong className="direct-assets-amount">{has ? wonAmount(data.assets) : "연결·동의 후 확인"}</strong>
-      <div className="summary-line">
-        <span>월 소득</span>
-        <strong>{has ? wonAmount(data.income) : "—"}</strong>
-      </div>
-      <div className="summary-line">
-        <span>월 지출</span>
-        <strong>{has ? wonAmount(data.expenses) : "—"}</strong>
-      </div>
-      <div className="summary-line border-top">
-        <strong>월 가용금액 · 소득 − 지출</strong>
-        <b>{has ? wonAmount(data.surplus) : "—"}</b>
-      </div>
-      <p className="small muted">
-        분석 범위: {data.included.map((p) => memberLabel(s, p)).join(" · ") || "아직 없음"}
-        {has && data.included.length < 2 && " · 배우자 정보는 공유 동의 후 포함돼요."}
-      </p>
-      <details className="scope-details">
-        <summary>집계 기준</summary>
-        <p>
-          본인 계좌 간·부부 간 이체로 표시된 모의 거래는 소득·지출에서 제외해요. 동일 거래 ID는 한
-          번만 집계해요.
-        </p>
-        <p>모의 은행 거래·카드 청구내역 기준이며 실제 금융 데이터가 아니에요.</p>
-      </details>
-    </Card>
+    <>
+      <section className="analysis-card">
+        <span className="analysis-card-label">월 소득 중 지출과 여유</span>
+        <div className="analysis-bar">
+          <RatioBar
+            label={`월 소득 중 지출 ${data.expenses}원, 여유 ${Math.max(0, data.surplus)}원`}
+            parts={[
+              { value: data.expenses, color: "var(--color-primary-soft)", label: "지출" },
+              { value: Math.max(0, data.surplus), color: "var(--color-primary)", label: "여유" },
+            ]}
+          />
+        </div>
+        <div className="analysis-rows">
+          <div>
+            <span>월 소득</span>
+            <span>{has ? money(data.income) : "—"}</span>
+          </div>
+          <div>
+            <span>
+              <i className="analysis-dot is-soft" aria-hidden="true" />월 지출
+            </span>
+            <span>{has ? money(data.expenses) : "—"}</span>
+          </div>
+          <div className="is-total">
+            <span>
+              <i className="analysis-dot" aria-hidden="true" />월 가용금액
+            </span>
+            <strong>{has ? money(data.surplus) : "—"}</strong>
+          </div>
+        </div>
+        <details className="scope-details">
+          <summary>집계 기준</summary>
+          <p>
+            본인 계좌 간·부부 간 이체로 표시된 모의 거래는 소득·지출에서 제외해요. 동일 거래 ID는 한
+            번만 집계해요.
+          </p>
+          <p>모의 은행 거래·카드 청구내역 기준이며 실제 금융 데이터가 아니에요.</p>
+        </details>
+      </section>
+      <section className="analysis-card">
+        <div className="analysis-card-head">
+          <span className="analysis-card-label">부부 금융자산</span>
+          <span className="analysis-pill">{badge}</span>
+        </div>
+        <BigNumber value={has ? (data.assets / 10000).toLocaleString("ko-KR") : "—"} unit="만 원" />
+        <div className="analysis-owners">
+          {data.included.map((p) => (
+            <div key={p}>
+              <span>{s.members[p].role || memberLabel(s, p)}</span>
+              <strong>{money(parentFinances[p].assets)}</strong>
+            </div>
+          ))}
+        </div>
+        {has && data.included.length < 2 && (
+          <p className="analysis-note">배우자 정보는 공유 동의 후 포함돼요.</p>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -65,18 +92,16 @@ export default function HouseholdAnalysis({ s, update, go, footer, notify }: Flo
   const upToDate = analysisConfirmed(s) && !changed;
   return (
     <>
-      <div className="page-intro compact-intro">
-        <span className="eyebrow">STEP 3 · 가구 재무 분석 확정</span>
-        <h1>
-          공유 권한으로 확인한
-          <br />
-          우리 가구의 재무 분석이에요.
-        </h1>
-        <p>
-          확정한 분석 결과를 기준으로 자녀 목표와 월 납입액을 정해요. 확정 전에는 자녀 등록·목표·추천을
-          진행할 수 없어요.
-        </p>
-      </div>
+      <h1 className="analysis-title">
+        우리 가족이
+        <br />
+        매달 모을 수 있는 돈은
+      </h1>
+      <BigNumber
+        size="hero"
+        value={live.included.length ? (live.surplus / 10000).toLocaleString("ko-KR") : "—"}
+        unit="만 원 / 월"
+      />
       {!live.included.length ? (
         <>
           <Notice warning>
@@ -89,7 +114,7 @@ export default function HouseholdAnalysis({ s, update, go, footer, notify }: Flo
           <AnalysisSummaryCard
             s={s}
             data={live}
-            badge={upToDate ? "확정됨" : confirmed ? "새 분석 · 확정 전" : "분석 완료 · 확정 전"}
+            badge={live.complete ? "공유 동의 완료" : "배우자 공유 전"}
           />
           {confirmed && changed && (
             <Card className="analysis-compare">
@@ -132,7 +157,7 @@ export default function HouseholdAnalysis({ s, update, go, footer, notify }: Flo
               }
             },
             false,
-            "확정 결과는 같은 가족 그룹에서 함께 사용해요.",
+            "모의 은행 거래·카드 청구내역 기준이에요. 확정 결과는 같은 가족 그룹에서 함께 사용해요.",
           )}
         </>
       )}
