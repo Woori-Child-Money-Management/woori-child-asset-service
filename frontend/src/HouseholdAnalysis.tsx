@@ -79,7 +79,7 @@ export function AnalysisSummaryCard({
 }
 
 /** 03 · 가구 재무 분석 확정 */
-export default function HouseholdAnalysis({ s, update, go, footer, notify }: FlowProps) {
+export default function HouseholdAnalysis({ s, go, footer, notify }: FlowProps) {
   const live = householdAnalysis(s);
   const confirmed = s.confirmedAnalysis;
   const registering = !s.registrationCompleted && s.parent === s.invitation.from;
@@ -147,12 +147,13 @@ export default function HouseholdAnalysis({ s, update, go, footer, notify }: Flo
           {footer(
             upToDate ? (registering ? "다음 · 자녀 등록" : "홈으로") : "이 결과로 확정하기",
             () => {
-              if (!upToDate) update({ confirmedAnalysis: confirmAnalysis(s) });
+              // 확정 결과를 화면 이동과 함께 저장해야 이동 조건(분석 확정)이 바로 통과돼요.
+              const patch = upToDate ? undefined : { confirmedAnalysis: confirmAnalysis(s) };
               if (registering) {
-                go("child-count");
+                go("child-count", patch);
                 if (!upToDate) notify("가구 재무 분석을 확정했어요. 이제 자녀를 등록해 주세요.");
               } else {
-                go("home");
+                go("home", patch);
                 if (!upToDate) notify("새 가구 재무 분석을 확정했어요.");
               }
             },

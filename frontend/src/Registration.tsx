@@ -8,7 +8,7 @@ import { MyInformation } from "./FamilyRegistration";
 export type FlowProps = {
   s: State;
   update: (patch: Partial<State>, affectsPlan?: boolean) => void;
-  go: (screen: Screen) => void;
+  go: (screen: Screen, patch?: Partial<State>) => void;
   footer: (label: string, action: () => void, disabled?: boolean, subtitle?: string) => ReactNode;
   notify: (message: string) => void;
   fail: (message: string) => void;

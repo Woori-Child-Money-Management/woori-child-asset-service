@@ -136,16 +136,18 @@ export default function App() {
   const screen = s.screen;
   const update = (patch: Partial<State>, affectsPlan = false) =>
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
-  const go = (requested: Screen) => {
+  /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
+  const go = (requested: Screen, patch?: Partial<State>) => {
+    const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
     // 확정한 가구 재무 분석이 있어야 자녀 등록·목표·추천·대시보드를 쓸 수 있어요.
     const gated = analysisGatedScreens.includes(wanted);
     let next: Screen = wanted;
-    if (gated && !canAnalyzeParent(s, s.parent)) {
-      next = s.registrationCompleted ? "family" : "connect";
+    if (gated && !canAnalyzeParent(view, view.parent)) {
+      next = view.registrationCompleted ? "family" : "connect";
       notify("마이데이터 연결과 분석 동의를 먼저 해주세요.");
-    } else if (gated && !analysisConfirmed(s)) {
+    } else if (gated && !analysisConfirmed(view)) {
       next = "household-analysis";
       notify("가구 재무 분석을 먼저 확정해 주세요.");
     }
@@ -162,7 +164,7 @@ export default function App() {
     else if (next !== screen) navigation.current.push(screen);
     setError("");
     setPromptOpen(false);
-    update({ screen: next });
+    update({ ...patch, screen: next });
     window.scrollTo(0, 0);
   };
   const notify = (message: string) => setToast(message);
