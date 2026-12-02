@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Button,
-  Card,
   ConsentGroup,
   ConsentRow,
   Icon,
@@ -49,23 +48,6 @@ type Props = {
   setMode: (m: AnalysisMode) => void;
   connectionReturn: Screen;
 };
-function Intro({
-  eyebrow,
-  title,
-  children,
-}: {
-  eyebrow: string;
-  title: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="page-intro compact-intro">
-      <span className="eyebrow">{eyebrow}</span>
-      <h1>{title}</h1>
-      {children && <p>{children}</p>}
-    </div>
-  );
-}
 export default function Onboarding({
   s,
   update,
@@ -321,52 +303,30 @@ export default function Onboarding({
   if (s.screen === "invite")
     return (
       <>
-        <Intro
-          eyebrow={registering ? "STEP 1 · 가족 연결" : "가족 초대 · 모의 서비스"}
-          title="아이의 내일을 함께 준비할 배우자를 초대해보세요."
-        >
-          {registering
-            ? "지금 초대하지 않아도 돼요. 홈의 가족·연결 상태에서 언제든 초대할 수 있어요."
-            : undefined}
-        </Intro>
-        <Card className="invite-family">
-          <span className="icon-tile">
-            <Icon name="family" />
-          </span>
-          <div>
-            <strong>{memberLabel(s, invitation.from)}님의 가족</strong>
-            <small>
-              {s.children.length
-                ? `자녀 ${s.children.map((c) => c.name).join("·")}`
-                : "자녀 정보는 다음 단계에서 입력해요."}
-            </small>
-            <small>
-              {memberLabel(s, invitation.from)} → {memberLabel(s, otherParent(invitation.from))}
-            </small>
-          </div>
-        </Card>
-        <div className="invitation-state">
-          <span className={`badge ${invitation.status === "accepted" ? "green" : ""}`}>
-            {invitation.status === "accepted"
-              ? "가족 연결 완료"
-              : invitation.status === "declined"
-                ? "초대 거절"
-                : invitation.status === "pending"
-                  ? "초대 대기"
-                  : "아직 초대하지 않았어요"}
-          </span>
-          <p>
-            {invitation.status === "accepted"
-              ? "가족이 되었어요. 금융정보 연결과 공유 동의는 각자 진행해요."
-              : "같은 목표와 준비 여력을 살펴봐요. 공동 승인 방식은 아직 검토 중이에요."}
-          </p>
-        </div>
+        <h1 className="signup-title">
+          아이의 내일을
+          <br />
+          <span>함께 볼 가족을</span>
+          <br />
+          초대해요
+        </h1>
+        <p className="signup-lead">초대를 수락하면 같은 계획과 알림을 함께 받아요.</p>
         {invitation.status !== "none" && (
-          <Card className="invite-code">
-            <span className="eyebrow">모의 초대 코드</span>
-            <strong>{invitation.code}</strong>
-            <label>
-              복사 가능한 모의 초대 링크
+          <section className="invite-code-card">
+            <span className="invite-code-label">모의 초대 코드</span>
+            <p className="invite-code-value">{invitation.code}</p>
+            {invitation.status === "pending" && (
+              <div className="invite-code-actions">
+                <button type="button" onClick={copy}>
+                  링크 복사
+                </button>
+                <button type="button" onClick={share}>
+                  메시지로 보내기
+                </button>
+              </div>
+            )}
+            <label className="invite-link">
+              <span>모의 초대 링크</span>
               <input
                 ref={codeRef}
                 readOnly
@@ -375,37 +335,53 @@ export default function Onboarding({
                 onFocus={(e) => e.currentTarget.select()}
               />
             </label>
-            {invitation.status === "pending" && (
-              <div className="invite-share">
-                <Button variant="secondary" onClick={copy}>
-                  초대 복사
-                </Button>
-                <Button variant="secondary" onClick={share}>
-                  공유하기
-                </Button>
-              </div>
-            )}
             {shareFallback && (
-              <p className="small muted">
+              <p className="invite-code-note">
                 공유를 사용할 수 없으면 링크를 복사해 주세요. 다른 기기와 데이터가 동기화되지는
                 않아요.
               </p>
             )}
-            <p className="small muted">
-              모의 링크예요. 다른 기기와 동기화되지는 않아요. 아래 ‘시연용 전환’으로 수락 과정을
-              확인해 주세요.
-            </p>
-          </Card>
+          </section>
         )}
-        <Switcher parent={me} onChange={(parent) => update({ parent })} />
-        {invitation.status === "pending" &&
-          (me === invitation.from ? (
-            <Notice>
-              다른 보호자의 수락을 기다리고 있어요. 시연하려면 부모 {otherParent(me)}로 전환해
-              초대를 확인해 주세요.
-            </Notice>
-          ) : (
-            <Card className="invite-response">
+        <section className="invite-status">
+          <span className="invite-avatar">
+            {s.members[otherParent(invitation.from)].role || "배우자"}
+          </span>
+          <span className="invite-status-text">
+            <strong>
+              {invitation.status === "accepted"
+                ? "가족이 되었어요"
+                : invitation.status === "declined"
+                  ? "초대가 거절되었어요"
+                  : invitation.status === "pending"
+                    ? "초대 수락을 기다리고 있어요"
+                    : "아직 초대하지 않았어요"}
+            </strong>
+            <small>
+              {invitation.status === "accepted"
+                ? "금융정보 연결과 공유 동의는 각자 진행해요."
+                : invitation.status === "declined"
+                  ? "초대한 보호자가 다시 초대할 수 있어요."
+                  : invitation.status === "pending"
+                    ? "수락하면 홈에서 알려드릴게요."
+                    : "초대하면 같은 계획을 함께 볼 수 있어요."}
+            </small>
+          </span>
+          <span className={`invite-status-pill ${invitation.status === "accepted" ? "is-on" : ""}`}>
+            {invitation.status === "accepted"
+              ? "연결됨"
+              : invitation.status === "declined"
+                ? "거절"
+                : invitation.status === "pending"
+                  ? "대기 중"
+                  : "초대 전"}
+          </span>
+        </section>
+        <p className="signup-note">
+          수락은 가족 연결에만 해당해요. 금융정보 공유 동의는 각자 따로 받아요.
+        </p>
+        {invitation.status === "pending" && me !== invitation.from && (
+            <section className="invite-response">
               <strong>{memberLabel(s, invitation.from)}님의 가족 초대가 도착했어요.</strong>
               <p>수락은 가족 연결에만 해당하며 금융정보 공유 동의는 별도로 받아요.</p>
               <div className="invite-share">
@@ -428,16 +404,22 @@ export default function Onboarding({
                   초대 수락
                 </Button>
               </div>
-            </Card>
-          ))}
-        {invitation.status === "declined" && (
-          <Notice>초대가 거절되었어요. 초대한 보호자가 다시 초대할 수 있어요.</Notice>
+            </section>
         )}
         {registering && invitation.status === "none" && (
-          <Button variant="text" onClick={() => go("connect")}>
+          <button type="button" className="invite-later" onClick={() => go("connect")}>
             나중에 초대할게요
-          </Button>
+          </button>
         )}
+        <div className="signup-demo">
+          <Switcher parent={me} onChange={(parent) => update({ parent })} />
+          {invitation.status === "pending" && me === invitation.from && (
+            <p>
+              시연하려면 부모 {otherParent(me)}로 전환해 초대를 확인해 주세요. 모의 링크라 다른
+              기기와 동기화되지 않아요.
+            </p>
+          )}
+        </div>
         {registering && invitation.status !== "none" && me === invitation.from
           ? footer("다음 · 마이데이터 연결", () => go("connect"))
           : invitation.status === "none"

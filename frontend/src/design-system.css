@@ -3452,3 +3452,199 @@
 :root .screen-child-count > .notice {
   margin-top: 16px;
 }
+
+/* ───────── 18 배우자 초대 (invite) ───────── */
+:root .invite-code-card {
+  margin-top: 36px;
+  padding: 24px;
+  border-radius: var(--radius-card);
+  background: var(--color-sky);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .app-shell .invite-code-label {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .app-shell .invite-code-value {
+  margin: 0;
+  font-size: var(--text-amount);
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  color: var(--color-ink);
+}
+:root .invite-code-actions {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+:root .app-shell .invite-code-actions button {
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .invite-link {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+:root .app-shell .invite-link span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .invite-link input {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-input);
+  background: var(--color-surface);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .invite-code-note {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .invite-status {
+  margin-top: 20px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+:root .signup-title + .signup-lead + .invite-status {
+  margin-top: 36px;
+}
+:root .invite-avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .invite-status-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .app-shell .invite-status-text strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .invite-status-text small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .invite-status-pill {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .invite-status-pill.is-on {
+  background: var(--color-sky);
+  color: var(--color-primary-strong);
+}
+:root .app-shell .signup-note {
+  margin: 16px 4px 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .app-shell .invite-response {
+  margin-top: 20px;
+  padding: 20px;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .app-shell .invite-response strong {
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .app-shell .invite-response p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .invite-response .invite-share {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+:root .app-shell .invite-response .button {
+  min-height: 48px;
+  border-radius: var(--radius-button);
+}
+:root .app-shell .invite-later {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 20px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+/* 시연용 보호자 전환: 화면 맨 아래 작게 */
+:root .signup-demo {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--color-border);
+}
+:root .app-shell .signup-demo p {
+  margin: 8px 4px 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .app-shell .invite-code-card .invite-code-value {
+  font-size: var(--text-page);
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+:root .app-shell .invite-code-card .invite-link input:not([type="checkbox"]):not([type="radio"]) {
+  width: 100%;
+  min-height: 36px;
+  font-size: 12px;
+}
+:root .app-shell .invite-status .invite-avatar {
+  font-size: 12px;
+}
+:root .invite-status-text {
+  word-break: keep-all;
+}
