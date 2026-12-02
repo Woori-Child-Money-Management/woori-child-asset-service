@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,6 +33,7 @@ import com.woori.childasset.householdfinance.collection.FinanceCollectionService
 @ConditionalOnProperty(name = "household-finance.analysis.enabled", havingValue = "true")
 public class FinanceAnalysisController {
     public static final String PATH = "/api/v1/families/{familyId}/finance-analyses";
+    public static final String DRAFT_PATH = PATH + "/{analysisId}";
     private final FinanceAnalysisService service;
 
     public FinanceAnalysisController(FinanceAnalysisService service) {
@@ -43,7 +45,7 @@ public class FinanceAnalysisController {
                             @RequestHeader("Idempotency-Key") String key, @RequestBody Map<String, Object> body) {
         UUID actor = principal == null ? null : parseUuid(principal.getName());
         if (actor == null) {
-            return error(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "인증된 보호자 식별자가 필요합니다.");
+            return unauthenticated();
         }
         UUID family = parseUuid(familyId);
         UUID idempotencyKey = parseUuid(key);
@@ -52,11 +54,7 @@ public class FinanceAnalysisController {
         }
         var result = service.start(actor, family, idempotencyKey, body.isEmpty());
         if (result instanceof Draft draft) {
-            var analysis = draft.analysis();
-            var response = new DraftResponse(analysis.analysisId(), analysis.familyId(), "DRAFT",
-                    analysis.availabilityCode(), analysis.analysisMonths(), analysis.scopeSummary(), 1,
-                    analysis.reviewGroups(), analysis.warnings());
-            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("data", response));
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("data", draftResponse(draft.analysis())));
         }
         var unavailable = (Unavailable) result;
         var response = new UnavailableResponse(Availability.UNAVAILABLE, unavailable.reasonCode(),
@@ -64,10 +62,34 @@ public class FinanceAnalysisController {
         return ResponseEntity.ok(Map.of("data", response));
     }
 
+    @GetMapping(DRAFT_PATH)
+    ResponseEntity<?> readDraft(Principal principal, @PathVariable("familyId") String familyId,
+                                @PathVariable("analysisId") String analysisId) {
+        UUID actor = principal == null ? null : parseUuid(principal.getName());
+        if (actor == null) {
+            return unauthenticated();
+        }
+        UUID family = parseUuid(familyId);
+        UUID analysis = parseUuid(analysisId);
+        if (family == null || analysis == null) {
+            return invalidInput();
+        }
+        return ResponseEntity.ok(Map.of("data", draftResponse(service.readDraft(actor, family, analysis))));
+    }
+
+    private static DraftResponse draftResponse(AnalysisDraft draft) {
+        return new DraftResponse(draft.analysisId(), draft.familyId(), "DRAFT", draft.availabilityCode(),
+                draft.analysisMonths(), draft.scopeSummary(), draft.draftVersion(), draft.reviewGroups(), draft.warnings());
+    }
+
     @ExceptionHandler({MissingRequestHeaderException.class, HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class})
     ResponseEntity<?> invalidInput() {
-        return error(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "가족 ID, 멱등 키와 JSON 요청 본문을 확인해 주세요.");
+        return error(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "요청 식별자와 필수 입력을 확인해 주세요.");
+    }
+
+    private static ResponseEntity<?> unauthenticated() {
+        return error(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "인증된 보호자 식별자가 필요합니다.");
     }
 
     @ExceptionHandler(AnalysisFailure.class)
@@ -77,8 +99,16 @@ public class FinanceAnalysisController {
             case UPSTREAM_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
             case STALE_CONTEXT, IDEMPOTENCY_CONFLICT -> HttpStatus.CONFLICT;
             case INVALID_INPUT -> HttpStatus.BAD_REQUEST;
+            case NOT_FOUND, DRAFT_EXPIRED -> HttpStatus.NOT_FOUND;
         };
-        return error(status, failure.code().name(), "현재 요청으로 분석을 시작할 수 없습니다.");
+        return switch (failure.code()) {
+            case DRAFT_EXPIRED -> ResponseEntity.status(status).body(Map.of("code", "NOT_FOUND",
+                    "message", "검토 기간이 만료되었습니다. 새 분석을 시작해 주세요.",
+                    "details", Map.of("nextAction", NextAction.RETRY_ANALYSIS), "traceId", UUID.randomUUID().toString()));
+            case NOT_FOUND -> error(status, "NOT_FOUND", "요청한 재무 분석을 찾을 수 없습니다.");
+            case STALE_CONTEXT -> error(status, "STALE_CONTEXT", "분석에 사용된 범위 또는 권한이 변경되었습니다.");
+            default -> error(status, failure.code().name(), "현재 요청을 처리할 수 없습니다.");
+        };
     }
 
     private static ResponseEntity<?> error(HttpStatus status, String code, String message) {

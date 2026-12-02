@@ -36,3 +36,14 @@ Idempotency-Key: 30000000-0000-0000-0000-000000000001
 ```
 
 `201` 응답의 `data.status=DRAFT`, `availabilityCode=NORMAL`, 2026년 1~3월과 `reviewGroups`를 확인한다. 같은 멱등 키로 재전송하면 같은 `analysisId`가 반환된다. URL의 가족 ID 마지막 자리를 `2`로 바꾸면 테스트 대역이 유효 동의 없음으로 응답하여 `200`과 `data.reasonCode=NO_CONSENT`가 반환된다.
+
+## Apidog에서 H02 검토안 조회 확인
+
+같은 `runLocalBackend`에서 H01을 실행해 `data.analysisId`를 복사한다. 새 요청에서 GET을 선택하고 아래 URL 끝의 `{analysisId}`를 복사한 값으로 바꾼다.
+
+```http
+GET http://127.0.0.1:8080/api/v1/families/10000000-0000-0000-0000-000000000001/finance-analyses/{analysisId}
+Authorization: Bearer be2-h01-demo
+```
+
+응답 `200`의 `data.analysisId`, `status=DRAFT`, `draftVersion`이 H01과 같은지 확인한다. 메모리 저장소를 쓰는 로컬 검토안의 조회 가능 시간은 생성 후 30분이다. 만료된 검토안을 요청하면 `404 NOT_FOUND`와 `details.nextAction=RETRY_ANALYSIS`가 반환된다. 백엔드 재시작 후에는 새 멱등 키로 H01을 실행해 새 검토안을 만든다.

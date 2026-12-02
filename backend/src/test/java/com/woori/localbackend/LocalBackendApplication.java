@@ -2,6 +2,7 @@ package com.woori.localbackend;
 
 import java.net.URI;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -10,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
@@ -29,11 +31,15 @@ import org.springframework.security.web.SecurityFilterChain;
 import com.woori.childasset.ChildAssetServiceApplication;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisController;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Access;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.AccessSnapshot;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.AnalysisFailure;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Draft;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.DraftStore;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.FailureCode;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Outcome;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.RequestKey;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.StoredDraft;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Grant;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Sector;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService;
@@ -50,6 +56,7 @@ public class LocalBackendApplication {
     public static final UUID NO_CONSENT_FAMILY = UUID.fromString("10000000-0000-0000-0000-000000000002");
     public static final String TOKEN = "be2-h01-demo";
     private static final UUID ACTOR = UUID.fromString("20000000-0000-0000-0000-000000000001");
+    private static final Duration DRAFT_TTL = Duration.ofMinutes(30);
     private static final String SUBJECT_A = "3c59f1ef-a656-586c-9d7e-7374aebdc9ef";
     private static final String SUBJECT_B = "9905b8b9-e228-5e85-b25d-497aa0bba9f9";
     private static final AccessSnapshot ACCESS = new AccessSnapshot("demo", 2, false,
@@ -74,36 +81,80 @@ public class LocalBackendApplication {
         var clock = Clock.fixed(instant, ZoneId.of("Asia/Seoul"));
         var collector = new FinanceCollectionService((actor, family, from, to) ->
                 FAMILY.equals(family) && ACTOR.equals(actor) ? GRANTS : List.of(), new MockMyDataClient(mockServer), clock);
-        return new FinanceAnalysisService(collector, (actor, family) -> {
-            if (!ACTOR.equals(actor) || (!FAMILY.equals(family) && !NO_CONSENT_FAMILY.equals(family))) {
-                throw new AnalysisFailure(FailureCode.FORBIDDEN);
+        var access = new Access() {
+            @Override
+            public AccessSnapshot requireStart(UUID actor, UUID family) {
+                return requireDraftRead(actor, family);
             }
-            return ACCESS;
-        }, inMemoryDrafts(), (actor, family) -> Optional.empty());
+
+            @Override
+            public AccessSnapshot requireDraftRead(UUID actor, UUID family) {
+                if (!ACTOR.equals(actor) || (!FAMILY.equals(family) && !NO_CONSENT_FAMILY.equals(family))) {
+                    throw new AnalysisFailure(FailureCode.FORBIDDEN);
+                }
+                return ACCESS;
+            }
+        };
+        return new FinanceAnalysisService(collector, access, inMemoryDrafts(Clock.systemUTC()),
+                (actor, family) -> Optional.empty());
     }
 
-    static FinanceAnalysisService.DraftStore inMemoryDrafts() {
-        record Replay(AccessSnapshot access, Outcome result) {}
+    static DraftStore inMemoryDrafts(Clock clock) {
+        record Replay(AccessSnapshot access, Outcome result, Instant expiresAt) {}
+        record DraftKey(UUID familyId, UUID analysisId) {}
         var entries = new ConcurrentHashMap<RequestKey, Replay>();
-        return (key, access, emptyBody, create) -> entries.compute(key, (ignored, existing) -> {
-            if (!emptyBody) {
-                throw new AnalysisFailure(existing == null ? FailureCode.INVALID_INPUT : FailureCode.IDEMPOTENCY_CONFLICT);
+        var drafts = new ConcurrentHashMap<DraftKey, Replay>();
+        return new DraftStore() {
+            @Override
+            public Outcome getOrCreate(RequestKey key, AccessSnapshot access, boolean emptyBody,
+                                       Supplier<Outcome> create) {
+                return entries.compute(key, (ignored, existing) -> {
+                    if (!emptyBody) {
+                        throw new AnalysisFailure(existing == null
+                                ? FailureCode.INVALID_INPUT : FailureCode.IDEMPOTENCY_CONFLICT);
+                    }
+                    if (existing != null) {
+                        if (!existing.access().equals(access)) {
+                            throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
+                        }
+                        requireFresh(existing);
+                        return existing;
+                    }
+                    var saved = new Replay(access, create.get(), clock.instant().plus(DRAFT_TTL));
+                    if (saved.result() instanceof Draft draft) {
+                        drafts.put(new DraftKey(key.familyId(), draft.analysis().analysisId()), saved);
+                    }
+                    return saved;
+                }).result();
             }
-            if (existing != null && !existing.access().equals(access)) {
-                throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
+
+            @Override
+            public Optional<StoredDraft> find(UUID familyId, UUID analysisId) {
+                var replay = drafts.get(new DraftKey(familyId, analysisId));
+                if (replay == null) {
+                    return Optional.empty();
+                }
+                requireFresh(replay);
+                return Optional.of(new StoredDraft(((Draft) replay.result()).analysis(), replay.access().version()));
             }
-            return existing != null ? existing : new Replay(access, create.get());
-        }).result();
+
+            private void requireFresh(Replay replay) {
+                if (!clock.instant().isBefore(replay.expiresAt())) {
+                    throw new AnalysisFailure(FailureCode.DRAFT_EXPIRED);
+                }
+            }
+        };
     }
 
     @Bean
     @Order(0)
     SecurityFilterChain demoSecurity(HttpSecurity http) throws Exception {
-        return http.securityMatcher(FinanceAnalysisController.PATH)
+        return http.securityMatcher(FinanceAnalysisController.PATH, FinanceAnalysisController.DRAFT_PATH)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, FinanceAnalysisController.PATH).authenticated()
+                        .requestMatchers(HttpMethod.GET, FinanceAnalysisController.DRAFT_PATH).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();
