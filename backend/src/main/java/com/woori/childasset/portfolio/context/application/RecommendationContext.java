@@ -37,7 +37,7 @@ public record RecommendationContext(UUID userId, UUID familyId, UUID confirmedAn
     }
 
     public enum InsuranceInputIssue {
-        OPT_IN_NOT_CONFIRMED, RISK_NOT_ACKNOWLEDGED, INCOME_STABILITY_UNKNOWN,
+        INCOME_STABILITY_UNKNOWN,
         INCOME_STABILITY_BELOW_MINIMUM, HOUSEHOLD_BUDGET_UNAVAILABLE, HOUSEHOLD_COMMITMENTS_UNKNOWN
     }
 

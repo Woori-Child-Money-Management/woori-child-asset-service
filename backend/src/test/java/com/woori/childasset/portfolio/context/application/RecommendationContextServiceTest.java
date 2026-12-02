@@ -29,8 +29,6 @@ import static com.woori.childasset.portfolio.context.application.RecommendationC
 import static com.woori.childasset.portfolio.context.application.RecommendationContext.BudgetComparison.UNAVAILABLE;
 import static com.woori.childasset.portfolio.context.application.RecommendationContext.InsuranceInputIssue.HOUSEHOLD_BUDGET_UNAVAILABLE;
 import static com.woori.childasset.portfolio.context.application.RecommendationContext.InsuranceInputIssue.INCOME_STABILITY_BELOW_MINIMUM;
-import static com.woori.childasset.portfolio.context.application.RecommendationContext.InsuranceInputIssue.OPT_IN_NOT_CONFIRMED;
-import static com.woori.childasset.portfolio.context.application.RecommendationContext.InsuranceInputIssue.RISK_NOT_ACKNOWLEDGED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -80,8 +78,18 @@ class RecommendationContextServiceTest {
 
         assertThat(context.budgetComparison()).isEqualTo(UNAVAILABLE);
         assertThat(context.householdBudget()).isEqualTo(budget);
-        assertThat(context.insuranceInputIssues()).containsExactly(OPT_IN_NOT_CONFIRMED, RISK_NOT_ACKNOWLEDGED,
+        assertThat(context.insuranceInputIssues()).containsExactly(
                 INCOME_STABILITY_BELOW_MINIMUM, HOUSEHOLD_BUDGET_UNAVAILABLE);
+    }
+
+    @Test
+    void insuranceConfirmationDoesNotAffectEligibilityIssues() {
+        readyProfile(3);
+        var budget = new HouseholdBudget(100_000L, MONTH, BEFORE_SERVICE_PAYMENTS, "be2-v1", 0L, 0L);
+        var declined = new InsuranceInput(false, false, null, null);
+
+        assertThat(service.create(USER, inputs(target(FAMILY), budget, declined)).insuranceInputIssues()).isEmpty();
+        assertThat(service.create(USER, inputs(target(FAMILY), budget, null)).insuranceInputIssues()).isEmpty();
     }
 
     @Test

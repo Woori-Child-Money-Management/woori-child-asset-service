@@ -80,7 +80,7 @@ public class RecommendationContextService {
         }
 
         var comparison = compareBudget(inputs.householdBudget(), analysis.budgetReferenceMonth(), inputs.target());
-        var issues = insuranceIssues(inputs.insurance(), profile.incomeStabilityScore(), comparison,
+        var issues = insuranceIssues(profile.incomeStabilityScore(), comparison,
                 inputs.householdBudget());
         return new RecommendationContext(userId, access.familyId(), analysis.id(), inputs.target(),
                 inputs.businessDate(), profile, inputs.policyVersionId(), versionCode, catalog,
@@ -117,15 +117,9 @@ public class RecommendationContextService {
                 ? BudgetComparison.EXCEEDS_AVAILABLE : BudgetComparison.WITHIN_AVAILABLE;
     }
 
-    private List<InsuranceInputIssue> insuranceIssues(InsuranceInput insurance, Integer score,
+    private List<InsuranceInputIssue> insuranceIssues(Integer score,
                                                       BudgetComparison comparison, HouseholdBudget budget) {
         List<InsuranceInputIssue> issues = new ArrayList<>();
-        if (insurance == null || !Boolean.TRUE.equals(insurance.insuranceOptIn())) {
-            issues.add(InsuranceInputIssue.OPT_IN_NOT_CONFIRMED);
-        }
-        if (insurance == null || !Boolean.TRUE.equals(insurance.insuranceRiskAcknowledged())) {
-            issues.add(InsuranceInputIssue.RISK_NOT_ACKNOWLEDGED);
-        }
         if (score == null) {
             issues.add(InsuranceInputIssue.INCOME_STABILITY_UNKNOWN);
         } else if (score < 3) {
