@@ -18,6 +18,7 @@ import com.woori.childasset.householdfinance.analysis.AnalysisDraft.Classificati
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.DecisionMode;
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.GroupMembership;
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.ReviewGroup;
+import com.woori.childasset.householdfinance.analysis.AnalysisDraft.ReviewItem;
 import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.Entry;
 import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.Mark;
 import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.Source;
@@ -80,7 +81,8 @@ final class TransactionClassifier {
             UUID id = UUID.randomUUID();
             groups.add(new ReviewGroup(id, first.category(), label, mark.classification(), mark.mode(),
                     List.of(mark.reason()), items.size(), total, mark.transferId()));
-            memberships.add(new GroupMembership(id, items.stream().map(Entry::source).toList()));
+            memberships.add(new GroupMembership(id,
+                    items.stream().map(item -> new ReviewItem(UUID.randomUUID(), item.source())).toList()));
             if (Set.of("FOREIGN_CURRENCY", "DATA_CONFLICT", "UNLINKED_ADJUSTMENT",
                     "DUPLICATE_SUSPECTED").contains(mark.reason())) {
                 warnings.add(mark.reason());

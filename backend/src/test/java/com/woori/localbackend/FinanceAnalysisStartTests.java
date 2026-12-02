@@ -31,6 +31,7 @@ import com.woori.childasset.householdfinance.collection.CollectionAccess.Sector;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Availability;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.BankSource;
+import com.woori.childasset.householdfinance.collection.FinanceCollectionService.CardSource;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Quality;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Reason;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Resource;
@@ -38,6 +39,9 @@ import com.woori.childasset.householdfinance.collection.FinanceCollectionService
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.State;
 import com.woori.childasset.householdfinance.collection.MockMyDataApi.BankAccount;
 import com.woori.childasset.householdfinance.collection.MockMyDataApi.BankTransaction;
+import com.woori.childasset.householdfinance.collection.MockMyDataApi.Card;
+import com.woori.childasset.householdfinance.collection.MockMyDataApi.CardItem;
+import com.woori.childasset.householdfinance.collection.MockMyDataApi.CardStatement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -53,10 +57,13 @@ class FinanceAnalysisStartTests {
     private static final YearMonth JAN = YearMonth.of(2026, 1);
     private static final YearMonth MAR = JAN.plusMonths(2);
     private static final String PATH = "/api/v1/families/" + FAMILY + "/finance-analyses";
+    private static final Grant BANK_DETAIL = new Grant("mock-subject", "bank", Sector.BANK, Set.of("account", "second"));
+    private static final Grant CARD_DETAIL = new Grant("mock-subject", "card", Sector.CARD, Set.of("card"));
     private final FinanceCollectionService collection = mock(FinanceCollectionService.class);
     private final AtomicReference<AccessSnapshot> access = new AtomicReference<>(
             new AccessSnapshot("v1", 2, false, Set.of("mock-subject"), Map.of()));
     private final AtomicReference<UUID> latest = new AtomicReference<>();
+    private final AtomicReference<Set<Grant>> detailAccess = new AtomicReference<>(Set.of(BANK_DETAIL, CARD_DETAIL));
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-04-01T01:00:00Z"));
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;
@@ -77,6 +84,12 @@ class FinanceAnalysisStartTests {
                     throw new AnalysisFailure(FailureCode.FORBIDDEN);
                 }
                 return access.get();
+            }
+
+            @Override
+            public Set<Grant> requireTransactionRead(UUID actor, UUID family) {
+                requireDraftRead(actor, family);
+                return detailAccess.get();
             }
         };
         var service = new FinanceAnalysisService(collection, permissions, LocalBackendApplication.inMemoryDrafts(clock),
@@ -189,6 +202,89 @@ class FinanceAnalysisStartTests {
         verify(collection, times(2)).collect(ACTOR, FAMILY);
     }
 
+    @Test
+    void pagesOnlyTheSelectedGroupAndKeepsOpaqueItemIdsStable() throws Exception {
+        when(collection.collect(ACTOR, FAMILY)).thenReturn(withDetails());
+        var draft = createDraft();
+        String bank = detailPath(draft, 0);
+        String card = detailPath(draft, 1);
+
+        String first = mvc.perform(get(bank).principal(ACTOR::toString).param("limit", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].sourceType").value("BANK"))
+                .andExpect(jsonPath("$.data.items[0].label").value("시연 업체 급여"))
+                .andExpect(jsonPath("$.data.items[0].amountKrw").value(200))
+                .andExpect(jsonPath("$.data.items[0].sourceRowKey").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        var page = json.readTree(first).get("data");
+        String cursor = page.get("nextCursor").asString();
+        assertThat(cursor).isEqualTo(page.get("items").get(0).get("itemId").asString());
+
+        mvc.perform(get(bank).principal(ACTOR::toString).param("limit", "1").param("cursor", cursor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].attributionMonth").value("2026-03"))
+                .andExpect(jsonPath("$.data.items[0].amountKrw").value(450))
+                .andExpect(jsonPath("$.data.nextCursor").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(get(bank).principal(ACTOR::toString).param("limit", "1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].itemId").value(cursor));
+        mvc.perform(get(card).principal(ACTOR::toString).param("cursor", cursor)).andExpect(status().isBadRequest());
+        mvc.perform(get(card).principal(ACTOR::toString))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].sourceType").value("CARD"))
+                .andExpect(jsonPath("$.data.items[0].transactionDate").value("2025-12-28"))
+                .andExpect(jsonPath("$.data.items[0].attributionMonth").value("2026-01"))
+                .andExpect(jsonPath("$.data.items[0].amountKrw").value(100))
+                .andExpect(jsonPath("$.data.items[0].reasonCodes[0]").value("CARD_INSTALLMENT"));
+        verify(collection).collect(ACTOR, FAMILY);
+    }
+
+    @Test
+    void checksRawAccountAndCardAccessIndependentlyOfDraftSummary() throws Exception {
+        when(collection.collect(ACTOR, FAMILY)).thenReturn(withDetails());
+        var draft = createDraft();
+        String bank = detailPath(draft, 0);
+        String card = detailPath(draft, 1);
+        detailAccess.set(Set.of(new Grant("mock-subject", "bank", Sector.BANK, Set.of("second"))));
+
+        mvc.perform(get(bank).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].amountKrw").value(450));
+        mvc.perform(get(card).principal(ACTOR::toString)).andExpect(status().isForbidden());
+        mvc.perform(get(PATH + "/" + draft.get("analysisId").asString()).principal(ACTOR::toString))
+                .andExpect(status().isOk());
+
+        detailAccess.set(Set.of());
+        mvc.perform(get(bank).principal(ACTOR::toString)).andExpect(status().isForbidden());
+        verify(collection).collect(ACTOR, FAMILY);
+    }
+
+    @Test
+    void rejectsInvalidPageRequestsAndExpiredDrafts() throws Exception {
+        when(collection.collect(ACTOR, FAMILY)).thenReturn(withDetails());
+        var draft = createDraft();
+        String bank = detailPath(draft, 0);
+        for (String invalid : List.of("0", "101", "many")) {
+            mvc.perform(get(bank).principal(ACTOR::toString).param("limit", invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get(bank).principal(ACTOR::toString).param("cursor", "not-a-uuid"))
+                .andExpect(status().isBadRequest());
+        String missing = PATH + "/" + draft.get("analysisId").asString()
+                + "/review-groups/" + UUID.randomUUID() + "/transactions";
+        mvc.perform(get(missing).principal(ACTOR::toString)).andExpect(status().isNotFound());
+        now.updateAndGet(instant -> instant.plus(Duration.ofMinutes(30)));
+        mvc.perform(get(bank).principal(ACTOR::toString)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.details.nextAction").value("RETRY_ANALYSIS"));
+    }
+
+    private static String detailPath(JsonNode draft, int groupIndex) {
+        return PATH + "/" + draft.get("analysisId").asString()
+                + "/review-groups/" + draft.get("reviewGroups").get(groupIndex).get("groupId").asString()
+                + "/transactions";
+    }
+
     private JsonNode createDraft() throws Exception {
         String response = mvc.perform(request(KEY, "{}")).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -209,6 +305,18 @@ class FinanceAnalysisStartTests {
         var source = new BankSource(scope, new BankAccount("account", "KRW"), transaction);
         return new Result(UUID.randomUUID(), FAMILY, JAN.atDay(1), MAR.atEndOfMonth(), List.of(quality),
                 List.of(source), List.of(), List.of(JAN, MAR), Availability.LIMITED, null);
+    }
+
+    private static Result withDetails() {
+        var original = limited();
+        var secondTransaction = new BankTransaction("row-2", null, MAR.atDay(3), null, "IN", "TRANSFER", null,
+                "KRW", 450L, null, "시연 업체 급여", null, null, null);
+        var second = new BankSource(BANK_DETAIL, new BankAccount("second", "KRW"), secondTransaction);
+        var card = new CardSource(CARD_DETAIL, new Card("card"), new CardStatement("statement", JAN, 100L, null),
+                List.of(new CardItem("card-item", null, null, "시연 가맹점", LocalDate.of(2025, 12, 28), "KRW",
+                        300L, 100L, 1, 3, null, null)));
+        return new Result(original.runId(), original.familyId(), original.from(), original.to(), original.quality(),
+                List.of(original.bank().getFirst(), second), List.of(card), original.commonMonths(), Availability.LIMITED, null);
     }
 
     private static Result result(Availability availability, Reason reason, List<YearMonth> common, List<Quality> quality) {

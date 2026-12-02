@@ -94,6 +94,12 @@ public class LocalBackendApplication {
                 }
                 return ACCESS;
             }
+
+            @Override
+            public Set<Grant> requireTransactionRead(UUID actor, UUID family) {
+                requireDraftRead(actor, family);
+                return FAMILY.equals(family) ? Set.copyOf(GRANTS) : Set.of();
+            }
         };
         return new FinanceAnalysisService(collector, access, inMemoryDrafts(Clock.systemUTC()),
                 (actor, family) -> Optional.empty());
@@ -149,12 +155,14 @@ public class LocalBackendApplication {
     @Bean
     @Order(0)
     SecurityFilterChain demoSecurity(HttpSecurity http) throws Exception {
-        return http.securityMatcher(FinanceAnalysisController.PATH, FinanceAnalysisController.DRAFT_PATH)
+        return http.securityMatcher(FinanceAnalysisController.PATH, FinanceAnalysisController.DRAFT_PATH,
+                        FinanceAnalysisController.TRANSACTIONS_PATH)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, FinanceAnalysisController.PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, FinanceAnalysisController.DRAFT_PATH).authenticated()
+                        .requestMatchers(HttpMethod.GET, FinanceAnalysisController.TRANSACTIONS_PATH).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();

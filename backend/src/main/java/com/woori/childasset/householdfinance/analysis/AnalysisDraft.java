@@ -34,12 +34,13 @@ public record AnalysisDraft(UUID analysisId, UUID familyId, int draftVersion, Av
         }
     }
 
-    record GroupMembership(UUID groupId, List<TransactionPreprocessor.SourceRef> sources) {}
+    record ReviewItem(UUID itemId, TransactionPreprocessor.SourceRef source) {}
+    record GroupMembership(UUID groupId, List<ReviewItem> items) {}
 
     AnalysisDraft restrictLabels(Set<String> visibleSubjects) {
         var hiddenGroups = new HashSet<UUID>();
         for (var membership : memberships) {
-            if (membership.sources().stream().anyMatch(source -> !visibleSubjects.contains(source.subject()))) {
+            if (membership.items().stream().anyMatch(item -> !visibleSubjects.contains(item.source().subject()))) {
                 hiddenGroups.add(membership.groupId());
             }
         }

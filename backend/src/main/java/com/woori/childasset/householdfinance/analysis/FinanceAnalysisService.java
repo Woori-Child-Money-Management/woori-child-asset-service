@@ -1,5 +1,6 @@
 package com.woori.childasset.householdfinance.analysis;
 
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,9 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.ScopeSummary;
+import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.SourceRef;
+import com.woori.childasset.householdfinance.collection.CollectionAccess.Grant;
+import com.woori.childasset.householdfinance.collection.CollectionAccess.Sector;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Availability;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Reason;
@@ -21,6 +25,7 @@ public final class FinanceAnalysisService {
     private final ConfirmedLookup confirmed;
     private final TransactionPreprocessor preprocessor = new TransactionPreprocessor();
     private final TransactionClassifier classifier = new TransactionClassifier();
+    private final ReviewTransactionReader transactionReader = new ReviewTransactionReader();
 
     public FinanceAnalysisService(FinanceCollectionService collector, Access access, DraftStore store,
                                   ConfirmedLookup confirmed) {
@@ -63,13 +68,56 @@ public final class FinanceAnalysisService {
 
     public AnalysisDraft readDraft(UUID actorId, UUID familyId, UUID analysisId) {
         var current = access.requireDraftRead(actorId, familyId);
+        var draft = findDraft(familyId, analysisId, current.version());
+        requireSameDraftAccess(actorId, familyId, current);
+        return draft.restrictLabels(current.visibleLabelSubjects());
+    }
+
+    public ReviewTransactionPage readReviewTransactions(UUID actorId, UUID familyId, UUID analysisId, UUID groupId,
+                                                        UUID cursor, int limit) {
+        if (limit < 1 || limit > 100) {
+            throw new AnalysisFailure(FailureCode.INVALID_INPUT);
+        }
+        var current = access.requireDraftRead(actorId, familyId);
+        var allowed = Set.copyOf(access.requireTransactionRead(actorId, familyId));
+        var draft = findDraft(familyId, analysisId, current.version());
+        var membership = draft.memberships().stream().filter(group -> group.groupId().equals(groupId)).findFirst()
+                .orElseThrow(() -> new AnalysisFailure(FailureCode.NOT_FOUND));
+        var visible = membership.items().stream()
+                .filter(item -> allowed.stream().anyMatch(grant -> covers(grant, item.source()))).toList();
+        if (visible.isEmpty()) {
+            throw new AnalysisFailure(FailureCode.FORBIDDEN);
+        }
+        var reasons = draft.reviewGroups().stream().filter(group -> group.groupId().equals(groupId)).findFirst()
+                .orElseThrow(() -> new AnalysisFailure(FailureCode.UPSTREAM_UNAVAILABLE)).reasonCodes();
+        var page = transactionReader.page(draft.collection(), visible, reasons, cursor, limit);
+        requireSameDraftAccess(actorId, familyId, current);
+        if (!allowed.equals(access.requireTransactionRead(actorId, familyId))) {
+            throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
+        }
+        return page;
+    }
+
+    private static boolean covers(Grant grant, SourceRef source) {
+        var sector = source.source() == TransactionPreprocessor.Source.BANK ? Sector.BANK : Sector.CARD;
+        return grant.sector() == sector && grant.subjectKey().equals(source.subject())
+                && grant.institutionCode().equals(source.institution()) && grant.allowedKeys().contains(source.resource());
+    }
+
+    private AnalysisDraft findDraft(UUID familyId, UUID analysisId, String currentScopeVersion) {
         var stored = store.find(familyId, analysisId)
                 .orElseThrow(() -> new AnalysisFailure(FailureCode.NOT_FOUND));
         // The family scope version covers collection consent and the original analysis scope.
-        if (!stored.scopeVersion().equals(current.version()) || !current.equals(access.requireDraftRead(actorId, familyId))) {
+        if (!stored.scopeVersion().equals(currentScopeVersion)) {
             throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
         }
-        return stored.analysis().restrictLabels(current.visibleLabelSubjects());
+        return stored.analysis();
+    }
+
+    private void requireSameDraftAccess(UUID actorId, UUID familyId, AccessSnapshot expected) {
+        if (!expected.equals(access.requireDraftRead(actorId, familyId))) {
+            throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
+        }
     }
 
     private void requireSameAccess(UUID actorId, UUID familyId, AccessSnapshot expected) {
@@ -83,6 +131,9 @@ public final class FinanceAnalysisService {
         AccessSnapshot requireStart(UUID actorId, UUID familyId);
 
         AccessSnapshot requireDraftRead(UUID actorId, UUID familyId);
+
+        // Return grants for raw transaction details, independently of review-summary visibility.
+        Set<Grant> requireTransactionRead(UUID actorId, UUID familyId);
     }
 
     // Version the family's collection consent and scope. Viewer-specific sharing permissions are separate.
@@ -106,6 +157,11 @@ public final class FinanceAnalysisService {
     }
 
     public record StoredDraft(AnalysisDraft analysis, String scopeVersion) {}
+
+    public record ReviewTransaction(UUID itemId, String sourceType, YearMonth attributionMonth,
+                                    LocalDate transactionDate, String label, Long amountKrw, List<String> reasonCodes) {}
+
+    public record ReviewTransactionPage(List<ReviewTransaction> items, UUID nextCursor) {}
 
     @FunctionalInterface
     public interface ConfirmedLookup {

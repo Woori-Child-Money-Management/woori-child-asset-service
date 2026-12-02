@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
@@ -34,6 +35,7 @@ import com.woori.childasset.householdfinance.collection.FinanceCollectionService
 public class FinanceAnalysisController {
     public static final String PATH = "/api/v1/families/{familyId}/finance-analyses";
     public static final String DRAFT_PATH = PATH + "/{analysisId}";
+    public static final String TRANSACTIONS_PATH = DRAFT_PATH + "/review-groups/{groupId}/transactions";
     private final FinanceAnalysisService service;
 
     public FinanceAnalysisController(FinanceAnalysisService service) {
@@ -75,6 +77,27 @@ public class FinanceAnalysisController {
             return invalidInput();
         }
         return ResponseEntity.ok(Map.of("data", draftResponse(service.readDraft(actor, family, analysis))));
+    }
+
+    @GetMapping(TRANSACTIONS_PATH)
+    ResponseEntity<?> readTransactions(Principal principal, @PathVariable("familyId") String familyId,
+                                       @PathVariable("analysisId") String analysisId,
+                                       @PathVariable("groupId") String groupId,
+                                       @RequestParam(name = "cursor", required = false) String cursor,
+                                       @RequestParam(name = "limit", defaultValue = "20") int limit) {
+        UUID actor = principal == null ? null : parseUuid(principal.getName());
+        if (actor == null) {
+            return unauthenticated();
+        }
+        UUID family = parseUuid(familyId);
+        UUID analysis = parseUuid(analysisId);
+        UUID group = parseUuid(groupId);
+        UUID cursorId = cursor == null ? null : parseUuid(cursor);
+        if (family == null || analysis == null || group == null || (cursor != null && cursorId == null)) {
+            return invalidInput();
+        }
+        return ResponseEntity.ok(Map.of("data",
+                service.readReviewTransactions(actor, family, analysis, group, cursorId, limit)));
     }
 
     private static DraftResponse draftResponse(AnalysisDraft draft) {

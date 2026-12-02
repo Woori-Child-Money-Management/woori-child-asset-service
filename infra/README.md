@@ -47,3 +47,14 @@ Authorization: Bearer be2-h01-demo
 ```
 
 응답 `200`의 `data.analysisId`, `status=DRAFT`, `draftVersion`이 H01과 같은지 확인한다. 메모리 저장소를 쓰는 로컬 검토안의 조회 가능 시간은 생성 후 30분이다. 만료된 검토안을 요청하면 `404 NOT_FOUND`와 `details.nextAction=RETRY_ANALYSIS`가 반환된다. 백엔드 재시작 후에는 새 멱등 키로 H01을 실행해 새 검토안을 만든다.
+
+## Apidog에서 H03 검토 그룹 거래 상세 확인
+
+H01 또는 H02 응답의 `data.analysisId`와 `data.reviewGroups[]`에서 `itemCount`가 2 이상인 그룹의 `groupId`를 복사한다. 두 값을 아래 URL에 넣고 전송한다.
+
+```http
+GET http://127.0.0.1:8080/api/v1/families/10000000-0000-0000-0000-000000000001/finance-analyses/{analysisId}/review-groups/{groupId}/transactions?limit=1
+Authorization: Bearer be2-h01-demo
+```
+
+`200` 응답의 `data.items` 첫 거래와 `data.nextCursor`를 확인한다. 같은 URL에 `&cursor={nextCursor}`를 추가하면 다음 거래가 반환된다. 마지막 페이지의 `nextCursor`는 `null`이다. `limit`은 기본 20건이며 1~100건을 요청할 수 있다. H03은 현재 원천 상세 권한이 있는 거래만 반환한다.

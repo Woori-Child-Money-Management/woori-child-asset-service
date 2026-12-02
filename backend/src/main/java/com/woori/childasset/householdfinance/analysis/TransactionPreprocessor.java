@@ -316,12 +316,12 @@ final class TransactionPreprocessor {
         return new Account(item.scope().subjectKey(), item.scope().institutionCode(), item.account().accountKey());
     }
 
-    private static SourceRef bankRef(BankSource item) {
+    static SourceRef bankRef(BankSource item) {
         return new SourceRef(item.scope().subjectKey(), item.scope().institutionCode(), Source.BANK,
                 item.account().accountKey(), null, item.transaction().sourceRowKey());
     }
 
-    private static SourceRef cardRef(CardSource card, CardItem item) {
+    static SourceRef cardRef(CardSource card, CardItem item) {
         return new SourceRef(card.scope().subjectKey(), card.scope().institutionCode(), Source.CARD,
                 card.card().cardKey(), card.statement().statementKey(), item.itemKey());
     }
