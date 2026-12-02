@@ -23,7 +23,8 @@ class ChildAssetServiceApplicationTests {
 
 	@Test
 	void appliesBaselineMigrationAndValidatesHistory() {
-		assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("1");
+		assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
+				.contains("1", "2");
 		assertThat(flyway.info().pending()).isEmpty();
 		flyway.validate();
 	}
