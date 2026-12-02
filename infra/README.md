@@ -58,3 +58,17 @@ Authorization: Bearer be2-h01-demo
 ```
 
 `200` 응답의 `data.items` 첫 거래와 `data.nextCursor`를 확인한다. 같은 URL에 `&cursor={nextCursor}`를 추가하면 다음 거래가 반환된다. 마지막 페이지의 `nextCursor`는 `null`이다. `limit`은 기본 20건이며 1~100건을 요청할 수 있다. H03은 현재 원천 상세 권한이 있는 거래만 반환한다.
+
+## Apidog에서 H04 내부이체 해제 확인
+
+확정 내부이체가 보이는 로컬 시연 가족 `10000000-0000-0000-0000-000000000003`으로 H01을 실행한다. 이 가족은 로컬 테스트 데이터의 이체 두 쌍을 사용한다. H01의 `data.analysisId`와 `reviewGroups`에서 `decisionMode=RELEASE_TRANSFER`인 그룹의 `transferId`를 복사한다.
+
+```http
+POST http://127.0.0.1:8080/api/v1/families/10000000-0000-0000-0000-000000000003/finance-analyses/{analysisId}/internal-transfers/{transferId}/release
+Authorization: Bearer be2-h01-demo
+Content-Type: application/json
+
+{"expectedDraftVersion":1}
+```
+
+`200` 응답에서 같은 `analysisId`, `draftVersion=2`, `REVIEW_SELECTIONS_RESET` 경고를 확인한다. 해제한 입출금의 새 그룹은 `REVIEW_REQUIRED`이며, 응답의 새 `groupId`를 사용해 상세를 조회한다. 같은 요청을 그대로 다시 보내면 `409 REVISION_CONFLICT`가 반환된다.

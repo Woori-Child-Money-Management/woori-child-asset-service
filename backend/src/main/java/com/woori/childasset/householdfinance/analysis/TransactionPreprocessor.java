@@ -48,7 +48,12 @@ final class TransactionPreprocessor {
     enum Source { BANK, CARD }
     record SourceRef(String subject, String institution, Source source, String resource, String statement, String item) {}
     record Entry(SourceRef source, YearMonth month, Category category, String text, Long amount, Mark mark,
-                 boolean installment) {}
+                 boolean installment) {
+        Entry releaseTransfer() {
+            var released = Mark.review("INTERNAL_TRANSFER_RELEASED", DecisionMode.INCLUDE_OR_EXCLUDE);
+            return new Entry(source, month, category, text, amount, released, installment);
+        }
+    }
     record Mark(Classification classification, DecisionMode mode, String reason, UUID transferId) {
         static Mark locked(String reason) {
             return new Mark(Classification.EXCLUDED, DecisionMode.LOCKED, reason, null);

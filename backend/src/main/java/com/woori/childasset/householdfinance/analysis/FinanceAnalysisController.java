@@ -36,6 +36,7 @@ public class FinanceAnalysisController {
     public static final String PATH = "/api/v1/families/{familyId}/finance-analyses";
     public static final String DRAFT_PATH = PATH + "/{analysisId}";
     public static final String TRANSACTIONS_PATH = DRAFT_PATH + "/review-groups/{groupId}/transactions";
+    public static final String TRANSFER_RELEASE_PATH = DRAFT_PATH + "/internal-transfers/{transferId}/release";
     private final FinanceAnalysisService service;
 
     public FinanceAnalysisController(FinanceAnalysisService service) {
@@ -100,6 +101,26 @@ public class FinanceAnalysisController {
                 service.readReviewTransactions(actor, family, analysis, group, cursorId, limit)));
     }
 
+    @PostMapping(path = TRANSFER_RELEASE_PATH, consumes = "application/json")
+    ResponseEntity<?> releaseTransfer(Principal principal, @PathVariable("familyId") String familyId,
+                                      @PathVariable("analysisId") String analysisId,
+                                      @PathVariable("transferId") String transferId,
+                                      @RequestBody ReleaseTransferRequest request) {
+        UUID actor = principal == null ? null : parseUuid(principal.getName());
+        if (actor == null) {
+            return unauthenticated();
+        }
+        UUID family = parseUuid(familyId);
+        UUID analysis = parseUuid(analysisId);
+        UUID transfer = parseUuid(transferId);
+        Integer version = request.expectedDraftVersion();
+        if (family == null || analysis == null || transfer == null || version == null || version < 1) {
+            return invalidInput();
+        }
+        var updated = service.releaseTransfer(actor, family, analysis, transfer, version);
+        return ResponseEntity.ok(Map.of("data", draftResponse(updated)));
+    }
+
     private static DraftResponse draftResponse(AnalysisDraft draft) {
         return new DraftResponse(draft.analysisId(), draft.familyId(), "DRAFT", draft.availabilityCode(),
                 draft.analysisMonths(), draft.scopeSummary(), draft.draftVersion(), draft.reviewGroups(), draft.warnings());
@@ -120,7 +141,7 @@ public class FinanceAnalysisController {
         var status = switch (failure.code()) {
             case FORBIDDEN -> HttpStatus.FORBIDDEN;
             case UPSTREAM_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
-            case STALE_CONTEXT, IDEMPOTENCY_CONFLICT -> HttpStatus.CONFLICT;
+            case STALE_CONTEXT, IDEMPOTENCY_CONFLICT, REVISION_CONFLICT -> HttpStatus.CONFLICT;
             case INVALID_INPUT -> HttpStatus.BAD_REQUEST;
             case NOT_FOUND, DRAFT_EXPIRED -> HttpStatus.NOT_FOUND;
         };
@@ -130,6 +151,7 @@ public class FinanceAnalysisController {
                     "details", Map.of("nextAction", NextAction.RETRY_ANALYSIS), "traceId", UUID.randomUUID().toString()));
             case NOT_FOUND -> error(status, "NOT_FOUND", "요청한 재무 분석을 찾을 수 없습니다.");
             case STALE_CONTEXT -> error(status, "STALE_CONTEXT", "분석에 사용된 범위 또는 권한이 변경되었습니다.");
+            case REVISION_CONFLICT -> error(status, "REVISION_CONFLICT", "검토안이 변경되었습니다. 최신 검토안을 조회해 주세요.");
             default -> error(status, failure.code().name(), "현재 요청을 처리할 수 없습니다.");
         };
     }
@@ -151,6 +173,7 @@ public class FinanceAnalysisController {
     record DraftResponse(UUID analysisId, UUID familyId, String status, Availability availabilityCode,
                          List<YearMonth> analysisMonths, ScopeSummary scopeSummary, int draftVersion,
                          List<ReviewGroup> reviewGroups, List<String> warnings) {}
+    record ReleaseTransferRequest(Integer expectedDraftVersion) {}
     record UnavailableResponse(Availability availabilityCode, Reason reasonCode, List<YearMonth> analysisMonths,
                                UUID latestAccessibleAnalysisId, NextAction nextAction) {}
 }

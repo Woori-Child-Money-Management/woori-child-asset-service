@@ -5,11 +5,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -64,6 +67,7 @@ class FinanceAnalysisStartTests {
             new AccessSnapshot("v1", 2, false, Set.of("mock-subject"), Map.of()));
     private final AtomicReference<UUID> latest = new AtomicReference<>();
     private final AtomicReference<Set<Grant>> detailAccess = new AtomicReference<>(Set.of(BANK_DETAIL, CARD_DETAIL));
+    private final AtomicBoolean mayRelease = new AtomicBoolean(true);
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-04-01T01:00:00Z"));
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;
@@ -91,8 +95,16 @@ class FinanceAnalysisStartTests {
                 requireDraftRead(actor, family);
                 return detailAccess.get();
             }
+
+            @Override
+            public AccessSnapshot requireTransferRelease(UUID actor, UUID family) {
+                if (!mayRelease.get()) {
+                    throw new AnalysisFailure(FailureCode.FORBIDDEN);
+                }
+                return requireDraftRead(actor, family);
+            }
         };
-        var service = new FinanceAnalysisService(collection, permissions, LocalBackendApplication.inMemoryDrafts(clock),
+        var service = new FinanceAnalysisService(collection::collect, permissions, LocalBackendApplication.inMemoryDrafts(clock),
                 (actor, family) -> Optional.ofNullable(latest.get()));
         mvc = MockMvcBuilders.standaloneSetup(new FinanceAnalysisController(service)).build();
     }
@@ -277,6 +289,102 @@ class FinanceAnalysisStartTests {
         now.updateAndGet(instant -> instant.plus(Duration.ofMinutes(30)));
         mvc.perform(get(bank).principal(ACTOR::toString)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.details.nextAction").value("RETRY_ANALYSIS"));
+    }
+
+    @Test
+    void releasesBothTransfersForReviewAndKeepsOtherUnreleasedTransferId() throws Exception {
+        var draft = startTransferDraft();
+        String id = draft.get("analysisId").asString();
+        var ids = transferIds(draft);
+        assertThat(ids).hasSize(2);
+        String first = releasePath(id, ids.getFirst());
+        String remaining = releasePath(id, ids.getLast());
+
+        var revised = release(first, 1, 200).get("data");
+        assertThat(revised.get("analysisId").asString()).isEqualTo(id);
+        assertThat(revised.get("draftVersion").asInt()).isEqualTo(2);
+        assertThat(revised.get("warnings").valueStream().map(JsonNode::asString)).contains("REVIEW_SELECTIONS_RESET");
+        assertThat(transferIds(revised)).containsExactly(ids.getLast());
+        var restored = revised.get("reviewGroups").valueStream()
+                .filter(group -> "INTERNAL_TRANSFER_RELEASED".equals(group.get("reasonCodes").get(0).asString()))
+                .toList();
+        assertThat(restored).hasSize(2).allSatisfy(group -> {
+            assertThat(group.get("classification").asString()).isEqualTo("REVIEW_REQUIRED");
+            assertThat(group.get("decisionMode").asString()).isEqualTo("INCLUDE_OR_EXCLUDE");
+        });
+        assertThat(restored).extracting(group -> group.get("category").asString())
+                .containsExactlyInAnyOrder("INCOME", "FIXED_EXPENSE");
+
+        mvc.perform(get(PATH + "/" + id).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.draftVersion").value(2));
+        mvc.perform(request(KEY, "{}")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.draftVersion").value(2));
+        assertThat(release(remaining, 1, 409).get("code").asString()).isEqualTo("REVISION_CONFLICT");
+        release(first, 2, 404);
+        var finalDraft = release(remaining, 2, 200).get("data");
+        assertThat(finalDraft.get("draftVersion").asInt()).isEqualTo(3);
+        assertThat(transferIds(finalDraft)).isEmpty();
+        assertThat(finalDraft.get("reviewGroups").valueStream().mapToInt(group -> group.get("itemCount").asInt()).sum())
+                .isEqualTo(4);
+        verify(collection).collect(ACTOR, FAMILY);
+    }
+
+    @Test
+    void requiresEditPermissionAndRawAccessToBothTransactions() throws Exception {
+        var draft = startTransferDraft();
+        String id = draft.get("analysisId").asString();
+        String path = releasePath(id, transferIds(draft).getFirst());
+        mayRelease.set(false);
+        release(path, 1, 403);
+        mayRelease.set(true);
+        detailAccess.set(Set.of(LocalTransferFixture.LEFT));
+        release(path, 1, 403);
+        detailAccess.set(LocalTransferFixture.GRANTS);
+        release(path, 0, 400);
+        mvc.perform(get(PATH + "/" + id).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.draftVersion").value(1));
+        release(path, 1, 200);
+    }
+
+    @Test
+    void concurrentReleasesWithTheSameVersionCommitOnlyOneChange() throws Exception {
+        var draft = startTransferDraft();
+        String id = draft.get("analysisId").asString();
+        var ids = transferIds(draft);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(() -> releaseResponse(releasePath(id, ids.getFirst()), 1).getStatus());
+            var second = executor.submit(() -> releaseResponse(releasePath(id, ids.getLast()), 1).getStatus());
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(200, 409);
+        }
+        mvc.perform(get(PATH + "/" + id).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.draftVersion").value(2));
+    }
+
+    private JsonNode startTransferDraft() throws Exception {
+        detailAccess.set(LocalTransferFixture.GRANTS);
+        when(collection.collect(ACTOR, FAMILY)).thenReturn(
+                LocalTransferFixture.collect(FAMILY, Clock.fixed(now.get(), ZoneOffset.UTC)));
+        return createDraft();
+    }
+
+    private JsonNode release(String path, int version, int expectedStatus) throws Exception {
+        var response = releaseResponse(path, version);
+        assertThat(response.getStatus()).isEqualTo(expectedStatus);
+        return json.readTree(response.getContentAsString());
+    }
+
+    private org.springframework.mock.web.MockHttpServletResponse releaseResponse(String path, int version) throws Exception {
+        return mvc.perform(post(path).principal(ACTOR::toString).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedDraftVersion\":" + version + "}")).andReturn().getResponse();
+    }
+
+    private static String releasePath(String draftId, String transferId) {
+        return PATH + "/" + draftId + "/internal-transfers/" + transferId + "/release";
+    }
+
+    private static List<String> transferIds(JsonNode draft) {
+        return draft.get("reviewGroups").valueStream().map(group -> group.get("transferId"))
+                .filter(value -> value != null && !value.isNull()).map(JsonNode::asString).distinct().toList();
     }
 
     private static String detailPath(JsonNode draft, int groupIndex) {

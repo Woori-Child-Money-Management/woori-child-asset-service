@@ -2,24 +2,29 @@ package com.woori.childasset.householdfinance.analysis;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import com.woori.childasset.householdfinance.analysis.AnalysisDraft.DecisionMode;
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.ScopeSummary;
+import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.Entry;
 import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.SourceRef;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Grant;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Sector;
-import com.woori.childasset.householdfinance.collection.FinanceCollectionService;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Availability;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Reason;
+import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Result;
 
 public final class FinanceAnalysisService {
-    private final FinanceCollectionService collector;
+    private final BiFunction<UUID, UUID, Result> collect;
     private final Access access;
     private final DraftStore store;
     private final ConfirmedLookup confirmed;
@@ -27,9 +32,9 @@ public final class FinanceAnalysisService {
     private final TransactionClassifier classifier = new TransactionClassifier();
     private final ReviewTransactionReader transactionReader = new ReviewTransactionReader();
 
-    public FinanceAnalysisService(FinanceCollectionService collector, Access access, DraftStore store,
+    public FinanceAnalysisService(BiFunction<UUID, UUID, Result> collect, Access access, DraftStore store,
                                   ConfirmedLookup confirmed) {
-        this.collector = collector;
+        this.collect = collect;
         this.access = access;
         this.store = store;
         this.confirmed = confirmed;
@@ -38,7 +43,7 @@ public final class FinanceAnalysisService {
     public Outcome start(UUID actorId, UUID familyId, UUID idempotencyKey, boolean emptyBody) {
         var current = access.requireStart(actorId, familyId);
         var outcome = store.getOrCreate(new RequestKey(actorId, familyId, idempotencyKey), current, emptyBody, () -> {
-            var collected = collector.collect(actorId, familyId);
+            var collected = collect.apply(actorId, familyId);
             requireSameAccess(actorId, familyId, current);
             if (collected.availability() == Availability.UNAVAILABLE) {
                 var next = collected.reason() == Reason.NO_CONSENT ? NextAction.REQUEST_CONSENT : NextAction.RETRY_ANALYSIS;
@@ -50,10 +55,10 @@ public final class FinanceAnalysisService {
             var scope = new ScopeSummary(Math.toIntExact(participating),
                     participating < current.activeGuardianCount() || current.restrictedCollectionScope());
             var items = preprocessor.prepare(collected, current.guardianNames());
-            var analyzedSubjects = items.stream().map(item -> item.source().subject()).collect(Collectors.toSet());
-            var review = classifier.classify(items, analyzedSubjects);
+            var review = classify(items);
             return new Draft(new AnalysisDraft(UUID.randomUUID(), familyId, 1, collected.availability(),
-                    collected.commonMonths(), scope, review.groups(), review.warnings(), collected, review.memberships()));
+                    collected.commonMonths(), scope, review.groups(), review.warnings(), collected, review.memberships(),
+                    items));
         });
         requireSameAccess(actorId, familyId, current);
         if (outcome instanceof Unavailable unavailable) {
@@ -98,6 +103,53 @@ public final class FinanceAnalysisService {
         return page;
     }
 
+    public AnalysisDraft releaseTransfer(UUID actorId, UUID familyId, UUID analysisId, UUID transferId,
+                                         int expectedVersion) {
+        var current = access.requireTransferRelease(actorId, familyId);
+        var allowed = Set.copyOf(access.requireTransactionRead(actorId, familyId));
+        var updated = store.update(familyId, analysisId, stored -> {
+            requireScope(stored, current.version());
+            var draft = stored.analysis();
+            if (draft.draftVersion() != expectedVersion) {
+                throw new AnalysisFailure(FailureCode.REVISION_CONFLICT);
+            }
+            var sides = draft.entries().stream().filter(entry -> matchesTransfer(entry, transferId)).toList();
+            if (sides.isEmpty()) {
+                throw new AnalysisFailure(FailureCode.NOT_FOUND);
+            }
+            if (sides.size() != 2 || sides.getFirst().category() == sides.getLast().category()
+                    || sides.stream().anyMatch(entry -> entry.source().source() != TransactionPreprocessor.Source.BANK)) {
+                throw new AnalysisFailure(FailureCode.UPSTREAM_UNAVAILABLE);
+            }
+            if (sides.stream().anyMatch(entry -> allowed.stream().noneMatch(grant -> covers(grant, entry.source())))) {
+                throw new AnalysisFailure(FailureCode.FORBIDDEN);
+            }
+            var entries = draft.entries().stream().map(entry ->
+                    matchesTransfer(entry, transferId) ? entry.releaseTransfer() : entry).toList();
+            var review = classify(entries);
+            var warnings = new ArrayList<>(review.warnings());
+            warnings.add("REVIEW_SELECTIONS_RESET");
+            if (!current.equals(access.requireTransferRelease(actorId, familyId))
+                    || !allowed.equals(access.requireTransactionRead(actorId, familyId))) {
+                throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
+            }
+            return new AnalysisDraft(draft.analysisId(), draft.familyId(), draft.draftVersion() + 1,
+                    draft.availabilityCode(), draft.analysisMonths(), draft.scopeSummary(), review.groups(),
+                    List.copyOf(warnings), draft.collection(), review.memberships(), entries);
+        });
+        return updated.restrictLabels(current.visibleLabelSubjects());
+    }
+
+    private TransactionClassifier.Review classify(List<Entry> entries) {
+        var analyzedSubjects = entries.stream().map(item -> item.source().subject()).collect(Collectors.toSet());
+        return classifier.classify(entries, analyzedSubjects);
+    }
+
+    private static boolean matchesTransfer(Entry entry, UUID transferId) {
+        return entry.mark() != null && entry.mark().mode() == DecisionMode.RELEASE_TRANSFER
+                && transferId.equals(entry.mark().transferId());
+    }
+
     private static boolean covers(Grant grant, SourceRef source) {
         var sector = source.source() == TransactionPreprocessor.Source.BANK ? Sector.BANK : Sector.CARD;
         return grant.sector() == sector && grant.subjectKey().equals(source.subject())
@@ -107,11 +159,15 @@ public final class FinanceAnalysisService {
     private AnalysisDraft findDraft(UUID familyId, UUID analysisId, String currentScopeVersion) {
         var stored = store.find(familyId, analysisId)
                 .orElseThrow(() -> new AnalysisFailure(FailureCode.NOT_FOUND));
+        requireScope(stored, currentScopeVersion);
+        return stored.analysis();
+    }
+
+    private static void requireScope(StoredDraft stored, String currentScopeVersion) {
         // The family scope version covers collection consent and the original analysis scope.
         if (!stored.scopeVersion().equals(currentScopeVersion)) {
             throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
         }
-        return stored.analysis();
     }
 
     private void requireSameDraftAccess(UUID actorId, UUID familyId, AccessSnapshot expected) {
@@ -134,6 +190,8 @@ public final class FinanceAnalysisService {
 
         // Return grants for raw transaction details, independently of review-summary visibility.
         Set<Grant> requireTransactionRead(UUID actorId, UUID familyId);
+
+        AccessSnapshot requireTransferRelease(UUID actorId, UUID familyId);
     }
 
     // Version the family's collection consent and scope. Viewer-specific sharing permissions are separate.
@@ -154,6 +212,9 @@ public final class FinanceAnalysisService {
 
         // Restrict lookup to the family and reject expired drafts.
         Optional<StoredDraft> find(UUID familyId, UUID analysisId);
+
+        // Apply the mutation to the current, unexpired draft atomically.
+        AnalysisDraft update(UUID familyId, UUID analysisId, Function<StoredDraft, AnalysisDraft> change);
     }
 
     public record StoredDraft(AnalysisDraft analysis, String scopeVersion) {}
@@ -174,7 +235,8 @@ public final class FinanceAnalysisService {
                               UUID latestAccessibleAnalysisId, NextAction nextAction) implements Outcome {}
     public enum NextAction { REQUEST_CONSENT, RETRY_ANALYSIS, USE_LATEST_CONFIRMED }
     public enum FailureCode {
-        FORBIDDEN, UPSTREAM_UNAVAILABLE, STALE_CONTEXT, IDEMPOTENCY_CONFLICT, INVALID_INPUT, NOT_FOUND, DRAFT_EXPIRED
+        FORBIDDEN, UPSTREAM_UNAVAILABLE, STALE_CONTEXT, IDEMPOTENCY_CONFLICT, INVALID_INPUT, NOT_FOUND,
+        DRAFT_EXPIRED, REVISION_CONFLICT
     }
 
     public static final class AnalysisFailure extends RuntimeException {
