@@ -76,6 +76,7 @@ const signupScreens: Screen[] = [
   "child",
   "goal",
   "goal-details",
+  "dashboard",
 ];
 const signupStepLabels = ["가족 연결", "동의 · 금융정보 수집", "가구 재무 분석 확정", "자녀 등록"];
 const planScreens: Screen[] = [

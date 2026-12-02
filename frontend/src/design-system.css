@@ -3157,3 +3157,220 @@
 :root .screen-goal > .notice {
   margin-top: 20px;
 }
+
+/* ───────── 13 내 계획 한눈에 보기 (dashboard) ───────── */
+:root .dash-pills {
+  margin-top: 20px;
+  padding: 0 4px;
+  display: flex;
+  gap: 6px;
+}
+:root .dash-pill {
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .dash-pill.is-strong {
+  background: var(--color-sky);
+  color: var(--color-primary-strong);
+}
+:root .app-shell .dash-title {
+  margin: 16px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .app-shell .dash-title span {
+  color: var(--color-primary);
+}
+:root .dash-card {
+  margin-top: 20px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+:root .dash-title + .dash-card {
+  margin-top: 32px;
+}
+:root .app-shell .dash-label {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .dash-card .big-number {
+  margin-top: 10px;
+  gap: 4px;
+  color: var(--color-ink);
+}
+:root .dash-card .big-number > span {
+  font-size: var(--text-display);
+  font-weight: 300;
+}
+:root .dash-card .big-number > small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .dash-progress {
+  margin-top: 18px;
+  height: 8px;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  overflow: hidden;
+}
+:root .dash-progress span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-button);
+  background: var(--color-primary);
+}
+:root .dash-progress-labels {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .dash-forecast {
+  margin-top: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--radius-input);
+  background: var(--color-sky);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .dash-forecast-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .app-shell .dash-forecast-icon svg {
+  width: 14px;
+  height: 14px;
+}
+:root .dash-split {
+  margin-top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+:root .dash-split .donut-chart {
+  position: relative;
+  flex: none;
+}
+:root .dash-split .donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+:root .app-shell .dash-split .donut-center strong {
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--color-ink);
+}
+:root .app-shell .dash-split .donut-center small {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .dash-legend {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .dash-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .dash-legend li i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+:root .dash-legend li span:first-of-type {
+  flex: 1;
+}
+:root .dash-rows {
+  padding: 8px 24px;
+}
+:root .dash-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-gray-bg);
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .dash-rows > div:last-child {
+  border-bottom: 0;
+}
+:root .dash-rows > div > span:first-child {
+  color: var(--color-muted);
+}
+:root .dash-ai {
+  margin-top: 20px;
+}
+:root .app-shell .dash-details {
+  margin-top: 16px;
+  padding: 0 4px;
+}
+:root .app-shell .dash-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+:root .app-shell .dash-details p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .app-shell .dash-edit {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}

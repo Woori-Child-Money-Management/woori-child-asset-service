@@ -15,7 +15,7 @@ import { BASIC_ASSUMPTION, portfolioShare } from "./planning";
 import type { FlowProps } from "./Registration";
 import BudgetAnalysis from "./BudgetAnalysis";
 import DirectProductDesigner from "./DirectProductDesigner";
-import DirectPlanSummary from "./DirectPlanSummary";
+import DirectPlanSummary, { PlanDashboard } from "./DirectPlanSummary";
 import RecommendedPortfolio from "./RecommendedPortfolio";
 import { designFromPortfolio } from "./plan-calculations";
 import { ForecastChart } from "./DirectCharts";
@@ -41,6 +41,19 @@ export default function PlanFlow({ s, update, go, footer, fail, notify, save, sa
         </Notice>
         {footer("상품 직접 설계하기", () => go("products"))}
       </>
+    );
+  if (saved && s.screen === "dashboard")
+    return (
+      <PlanDashboard
+        s={s}
+        update={update}
+        go={go}
+        footer={footer}
+        portfolio={p}
+        goalName={goal.name}
+        goalAmount={goal.amount}
+        childName={child.name}
+      />
     );
   if (p.design) return <DirectPlanSummary {...flow} save={save} saving={saving} portfolio={p} />;
   const summary = s.screen === "approval" || s.screen === "dashboard";

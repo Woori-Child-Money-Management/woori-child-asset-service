@@ -1,13 +1,25 @@
 import {
   AccentTitle,
+  AiBanner,
   BigNumber,
   Button,
   Card,
+  colors,
+  DonutChart,
+  Icon,
   KeyValueRow,
   Pill,
   ProductRow,
 } from "./components";
-import { duration, isMember, memberLabel, money, type Parent, type Portfolio } from "./model";
+import {
+  categories,
+  duration,
+  isMember,
+  memberLabel,
+  money,
+  type Parent,
+  type Portfolio,
+} from "./model";
 import type { FlowProps } from "./Registration";
 import { directCatalog } from "./plan-catalog";
 import { currentDesign, designFromPortfolio, wonAmount } from "./plan-calculations";
@@ -32,6 +44,19 @@ export default function DirectPlanSummary({
     !!s.replanDraft &&
     !s.resolvedSurplusEvents?.includes(s.replanDraft.eventId);
   const before = redesign ? s.savedPlan!.portfolio : null;
+  if (saved)
+    return (
+      <PlanDashboard
+        s={s}
+        update={update}
+        go={go}
+        footer={footer}
+        portfolio={p}
+        goalName={goal.name}
+        goalAmount={goal.amount}
+        childName={child.name}
+      />
+    );
   return (
     <>
       <div className="flow-head">
@@ -201,6 +226,154 @@ export default function DirectPlanSummary({
         () => (saved ? go("home") : save()),
         saving,
         "저장 전 수정 내용은 홈의 기존 계획에 반영되지 않아요.",
+      )}
+    </>
+  );
+}
+
+/** 13 내 계획 한눈에 보기 (design/13-dashboard.html). 확정·모의 저장한 계획을 읽기 전용으로 보여줘요. */
+export function PlanDashboard({
+  s,
+  update,
+  go,
+  footer,
+  portfolio: p,
+  goalName,
+  goalAmount,
+  childName,
+}: Pick<FlowProps, "s" | "update" | "go" | "footer"> & {
+  portfolio: Portfolio;
+  goalName: string;
+  goalAmount: number;
+  childName: string;
+}) {
+  const snapshot = p.design;
+  const savedAt = new Date(s.savedPlan!.savedAt);
+  const target = new Date(savedAt);
+  target.setMonth(target.getMonth() + p.months);
+  const targetLabel = `${target.getFullYear()}년 ${target.getMonth() + 1}월`;
+  const ratio = goalAmount > 0 ? (p.result / goalAmount) * 100 : 0;
+  // 상품 설계 계획은 상품별 납입 원금 합계, 예전 형식 계획은 월 총부담 × 기간이에요.
+  const totalPaid = snapshot
+    ? snapshot.lines.reduce((sum, line) => sum + line.paid, 0)
+    : p.monthly * p.months;
+  const parts = categories
+    .filter((c) => p.amounts[c] > 0)
+    .map((c) => ({ label: c, value: p.amounts[c], color: colors[c] }));
+  return (
+    <>
+      <div className="dash-pills">
+        <span className="dash-pill is-strong">확정한 계획</span>
+        <span className="dash-pill">모의 저장됨</span>
+      </div>
+      <h1 className="dash-title">
+        {childName}의 <span>{goalName}</span>
+        <br />
+        이렇게 준비해요
+      </h1>
+      <section className="dash-card">
+        <span className="dash-label">{targetLabel} 예상 수령액</span>
+        <BigNumber
+          value={(p.result / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 0 })}
+          unit="만 원"
+        />
+        <div
+          className="dash-progress"
+          role="img"
+          aria-label={`목표 ${money(goalAmount)}의 ${Math.round(ratio)}% 전망`}
+        >
+          <span style={{ width: `${Math.min(100, ratio)}%` }} />
+        </div>
+        <div className="dash-progress-labels">
+          <span>{savedAt.getFullYear()} · 시작</span>
+          <span>목표 {money(goalAmount)}</span>
+        </div>
+        <div className="dash-forecast">
+          <span className="dash-forecast-icon">
+            <Icon name="check" size={14} />
+          </span>
+          <span>이대로면 목표의 {Math.round(ratio)}%를 준비해요</span>
+        </div>
+      </section>
+      <section className="dash-card">
+        <span className="dash-label">매달 나눠 넣는 금액</span>
+        <div className="dash-split">
+          <DonutChart
+            parts={parts}
+            size={132}
+            thickness={16}
+            label={parts.map((part) => `${part.label} ${money(part.value)}`).join(", ")}
+          >
+            <strong>{(p.monthly / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}</strong>
+            <small>만 원 / 월</small>
+          </DonutChart>
+          <ul className="dash-legend">
+            {parts.map((part) => (
+              <li key={part.label}>
+                <i style={{ background: part.color }} aria-hidden="true" />
+                <span>{part.label}</span>
+                <span>{money(part.value)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      <section className="dash-card dash-rows">
+        <div>
+          <span>목표 금액</span>
+          <span>{money(goalAmount)}</span>
+        </div>
+        <div>
+          <span>목표일</span>
+          <span>
+            {targetLabel} · {duration(p.months)} 뒤
+          </span>
+        </div>
+        <div>
+          <span>총 납입 예정</span>
+          <span>{money(totalPaid)}</span>
+        </div>
+        <div>
+          <span>가족 공유</span>
+          <span>{s.invitation.status === "accepted" ? "가족과 공유 중" : "배우자 초대 전"}</span>
+        </div>
+      </section>
+      <div className="dash-ai">
+        <AiBanner
+          title="AI 코치가 지켜보고 있어요"
+          description="금융 변화가 생기면 먼저 제안할게요"
+          onClick={() => go("home")}
+        />
+      </div>
+      {!!snapshot?.assumptions.length && (
+        <details className="dash-details">
+          <summary>계산 가정 보기</summary>
+          {snapshot.assumptions.map((text) => (
+            <p key={text}>{text}</p>
+          ))}
+        </details>
+      )}
+      <button
+        type="button"
+        className="dash-edit"
+        onClick={() => {
+          update({
+            goal: { ...s.savedPlan!.goal },
+            planDesign: designFromPortfolio(p),
+            draftPortfolio: structuredClone(p),
+            amounts: p.amounts,
+            selected: p.productIds,
+          });
+          go("products");
+        }}
+      >
+        3단계에서 상품 설계 수정하기
+      </button>
+      {footer(
+        "홈으로 돌아가기",
+        () => go("home"),
+        false,
+        "모의 계획이에요. 실제 상품 가입·납입·거래는 이루어지지 않아요.",
       )}
     </>
   );
