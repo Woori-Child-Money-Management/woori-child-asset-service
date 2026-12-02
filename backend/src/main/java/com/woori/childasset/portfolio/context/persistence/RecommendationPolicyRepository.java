@@ -24,4 +24,19 @@ public class RecommendationPolicyRepository {
                 .getResultList();
         return versions.stream().map(String.class::cast).findFirst();
     }
+
+    public Optional<VersionConfig> findVersionConfig(UUID policyVersionId) {
+        List<?> versions = entityManager.createNativeQuery("""
+                        select version_code, cast(config_json as char), config_hash
+                        from recommendation_policy_versions where id = :id
+                        """)
+                .setParameter("id", policyVersionId.toString())
+                .getResultList();
+        return versions.stream().map(Object[].class::cast)
+                .map(row -> new VersionConfig((String) row[0], (String) row[1], (String) row[2]))
+                .findFirst();
+    }
+
+    public record VersionConfig(String versionCode, String configJson, String configHash) {
+    }
 }
