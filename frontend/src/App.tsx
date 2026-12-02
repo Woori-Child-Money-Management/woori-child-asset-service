@@ -70,6 +70,7 @@ const registrationStep: Partial<Record<Screen, number>> = {
 const registrationScreens = Object.keys(registrationStep) as Screen[];
 // 가입 화면 공통 부품(SignupHeader·SignupProgress·SignupFooter)을 쓰는 화면. 한 화면씩 늘려가요.
 const signupScreens: Screen[] = [
+  "start",
   "connect",
   "household-analysis",
   "child-count",
