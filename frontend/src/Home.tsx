@@ -327,7 +327,7 @@ export default function Home({ s, update, go, footer }: FlowProps) {
             ...plans.map((p) => ({
               key: p.id,
               icon: "check",
-              title: `${p.child.name} 계획을 모의 저장했어요`,
+              title: `${p.child.name} 계획을 확정했어요`,
               meta: new Date(p.savedAt).toLocaleDateString("ko-KR"),
             })),
           ].slice(0, 3)}

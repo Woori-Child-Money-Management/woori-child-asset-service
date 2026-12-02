@@ -869,7 +869,7 @@
 :root .answer-title {
   flex: 1;
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 400;
 }
 :root .answer-card.is-selected :is(.answer-no, .answer-title) {
   color: var(--color-primary-strong);
