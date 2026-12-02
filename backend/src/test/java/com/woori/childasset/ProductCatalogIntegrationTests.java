@@ -21,7 +21,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(properties = "spring.flyway.locations=classpath:db/migration,classpath:db/f01-test")
+@SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @Tag("integration")
 @Sql(scripts = "/db/f01-test/products.sql",
