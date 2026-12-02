@@ -2944,3 +2944,74 @@
   line-height: 1.6;
   color: var(--color-muted);
 }
+
+/* ───────── 12 자녀 등록 (child, child-count) ───────── */
+:root .app-shell .child-title {
+  margin: 24px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .app-shell .child-title span {
+  color: var(--color-primary);
+}
+:root .child-tabs {
+  margin-top: 36px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root .app-shell .child-tabs button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 400;
+}
+:root .app-shell .child-tabs button.active {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+:root .child-fields {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+:root .child-title + .child-fields {
+  margin-top: 36px;
+}
+:root .child-privacy {
+  margin-top: 20px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .child-privacy svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+:root .app-shell .child-privacy p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-primary-strong);
+}
+:root .screen-child .sample-fill {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 400;
+}

@@ -1,4 +1,5 @@
-import { Card, Field, Notice } from "./components";
+import { useState } from "react";
+import { Icon, SignupField } from "./components";
 import { birthOrder, type Child } from "./model";
 import type { FlowProps } from "./Registration";
 
@@ -15,6 +16,9 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
     ? s.children
     : [{ id: "child-1", name: s.child.name, birth: s.child.birth }];
   const single = children.length === 1;
+  // 화면 전용 상태: 탭에서 지금 입력 중인 자녀 (저장 데이터와 무관해요)
+  const [active, setActive] = useState(0);
+  const current = Math.min(active, children.length - 1);
   const setChild = (index: number, patch: Partial<Child>) =>
     update(
       {
@@ -33,34 +37,48 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
   ];
   return (
     <>
-      <div className="page-intro compact-intro">
-        <span className="eyebrow">STEP 4 · 자녀 등록</span>
-        <h1>{single ? "아이에 대해 알려주세요" : "아이들에 대해 알려주세요"}</h1>
-        <p>
-          {single
-            ? "아이의 이름과 생일을 알려주세요."
-            : `${children.length}명의 이름과 생일을 알려주세요.`}
-        </p>
-      </div>
-      {children.map((c, i) => (
-        <Card className="child-entry" key={c.id}>
-          {!single && <span className="eyebrow">{birthOrder(i)}</span>}
-          <Field
-            label="이름 또는 별명"
-            value={c.name}
-            maxLength={20}
-            placeholder={`예: ${samples[i]?.name ?? "지우"}`}
-            onChange={(e) => setChild(i, { name: e.target.value })}
-          />
-          <Field
-            label="생년월일"
-            type="date"
-            value={c.birth}
-            max={new Date().toISOString().slice(0, 10)}
-            onChange={(e) => setChild(i, { birth: e.target.value })}
-          />
-        </Card>
-      ))}
+      <h1 className="child-title">
+        {single ? "아이에 대해" : "아이들에 대해"}
+        <br />
+        <span>알려주세요</span>
+      </h1>
+      {!single && (
+        <div className="child-tabs" role="tablist" aria-label="자녀 선택">
+          {children.map((c, i) => (
+            <button
+              key={c.id}
+              type="button"
+              role="tab"
+              aria-selected={current === i}
+              className={current === i ? "active" : ""}
+              onClick={() => setActive(i)}
+            >
+              {birthOrder(i)}
+              {c.name.trim() ? ` · ${c.name.trim()}` : ""}
+            </button>
+          ))}
+        </div>
+      )}
+      {children.map((c, i) =>
+        i === current ? (
+          <div className="child-fields" key={c.id} role={single ? undefined : "tabpanel"}>
+            <SignupField
+              label="이름 또는 별명"
+              value={c.name}
+              maxLength={20}
+              placeholder={`예: ${samples[i]?.name ?? "지우"}`}
+              onChange={(e) => setChild(i, { name: e.target.value })}
+            />
+            <SignupField
+              label="생년월일"
+              type="date"
+              value={c.birth}
+              max={new Date().toISOString().slice(0, 10)}
+              onChange={(e) => setChild(i, { birth: e.target.value })}
+            />
+          </div>
+        ) : null,
+      )}
       <button
         className="text-link sample-fill"
         onClick={() =>
@@ -75,7 +93,14 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
       >
         예시 정보로 채우기
       </button>
-      <Notice>이 브라우저에만 저장해요. 주민등록번호나 인증서 정보는 필요하지 않아요.</Notice>
+      <div className="child-privacy">
+        <Icon name="shield" size={18} />
+        <p>
+          이 브라우저에만 저장해요.
+          <br />
+          주민등록번호나 인증서 정보는 필요하지 않아요.
+        </p>
+      </div>
       {footer(s.registrationCompleted ? "저장하고 홈으로" : "등록 마치기", () => {
         if (children.some((c) => !c.name.trim() || !validBirth(c.birth))) {
           fail(
