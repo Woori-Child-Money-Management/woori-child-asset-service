@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, Icon, KeyValueRow, Notice } from "./components";
+import {
+  Button,
+  Icon,
+  KeyValueRow,
+  Notice,
+  SignupFooter,
+  SignupHeader,
+  SignupProgress,
+} from "./components";
 import { duration, initialState, loadState, money, STORAGE_KEY, type Screen, type State } from "./model";
 import { applyDraftPatch, createSavedPlan, validPortfolio } from "./planning";
 import { createDemoState } from "./demo";
@@ -60,6 +68,9 @@ const registrationStep: Partial<Record<Screen, number>> = {
   child: 3,
 };
 const registrationScreens = Object.keys(registrationStep) as Screen[];
+// 가입 화면 공통 부품(SignupHeader·SignupProgress·SignupFooter)을 쓰는 화면. 한 화면씩 늘려가요.
+const signupScreens: Screen[] = ["connect"];
+const signupStepLabels = ["가족 연결", "동의 · 금융정보 수집", "재무 분석 확정", "자녀 등록"];
 const planScreens: Screen[] = [
   "analysis",
   "recommend",
@@ -313,15 +324,22 @@ export default function App() {
       setSaving(false);
     }
   };
+  const isSignup = signupScreens.includes(screen);
   const footer = (label: string, action: () => void, disabled = false, subtitle?: string) =>
     createPortal(
+      isSignup ? (
+        <div className="bottom-bar signup-bottom-bar">
+          <SignupFooter label={label} onClick={action} disabled={disabled} note={subtitle} />
+        </div>
+      ) : (
       <div className="bottom-bar">
         {subtitle && <small>{subtitle}</small>}
         <Button disabled={disabled} onClick={action}>
           {label}
           <Icon name="arrow" size={18} />
         </Button>
-      </div>,
+      </div>
+      ),
       document.body,
     );
   const props = { s, update, go, footer, notify, fail: setError };
@@ -404,6 +422,19 @@ export default function App() {
   }
   return (
     <div className="app-shell">
+      {isSignup ? (
+        <div className="signup-top">
+          <SignupHeader title={titles[screen]} onBack={back} />
+          {!s.registrationCompleted &&
+            s.parent === s.invitation.from &&
+            registrationStep[screen] !== undefined && (
+              <SignupProgress
+                step={registrationStep[screen]! + 1}
+                label={signupStepLabels[registrationStep[screen]!]}
+              />
+            )}
+        </div>
+      ) : (
       <header className={`header ${["home", "start"].includes(screen) ? "start-header" : ""}`}>
         {["home", "start"].includes(screen) ? (
           <button className="brand-mark" aria-label="홈으로 이동" onClick={() => go("home")}>
@@ -419,7 +450,9 @@ export default function App() {
           DEMO
         </button>
       </header>
-      {!s.registrationCompleted &&
+      )}
+      {!isSignup &&
+        !s.registrationCompleted &&
         s.parent === s.invitation.from &&
         registrationScreens.includes(screen) && (
           <div className="stepper">

@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Card, Icon, Notice, Switcher } from "./components";
+import {
+  Button,
+  Card,
+  ConsentGroup,
+  ConsentRow,
+  Icon,
+  Notice,
+  Switcher,
+} from "./components";
 import {
   isMember,
   memberLabel,
@@ -143,13 +151,13 @@ export default function Onboarding({
   if (s.screen === "connect")
     return (
       <>
-        <Intro
-          eyebrow={`STEP 2 · 동의 · 금융정보 수집 · ${memberLabel(s, me)}`}
-          title="마이데이터 동의와 공유 권한을 확인해 주세요."
-        >
-          은행 거래와 카드 청구내역(모의)을 모아 가구 재무를 분석해요. 본인의 연결·동의만 변경할 수
-          있어요.
-        </Intro>
+        <h1 className="connect-title">
+          마이데이터 동의와
+          <br />
+          <span>공유 범위를</span>
+          <br />
+          확인해 주세요
+        </h1>
         {!member ? (
           <>
             <Notice warning>
@@ -159,57 +167,77 @@ export default function Onboarding({
           </>
         ) : (
           <>
-            <Card className="connection-card">
-              <div className="row">
-                <Icon name="wallet" />
+            <section className="connect-card">
+              <span className="connect-card-icon">
+                <Icon name="wallet" size={20} />
+              </span>
+              <span className="connect-card-text">
                 <strong>내 모의 금융정보</strong>
-                <span className={`badge push ${own.connected ? "green" : ""}`}>
-                  {own.connected ? "연결 완료" : "미연결"}
-                </span>
+                <small>은행 거래 · 카드 청구내역</small>
+              </span>
+              <span className={`connect-status ${own.connected ? "is-on" : ""}`}>
+                {own.connected ? "연결 완료" : "미연결"}
+              </span>
+            </section>
+            <ConsentGroup>
+              <ConsentRow
+                all
+                title="전체 동의"
+                checked={consentsDone}
+                onChange={(checked) =>
+                  update(
+                    ownFinancialUpdate(s, me, {
+                      analysis: checked,
+                      share: checked,
+                      shareDetails: checked,
+                    }),
+                    true,
+                  )
+                }
+              />
+              <ConsentRow
+                title="[필수] 내 모의 금융정보 분석"
+                description="월 소득·지출 요약으로 자녀자금 적립 여력을 계산해요."
+                checked={own.analysis}
+                onChange={(checked) =>
+                  update(ownFinancialUpdate(s, me, { analysis: checked }), true)
+                }
+              />
+              <ConsentRow
+                title="[필수] 가족에게 가계 요약 공유"
+                description="월 적립 여력만 공유해요. 계좌 상세·거래내역은 공유하지 않아요."
+                checked={own.share}
+                onChange={(checked) => update(ownFinancialUpdate(s, me, { share: checked }), true)}
+              />
+              <ConsentRow
+                title="[필수] 가족에게 자산·소득·지출 요약 공유"
+                description="계좌번호·개별 거래내역은 공유하지 않아요. 가계 요약 공유와 별개의 동의예요."
+                disabled={!own.analysis || !own.share}
+                checked={own.shareDetails === true}
+                onChange={(checked) =>
+                  update(ownFinancialUpdate(s, me, { shareDetails: checked }), true)
+                }
+              />
+            </ConsentGroup>
+            <section className="connect-scope" aria-label="공유 범위">
+              <div>
+                <strong>배우자에게 보여요</strong>
+                <p>
+                  월 적립 여력
+                  <br />
+                  분석 결과 요약
+                </p>
               </div>
-              <label className="check-label">
-                <input
-                  type="checkbox"
-                  checked={own.analysis}
-                  onChange={(e) =>
-                    update(ownFinancialUpdate(s, me, { analysis: e.target.checked }), true)
-                  }
-                />
-                <span>
-                  내 모의 금융정보 분석에 동의해요.
-                  <small>월 소득·지출 요약으로 자녀자금 적립 여력을 계산해요.</small>
-                </span>
-              </label>
-              <label className="check-label">
-                <input
-                  type="checkbox"
-                  checked={own.share}
-                  onChange={(e) =>
-                    update(ownFinancialUpdate(s, me, { share: e.target.checked }), true)
-                  }
-                />
-                <span>
-                  가족에게 가계 요약 공유를 허용해요.
-                  <small>월 적립 여력만 공유해요. 계좌 상세·거래내역은 공유하지 않아요.</small>
-                </span>
-              </label>
-              <label className="check-label">
-                <input
-                  type="checkbox"
-                  disabled={!own.analysis || !own.share}
-                  checked={own.shareDetails === true}
-                  onChange={(e) =>
-                    update(ownFinancialUpdate(s, me, { shareDetails: e.target.checked }), true)
-                  }
-                />
-                <span>
-                  가족에게 금융자산·월 소득·지출 요약 공유를 허용해요.
-                  <small>
-                    계좌번호·개별 거래내역은 공유하지 않아요. 기존 가족 연결 및 적립 여력 공유와
-                    별개의 동의예요.
-                  </small>
-                </span>
-              </label>
+              <div>
+                <strong className="is-muted">보이지 않아요</strong>
+                <p>
+                  계좌 상세
+                  <br />
+                  거래내역
+                </p>
+              </div>
+            </section>
+            <div className="connect-action">
               <Button
                 variant="secondary"
                 disabled={connecting || (!own.connected && !consentsDone)}
@@ -244,7 +272,7 @@ export default function Onboarding({
                       ? "마이데이터 연결하기 (모의)"
                       : "위 항목에 모두 동의하면 연결할 수 있어요"}
               </Button>
-            </Card>
+            </div>
             {own.connected && (
               <div className="own-summary">
                 <span>

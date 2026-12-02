@@ -2614,7 +2614,7 @@
   gap: 14px;
   background: var(--color-surface);
 }
-:root .app-shell .signup-footer-note {
+:root .signup-footer .signup-footer-note {
   margin: 0;
   padding: 0 4px;
   font-size: 12px;
@@ -2622,10 +2622,150 @@
   line-height: 1.6;
   color: var(--color-muted);
 }
-:root .app-shell .signup-footer .button {
+:root .signup-footer .button.primary,
+:root .bottom-bar .signup-footer .button {
   width: 100%;
   min-height: 56px;
   border-radius: var(--radius-button);
   font-size: var(--text-body);
   font-weight: 700;
+}
+
+/* ───────── 가입 화면 배치 (App.tsx의 signupScreens) ───────── */
+:root .app-shell:has(.signup-top) {
+  background: var(--color-surface);
+}
+:root .app-shell:has(.signup-top) .main {
+  background: var(--color-surface);
+  padding-top: 0;
+}
+:root .signup-top {
+  padding: 12px var(--page-gutter) 0;
+  background: var(--color-surface);
+}
+:root .signup-top .signup-progress {
+  margin-top: 12px;
+}
+:root .bottom-bar.signup-bottom-bar {
+  padding: 0 var(--page-gutter);
+  border: 0;
+  border-radius: 0;
+  background: var(--color-surface);
+}
+:root .bottom-bar.signup-bottom-bar .signup-footer {
+  position: static;
+  padding-top: 12px;
+}
+
+/* ───────── 10 마이데이터 연결 (connect) ───────── */
+:root .app-shell .connect-title {
+  margin: 24px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .app-shell .connect-title span {
+  color: var(--color-primary);
+}
+:root .connect-card {
+  margin-top: 36px;
+  padding: 22px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+:root .connect-card-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .connect-card-icon svg {
+  width: 20px;
+  height: 20px;
+}
+:root .connect-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .app-shell .connect-card-text strong {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .connect-card-text small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .connect-status {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .connect-status.is-on {
+  background: var(--color-sky);
+  color: var(--color-primary-strong);
+}
+:root .screen-connect .consent-group {
+  margin-top: 20px;
+}
+:root .connect-scope {
+  margin-top: 20px;
+  padding: 20px 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+}
+:root .app-shell .connect-scope strong {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .app-shell .connect-scope strong.is-muted {
+  color: var(--color-muted);
+}
+:root .app-shell .connect-scope p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-ink);
+}
+:root .connect-action {
+  margin-top: 16px;
+}
+:root .app-shell .connect-action .button {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .app-shell .connect-action .button:disabled {
+  color: var(--color-muted);
+}
+:root .screen-connect :is(.own-summary, .notice, .demo-options) {
+  margin-top: 16px;
 }
