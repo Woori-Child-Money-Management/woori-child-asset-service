@@ -688,3 +688,121 @@ export function OptionCard({
     </button>
   );
 }
+
+/* ───────── 가입 화면 공통 부품 (design/10-connect.html · 12-child.html) ───────── */
+
+/** 가입 화면 상단: 뒤로 버튼 + 가운데 화면 이름. 오른쪽 빈 칸이 뒤로 버튼과 같은 폭이라 제목이 정확히 가운데 와요. */
+export function SignupHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  return (
+    <header className="signup-header">
+      <button type="button" className="signup-back" aria-label="뒤로 가기" onClick={onBack}>
+        <Icon name="back" size={20} />
+      </button>
+      <p className="signup-header-title">{title}</p>
+      <span className="signup-header-spacer" aria-hidden="true" />
+    </header>
+  );
+}
+
+/** 가족 등록 진행 막대 + "STEP n · 이름" 라벨. step은 1부터 세요. */
+export function SignupProgress({
+  step,
+  label,
+  total = 4,
+}: {
+  step: number;
+  label: string;
+  total?: number;
+}) {
+  return (
+    <div className="signup-progress">
+      <div className="signup-progress-bars" role="img" aria-label={`가족 등록 ${total}단계 중 ${step}단계`}>
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={i < step ? "done" : ""} />
+        ))}
+      </div>
+      <p className="signup-progress-label">
+        STEP {step} · {label}
+      </p>
+    </div>
+  );
+}
+
+/** 가입 화면 입력칸: 라벨 + 56px 입력. 포커스하면 파란 테두리가 생겨요. */
+export function SignupField({
+  label,
+  hint,
+  className = "",
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+  return (
+    <label className={`signup-field ${className}`}>
+      <span className="signup-field-label">{label}</span>
+      <input className="signup-field-input" {...props} />
+      {hint && <small className="signup-field-hint">{hint}</small>}
+    </label>
+  );
+}
+
+/** 동의 체크 행: 원형 체크 + 제목 + 설명. all이면 "전체 동의" 모양(제목만 크고 굵게)이에요. */
+export function ConsentRow({
+  checked,
+  onChange,
+  title,
+  description,
+  all = false,
+  disabled = false,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  title: ReactNode;
+  description?: ReactNode;
+  all?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      disabled={disabled}
+      className={`consent-row ${all ? "is-all" : ""} ${checked ? "is-checked" : ""}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="consent-check" aria-hidden="true">
+        {checked && <Icon name="check" size={14} />}
+      </span>
+      <span className="consent-text">
+        <span className="consent-title">{title}</span>
+        {description && <span className="consent-desc">{description}</span>}
+      </span>
+    </button>
+  );
+}
+
+/** 동의 행 여러 개를 감싸는 테두리 카드. 행 사이에 얇은 구분선이 들어가요. */
+export function ConsentGroup({ children }: { children: ReactNode }) {
+  return <div className="consent-group">{children}</div>;
+}
+
+/** 가입 화면 하단 고정 영역: 안내 문구 + 큰 주요 버튼. */
+export function SignupFooter({
+  label,
+  onClick,
+  disabled = false,
+  note,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  note?: ReactNode;
+}) {
+  return (
+    <div className="signup-footer">
+      {note && <p className="signup-footer-note">{note}</p>}
+      <Button onClick={onClick} disabled={disabled}>
+        {label}
+      </Button>
+    </div>
+  );
+}

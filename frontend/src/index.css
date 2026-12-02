@@ -46,6 +46,8 @@
   --color-border: #E3E6E9;
   /* 하늘색 바탕 위 테두리 (설문 헤더·진행 원) */
   --color-line: #C9D3DE;
+  /* 입력칸 안내 글자 (가입 화면) */
+  --color-placeholder: #9AA0A6;
   --color-disabled: #F1F3F5;
   --color-error: #b42318;
   --color-success: #176447;
@@ -72,6 +74,7 @@
   --radius-card: 28px;
   --radius-box: 24px;
   --radius-sheet: 32px;
+  --radius-input: 16px;
   --radius-control: 16px;
   --radius-button: 999px;
 }

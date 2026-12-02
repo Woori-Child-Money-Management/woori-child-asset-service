@@ -2425,3 +2425,207 @@
 :root body:has(.main.screen-survey) .bottom-bar > small {
   font-weight: 400;
 }
+
+/* ───────── 가입 화면 공통 부품 (signup-*, consent-*) ─────────
+   design/10-connect.html · 12-child.html 기준. 배경은 흰색, 굵기는 300 · 400 · 700만 써요. */
+
+/* 상단 헤더: 44px · 제목 · 44px */
+:root .signup-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  background: var(--color-surface);
+}
+:root .app-shell .signup-back {
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--color-ink);
+}
+:root .app-shell .signup-back svg {
+  width: 20px;
+  height: 20px;
+}
+:root .app-shell .signup-header-title {
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root .signup-header-spacer {
+  width: 44px;
+  height: 44px;
+}
+
+/* 4단계 진행 막대 + STEP 라벨 */
+:root .signup-progress {
+  padding: 0 4px;
+}
+:root .signup-progress-bars {
+  display: flex;
+  gap: 4px;
+}
+:root .signup-progress-bars span {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-button);
+  background: var(--color-border);
+}
+:root .signup-progress-bars span.done {
+  background: var(--color-primary);
+}
+:root .app-shell .signup-progress-label {
+  margin: 10px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+/* 입력칸: 라벨 + 56px 입력 */
+:root .signup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .app-shell .signup-field-label {
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .signup-field-input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 18px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-input);
+  background: var(--color-gray-bg);
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--color-ink);
+  outline: none;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+:root .app-shell .signup-field-input::placeholder {
+  color: var(--color-placeholder);
+}
+:root .app-shell .signup-field-input:focus {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+}
+:root .app-shell .signup-field-hint {
+  padding-left: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+/* 동의 체크 행 */
+:root .consent-group {
+  padding: 8px 22px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+:root .app-shell .consent-row {
+  width: 100%;
+  min-height: 56px;
+  padding: 18px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-gray-bg);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font-weight: 400;
+  text-align: left;
+}
+:root .app-shell .consent-row:last-child {
+  border-bottom: 0;
+}
+:root .app-shell .consent-row.is-all {
+  padding: 0;
+  align-items: center;
+}
+:root .app-shell .consent-row:disabled {
+  opacity: 0.5;
+}
+:root .consent-check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--color-line);
+  border-radius: var(--radius-button);
+  color: var(--color-on-primary);
+}
+:root .consent-row.is-checked .consent-check {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+:root .app-shell .consent-check svg {
+  width: 14px;
+  height: 14px;
+}
+:root .consent-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .app-shell .consent-title {
+  font-size: 15px;
+  font-weight: 400;
+}
+:root .app-shell .consent-row.is-all .consent-title {
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .app-shell .consent-desc {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+/* 하단 고정 영역: 안내 문구 + 큰 버튼 */
+:root .signup-footer {
+  position: sticky;
+  bottom: 0;
+  padding: 16px 0 calc(24px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--color-surface);
+}
+:root .app-shell .signup-footer-note {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .app-shell .signup-footer .button {
+  width: 100%;
+  min-height: 56px;
+  border-radius: var(--radius-button);
+  font-size: var(--text-body);
+  font-weight: 700;
+}
