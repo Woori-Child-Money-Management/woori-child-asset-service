@@ -30,6 +30,40 @@ DEMO_PRODUCT_OPTIONS_V1:
     installment_available: true
   INSURANCE:
     payment_type: MONTHLY
+  # Overrides apply to these product/option pairs in DEMO only.
+  approvedOptionConditions:
+    P010002352:
+      D01-OPEN:
+        optionId: 36d705c8-64ce-5d62-bba0-c53a7c8cdec1
+        reuse: [payment_cycle, min_monthly_krw, max_monthly_krw, max_total_krw, term_months]
+        whenUnknown:
+          partial_withdrawal_allowed: true
+          withdrawal_rule:
+            penalty: false
+    P010000110:
+      S02-12:
+        optionId: f2bfce18-96a1-5ef5-bf30-d3e6d58172fc
+        reuse: [min_monthly_krw]
+        whenUnknown:
+          settlement_days: 0
+          partial_withdrawal_allowed: false
+        override:
+          # Use monthly contributions and an early-termination penalty in the demo calculation.
+          payment_cycle: MONTHLY
+          early_termination_rate_rule:
+            penalty: true
+    BB040:
+      F01-OPEN:
+        optionId: 249de143-1960-56b6-a630-46939b4c21f0
+        reuse: [payment_cycle, min_monthly_krw, max_monthly_krw, max_total_krw, term_months]
+        whenUnknown:
+          partial_redemption_allowed: false
+    CB334:
+      F09-OPEN:
+        optionId: 085a8fdb-653d-5cb6-9a7a-de7190c9058e
+        reuse: [payment_cycle, min_monthly_krw, max_monthly_krw, max_total_krw, term_months]
+        whenUnknown:
+          partial_redemption_allowed: false
 DEMO_ELIGIBILITY_V1:
   productCodes:
     - P010002352
