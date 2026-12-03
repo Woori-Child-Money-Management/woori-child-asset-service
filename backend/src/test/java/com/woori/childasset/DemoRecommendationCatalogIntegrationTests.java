@@ -13,8 +13,11 @@ import static com.woori.childasset.portfolio.product.application.EffectiveProduc
 import static com.woori.childasset.portfolio.product.application.EffectiveProductConditions.Mode.STRICT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -67,10 +70,12 @@ import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -96,7 +101,7 @@ class DemoRecommendationCatalogIntegrationTests {
 
     @Autowired
     private LocalDemoDataInitializer demoData;
-    @Autowired
+    @MockitoSpyBean
     private JdbcTemplate jdbc;
     @Autowired
     private ObjectMapper json;
@@ -165,20 +170,21 @@ class DemoRecommendationCatalogIntegrationTests {
         allowDemoRecommendation();
         var rowsBefore = jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_runs", Long.class);
         var candidatesBefore = jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates", Long.class);
-        jdbc.execute("""
-                CREATE TRIGGER f08_test_item_insert_failure BEFORE INSERT ON recommendation_candidate_items
-                FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Test item storage failure'
-                """);
-        try {
-            mvc.perform(post(RUN_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
-                            .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyBudgetKrw\":1000000}"))
-                    .andExpect(status().isServiceUnavailable());
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_runs", Long.class)).isEqualTo(rowsBefore);
+        doAnswer(invocation -> {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_runs", Long.class))
+                    .isEqualTo(rowsBefore + 1);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates", Long.class))
-                    .isEqualTo(candidatesBefore);
-        } finally {
-            jdbc.execute("DROP TRIGGER f08_test_item_insert_failure");
-        }
+                    .isEqualTo(candidatesBefore + 1);
+            throw new DataIntegrityViolationException("Test item storage failure");
+        }).when(jdbc).update(argThat(sql -> sql.startsWith("INSERT INTO recommendation_candidate_items")),
+                any(Object[].class));
+
+        mvc.perform(post(RUN_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyBudgetKrw\":1000000}"))
+                .andExpect(status().isServiceUnavailable());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_runs", Long.class)).isEqualTo(rowsBefore);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates", Long.class))
+                .isEqualTo(candidatesBefore);
     }
 
     private void allowDemoRecommendation() {
