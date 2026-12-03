@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -23,6 +24,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.ReviewGroup;
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.ScopeSummary;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmation.ConfirmedAnalysis;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmation.Intent;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmation.Selection;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.AnalysisFailure;
@@ -40,6 +42,7 @@ public class FinanceAnalysisController {
     public static final String TRANSACTIONS_PATH = DRAFT_PATH + "/review-groups/{groupId}/transactions";
     public static final String TRANSFER_RELEASE_PATH = DRAFT_PATH + "/internal-transfers/{transferId}/release";
     public static final String CONFIRM_PATH = DRAFT_PATH + "/confirm";
+    public static final String LATEST_CONFIRMED_PATH = PATH + "/latest-confirmed";
     private final FinanceAnalysisService service;
 
     public FinanceAnalysisController(FinanceAnalysisService service) {
@@ -83,6 +86,24 @@ public class FinanceAnalysisController {
         return service.readConfirmed(actor, family, analysis)
                 .<ResponseEntity<?>>map(confirmed -> ResponseEntity.ok(Map.of("data", confirmed)))
                 .orElseGet(() -> ResponseEntity.ok(Map.of("data", draftResponse(service.readDraft(actor, family, analysis)))));
+    }
+
+    @GetMapping(LATEST_CONFIRMED_PATH)
+    ResponseEntity<?> latestConfirmed(Principal principal, @PathVariable("familyId") String familyId) {
+        UUID actor = principal == null ? null : parseUuid(principal.getName());
+        if (actor == null) {
+            return unauthenticated();
+        }
+        UUID family = parseUuid(familyId);
+        if (family == null) {
+            return invalidInput();
+        }
+        var latest = service.latestConfirmed(actor, family);
+        if (latest.isPresent()) {
+            return ResponseEntity.ok(Map.of("data", Map.of("availability", "AVAILABLE", "analysis", latest.get())));
+        }
+        return ResponseEntity.ok(Map.of("data",
+                new NoLatestConfirmedResponse("NO_ACCESSIBLE_CONFIRMED", null, NextAction.START_ANALYSIS)));
     }
 
     @GetMapping(TRANSACTIONS_PATH)
@@ -183,6 +204,11 @@ public class FinanceAnalysisController {
         };
     }
 
+    @ExceptionHandler(DataAccessException.class)
+    ResponseEntity<?> storageUnavailable() {
+        return failure(new AnalysisFailure(FinanceAnalysisService.FailureCode.UPSTREAM_UNAVAILABLE));
+    }
+
     private static ResponseEntity<?> error(HttpStatus status, String code, String message) {
         return ResponseEntity.status(status).body(Map.of("code", code, "message", message,
                 "traceId", UUID.randomUUID().toString()));
@@ -202,6 +228,7 @@ public class FinanceAnalysisController {
                          List<ReviewGroup> reviewGroups, List<String> warnings) {}
     record ReleaseTransferRequest(Integer expectedDraftVersion) {}
     record ConfirmRequest(Integer expectedDraftVersion, List<Selection> decisions, Boolean excludeRemainingReviewRequired) {}
+    record NoLatestConfirmedResponse(String availability, ConfirmedAnalysis analysis, NextAction nextAction) {}
     record UnavailableResponse(Availability availabilityCode, Reason reasonCode, List<YearMonth> analysisMonths,
                                UUID latestAccessibleAnalysisId, NextAction nextAction) {}
 }

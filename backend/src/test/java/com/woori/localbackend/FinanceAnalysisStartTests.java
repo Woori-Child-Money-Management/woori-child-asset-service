@@ -8,7 +8,6 @@ import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -17,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -65,11 +65,12 @@ class FinanceAnalysisStartTests {
     private final FinanceCollectionService collection = mock(FinanceCollectionService.class);
     private final AtomicReference<AccessSnapshot> access = new AtomicReference<>(
             new AccessSnapshot("v1", 2, false, Set.of("mock-subject"), Map.of()));
-    private final AtomicReference<UUID> latest = new AtomicReference<>();
     private final AtomicReference<Set<Grant>> detailAccess = new AtomicReference<>(Set.of(BANK_DETAIL, CARD_DETAIL));
+    private final AtomicReference<Set<Grant>> sharedAccess = new AtomicReference<>(Set.of(BANK_DETAIL, CARD_DETAIL));
+    private final AtomicBoolean sharingUnavailable = new AtomicBoolean();
     private final AtomicBoolean mayRelease = new AtomicBoolean(true);
     private final AtomicBoolean mayConfirm = new AtomicBoolean(true);
-    private final InMemoryConfirmations confirmedStore = new InMemoryConfirmations();
+    private final InMemoryConfirmations confirmedStore = spy(new InMemoryConfirmations());
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-04-01T01:00:00Z"));
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;
@@ -113,9 +114,18 @@ class FinanceAnalysisStartTests {
                 }
                 return requireDraftRead(actor, family);
             }
+
+            @Override
+            public Set<Grant> requireConfirmedRead(UUID actor, UUID family) {
+                requireDraftRead(actor, family);
+                if (sharingUnavailable.get()) {
+                    throw new AnalysisFailure(FailureCode.UPSTREAM_UNAVAILABLE);
+                }
+                return sharedAccess.get();
+            }
         };
         var service = new FinanceAnalysisService(collection::collect, permissions, LocalBackendApplication.inMemoryDrafts(clock),
-                (actor, family) -> Optional.ofNullable(latest.get()), confirmedStore, clock);
+                confirmedStore, clock);
         mvc = MockMvcBuilders.standaloneSetup(new FinanceAnalysisController(service)).build();
     }
 
@@ -151,15 +161,69 @@ class FinanceAnalysisStartTests {
                 .andExpect(jsonPath("$.data.reasonCode").value("NO_CONSENT"))
                 .andExpect(jsonPath("$.data.nextAction").value("REQUEST_CONSENT"))
                 .andExpect(jsonPath("$.data.analysisId").doesNotExist());
-        var earlier = UUID.randomUUID();
-        latest.set(earlier);
+        when(collection.collect(ACTOR, FAMILY)).thenReturn(limited());
+        String earlier = confirmNewDraft();
         mvc.perform(request(KEY, "{}")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.latestAccessibleAnalysisId").value(earlier.toString()))
+                .andExpect(jsonPath("$.data.latestAccessibleAnalysisId").value(earlier))
                 .andExpect(jsonPath("$.data.nextAction").value("USE_LATEST_CONFIRMED"));
-        latest.set(null);
+        sharedAccess.set(Set.of());
         mvc.perform(request(KEY, "{}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.latestAccessibleAnalysisId").doesNotExist());
-        verify(collection).collect(ACTOR, FAMILY);
+        verify(collection, times(2)).collect(ACTOR, FAMILY);
+    }
+
+    @Test
+    void latestConfirmedSelectsNewestOnlyAfterFilteringCurrentSharingRights() throws Exception {
+        mvc.perform(get(PATH + "/latest-confirmed").principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.availability").value("NO_ACCESSIBLE_CONFIRMED"))
+                .andExpect(jsonPath("$.data.analysis").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.nextAction").value("START_ANALYSIS"));
+
+        when(collection.collect(ACTOR, FAMILY)).thenReturn(limited());
+        var earlier = confirmNewDraft();
+        now.updateAndGet(instant -> instant.plusSeconds(1));
+        when(collection.collect(ACTOR, FAMILY)).thenReturn(
+                LocalTransferFixture.collect(FAMILY, Clock.fixed(now.get(), ZoneOffset.UTC)));
+        var later = confirmNewDraft();
+        sharedAccess.set(Set.of(BANK_DETAIL, LocalTransferFixture.LEFT, LocalTransferFixture.RIGHT));
+        mvc.perform(get(PATH + "/latest-confirmed").principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.availability").value("AVAILABLE"))
+                .andExpect(jsonPath("$.data.analysis.analysisId").value(later))
+                .andExpect(jsonPath("$.data.analysis.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.data.nextAction").doesNotExist());
+
+        sharedAccess.set(Set.of(BANK_DETAIL, LocalTransferFixture.LEFT));
+        mvc.perform(get(PATH + "/latest-confirmed").principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.analysis.analysisId").value(earlier));
+        mvc.perform(get(PATH + "/" + later).principal(ACTOR::toString)).andExpect(status().isNotFound());
+        sharedAccess.set(Set.of());
+        mvc.perform(get(PATH + "/latest-confirmed").principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.availability").value("NO_ACCESSIBLE_CONFIRMED"));
+    }
+
+    @Test
+    void latestConfirmedDistinguishesAccessAndStorageFailuresFromEmptyResults() throws Exception {
+        var latestRequest = get(PATH + "/latest-confirmed").principal(ACTOR::toString);
+        sharingUnavailable.set(true);
+        mvc.perform(latestRequest).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("UPSTREAM_UNAVAILABLE"));
+        sharingUnavailable.set(false);
+        doThrow(new DataAccessResourceFailureException("test failure"))
+                .when(confirmedStore).newestMatching(eq(FAMILY), any());
+        mvc.perform(latestRequest).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("UPSTREAM_UNAVAILABLE"));
+        access.set(null);
+        mvc.perform(latestRequest).andExpect(status().isForbidden());
+    }
+
+    private String confirmNewDraft() throws Exception {
+        var response = mvc.perform(request(UUID.randomUUID(), "{}")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        var id = json.readTree(response).get("data").get("analysisId").asString();
+        mvc.perform(confirmRequest(id, UUID.randomUUID(),
+                "{\"expectedDraftVersion\":1,\"decisions\":[],\"excludeRemainingReviewRequired\":true}"))
+                .andExpect(status().isOk());
+        return id;
     }
 
     @Test
@@ -461,6 +525,7 @@ class FinanceAnalysisStartTests {
         access.set(new AccessSnapshot("v1", 2, false,
                 Set.of(LocalTransferFixture.LEFT.subjectKey(), LocalTransferFixture.RIGHT.subjectKey()), Map.of()));
         detailAccess.set(LocalTransferFixture.GRANTS);
+        sharedAccess.set(LocalTransferFixture.GRANTS);
         when(collection.collect(ACTOR, FAMILY)).thenReturn(
                 LocalTransferFixture.collect(FAMILY, Clock.fixed(now.get(), ZoneOffset.UTC)));
         return createDraft();

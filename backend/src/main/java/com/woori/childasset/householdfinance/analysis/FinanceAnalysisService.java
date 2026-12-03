@@ -33,7 +33,6 @@ public final class FinanceAnalysisService {
     private final BiFunction<UUID, UUID, Result> collect;
     private final Access access;
     private final DraftStore store;
-    private final ConfirmedLookup confirmed;
     private final Store confirmations;
     private final Clock clock;
     private final TransactionPreprocessor preprocessor = new TransactionPreprocessor();
@@ -41,11 +40,10 @@ public final class FinanceAnalysisService {
     private final ReviewTransactionReader transactionReader = new ReviewTransactionReader();
 
     public FinanceAnalysisService(BiFunction<UUID, UUID, Result> collect, Access access, DraftStore store,
-                                  ConfirmedLookup confirmed, Store confirmations, Clock clock) {
+                                  Store confirmations, Clock clock) {
         this.collect = collect;
         this.access = access;
         this.store = store;
-        this.confirmed = confirmed;
         this.confirmations = confirmations;
         this.clock = clock;
     }
@@ -72,8 +70,8 @@ public final class FinanceAnalysisService {
         });
         requireSameAccess(actorId, familyId, current);
         if (outcome instanceof Unavailable unavailable) {
-            return confirmed.latestAccessible(actorId, familyId)
-                    .map(latest -> new Unavailable(unavailable.reasonCode(), unavailable.analysisMonths(), latest,
+            return latestConfirmed(actorId, familyId)
+                    .map(latest -> new Unavailable(unavailable.reasonCode(), unavailable.analysisMonths(), latest.analysisId(),
                             NextAction.USE_LATEST_CONFIRMED))
                     .orElse(unavailable);
         }
@@ -89,12 +87,52 @@ public final class FinanceAnalysisService {
     }
 
     public Optional<ConfirmedAnalysis> readConfirmed(UUID actorId, UUID familyId, UUID analysisId) {
-        var current = access.requireDraftRead(actorId, familyId);
-        return confirmations.find(familyId, analysisId).map(stored -> {
-            requireScopeVersion(stored.scopeVersion(), current.version());
-            requireSameDraftAccess(actorId, familyId, current);
-            return stored.analysis();
+        var shared = confirmedReadScope(actorId, familyId);
+        var result = confirmations.find(familyId, analysisId).map(stored -> {
+            if (!canView(stored, shared)) {
+                throw new AnalysisFailure(FailureCode.NOT_FOUND);
+            }
+            return visibleConfirmation(stored, shared);
         });
+        requireSameConfirmedReadScope(actorId, familyId, shared);
+        return result;
+    }
+
+    public Optional<ConfirmedAnalysis> latestConfirmed(UUID actorId, UUID familyId) {
+        var shared = confirmedReadScope(actorId, familyId);
+        var result = confirmations.newestMatching(familyId, stored -> canView(stored, shared))
+                .map(stored -> visibleConfirmation(stored, shared));
+        requireSameConfirmedReadScope(actorId, familyId, shared);
+        return result;
+    }
+
+    private Set<Grant> confirmedReadScope(UUID actorId, UUID familyId) {
+        return Set.copyOf(access.requireConfirmedRead(actorId, familyId));
+    }
+
+    private void requireSameConfirmedReadScope(UUID actorId, UUID familyId, Set<Grant> expected) {
+        if (!expected.equals(confirmedReadScope(actorId, familyId))) {
+            throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
+        }
+    }
+
+    private static boolean canView(Stored stored, Set<Grant> shared) {
+        return !stored.scope().isEmpty() && stored.scope().stream().allMatch(required -> {
+            var allowedKeys = shared.stream()
+                    .filter(grant -> grant.subjectKey().equals(required.subjectKey())
+                            && grant.institutionCode().equals(required.institutionCode()) && grant.sector() == required.sector())
+                    .flatMap(grant -> grant.allowedKeys().stream()).collect(Collectors.toSet());
+            return !allowedKeys.isEmpty() && allowedKeys.containsAll(required.allowedKeys());
+        });
+    }
+
+    private ConfirmedAnalysis visibleConfirmation(Stored stored, Set<Grant> shared) {
+        var analysis = stored.analysis();
+        if (analysis.comparison() != null && confirmations.find(analysis.familyId(), analysis.comparison().previousAnalysisId())
+                .filter(previous -> canView(previous, shared)).isEmpty()) {
+            return analysis.withoutComparison();
+        }
+        return analysis;
     }
 
     public ConfirmedAnalysis confirm(UUID actorId, UUID familyId, UUID idempotencyKey, Intent intent) {
@@ -270,6 +308,9 @@ public final class FinanceAnalysisService {
         AccessSnapshot requireTransferRelease(UUID actorId, UUID familyId);
 
         AccessSnapshot requireConfirm(UUID actorId, UUID familyId);
+
+        // Verify current family access and return only sources with valid consent and result-sharing permission.
+        Set<Grant> requireConfirmedRead(UUID actorId, UUID familyId);
     }
 
     // Version the family's collection consent and scope. Viewer-specific sharing permissions are separate.
@@ -305,16 +346,11 @@ public final class FinanceAnalysisService {
 
     public record ReviewTransactionPage(List<ReviewTransaction> items, UUID nextCursor) {}
 
-    @FunctionalInterface
-    public interface ConfirmedLookup {
-        Optional<UUID> latestAccessible(UUID actorId, UUID familyId);
-    }
-
     public sealed interface Outcome permits Draft, Unavailable {}
     public record Draft(AnalysisDraft analysis) implements Outcome {}
     public record Unavailable(Reason reasonCode, List<YearMonth> analysisMonths,
                               UUID latestAccessibleAnalysisId, NextAction nextAction) implements Outcome {}
-    public enum NextAction { REQUEST_CONSENT, RETRY_ANALYSIS, USE_LATEST_CONFIRMED }
+    public enum NextAction { START_ANALYSIS, REQUEST_CONSENT, RETRY_ANALYSIS, USE_LATEST_CONFIRMED }
     public enum FailureCode {
         FORBIDDEN, UPSTREAM_UNAVAILABLE, STALE_CONTEXT, IDEMPOTENCY_CONFLICT, INVALID_INPUT, NOT_FOUND,
         DRAFT_EXPIRED, REVISION_CONFLICT, REVIEW_INCOMPLETE, DATA_CONFLICT

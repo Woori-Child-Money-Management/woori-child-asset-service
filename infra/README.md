@@ -87,3 +87,15 @@ Idempotency-Key: 50000000-0000-0000-0000-000000000001
 ```
 
 `200`과 `data.status=CONFIRMED`를 확인한다. 선택한 입금이 80,000원이면 평균 소득과 가용금액은 각각 26,667원, 90,000원이면 각각 30,000원이며 고정지출은 0원이다. 같은 멱등 키와 본문을 다시 보내면 같은 확정본을 돌려준다. H02를 같은 ID로 조회해도 `CONFIRMED`가 나온다. 로컬 확정본과 선택 내역은 메모리 대역에 저장되며 백엔드 재시작 시 초기화된다.
+
+## Apidog에서 H06 최신 확정본 조회 확인
+
+같은 로컬 백엔드에서 H05를 완료한 뒤 아래 GET 요청을 전송한다. Body와 멱등 키는 필요 없다.
+로컬 백엔드 실행 설정에서 `LOCAL_BACKEND_PORT`를 지정했다면 URL의 포트도 같은 값으로 변경한다.
+
+```http
+GET http://127.0.0.1:8080/api/v1/families/10000000-0000-0000-0000-000000000003/finance-analyses/latest-confirmed
+Authorization: Bearer be2-h01-demo
+```
+
+`200` 응답에서 `data.availability=AVAILABLE`, `data.analysis.status=CONFIRMED`, H05와 같은 분석 ID와 가용금액을 확인한다. 확정본이 없는 가족 `10000000-0000-0000-0000-000000000002`로 조회하면 `200`, `NO_ACCESSIBLE_CONFIRMED`, `analysis: null`, `nextAction: START_ANALYSIS`가 반환된다.

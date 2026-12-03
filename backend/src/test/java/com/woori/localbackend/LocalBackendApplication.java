@@ -74,9 +74,10 @@ public class LocalBackendApplication {
             new Grant(SUBJECT_A, "MOCK_CARD", Sector.CARD, Set.of("DEMO-CARD")));
 
     public static void main(String[] args) {
+        String port = System.getenv().getOrDefault("LOCAL_BACKEND_PORT", "8080");
         SpringApplication.from(ChildAssetServiceApplication::main)
                 .with(LocalBackendApplication.class)
-                .run("--server.address=127.0.0.1", "--server.port=8080",
+                .run("--server.address=127.0.0.1", "--server.port=" + port,
                         "--spring.autoconfigure.exclude=" + DATABASE_EXCLUSIONS,
                         "--household-finance.analysis.enabled=true");
     }
@@ -126,12 +127,16 @@ public class LocalBackendApplication {
             public AccessSnapshot requireConfirm(UUID actor, UUID family) {
                 return requireDraftRead(actor, family);
             }
+
+            @Override
+            public Set<Grant> requireConfirmedRead(UUID actor, UUID family) {
+                return requireTransactionRead(actor, family);
+            }
         };
         var wallClock = Clock.systemUTC();
         return new FinanceAnalysisService((actor, family) -> TRANSFER_FAMILY.equals(family)
                 ? LocalTransferFixture.collect(family, clock) : collector.collect(actor, family),
-                access, inMemoryDrafts(wallClock), (actor, family) -> Optional.empty(), new InMemoryConfirmations(),
-                wallClock);
+                access, inMemoryDrafts(wallClock), new InMemoryConfirmations(), wallClock);
     }
 
     static DraftStore inMemoryDrafts(Clock clock) {
@@ -222,7 +227,7 @@ public class LocalBackendApplication {
     SecurityFilterChain demoSecurity(HttpSecurity http) throws Exception {
         return http.securityMatcher(FinanceAnalysisController.PATH, FinanceAnalysisController.DRAFT_PATH,
                         FinanceAnalysisController.TRANSACTIONS_PATH, FinanceAnalysisController.TRANSFER_RELEASE_PATH,
-                        FinanceAnalysisController.CONFIRM_PATH)
+                        FinanceAnalysisController.CONFIRM_PATH, FinanceAnalysisController.LATEST_CONFIRMED_PATH)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -231,6 +236,7 @@ public class LocalBackendApplication {
                         .requestMatchers(HttpMethod.GET, FinanceAnalysisController.TRANSACTIONS_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, FinanceAnalysisController.TRANSFER_RELEASE_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, FinanceAnalysisController.CONFIRM_PATH).authenticated()
+                        .requestMatchers(HttpMethod.GET, FinanceAnalysisController.LATEST_CONFIRMED_PATH).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();

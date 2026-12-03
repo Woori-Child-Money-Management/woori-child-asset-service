@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.Category;
@@ -55,7 +56,12 @@ public final class FinanceAnalysisConfirmation {
     public record ConfirmedAnalysis(UUID analysisId, UUID familyId, String status, Availability availabilityCode,
                                     List<YearMonth> analysisMonths, ScopeSummary scopeSummary, long monthlyAvgIncomeKrw,
                                     long monthlyAvgFixedExpenseKrw, long monthlyAvailableKrw, Instant confirmedAt,
-                                    Comparison comparison) {}
+                                    Comparison comparison) {
+        ConfirmedAnalysis withoutComparison() {
+            return new ConfirmedAnalysis(analysisId, familyId, status, availabilityCode, analysisMonths, scopeSummary,
+                    monthlyAvgIncomeKrw, monthlyAvgFixedExpenseKrw, monthlyAvailableKrw, confirmedAt, null);
+        }
+    }
     public record Comparison(UUID previousAnalysisId, long monthlyAvgIncomeDeltaKrw,
                              long monthlyAvgFixedExpenseDeltaKrw, long monthlyAvailableDeltaKrw) {}
     public record AppliedDecision(SourceRef source, YearMonth month, Category category, boolean included,
@@ -78,6 +84,9 @@ public final class FinanceAnalysisConfirmation {
         Optional<Replay> findReplay(RequestKey key);
 
         Optional<Stored> find(UUID familyId, UUID analysisId);
+
+        // Apply the sharing filter before selecting the most recent confirmed analysis in the family.
+        Optional<Stored> newestMatching(UUID familyId, Predicate<Stored> allowed);
 
         // Serialize writes for the family and persist the result, decisions, baseline flag and replay together.
         Stored confirm(RequestKey key, Intent intent, Function<SaveContext, Stored> transaction);
