@@ -21,6 +21,7 @@ import com.woori.childasset.consent.api.Sector;
 import com.woori.childasset.consent.domain.ConsentScope;
 import com.woori.childasset.consent.domain.ConsentStatus;
 import com.woori.childasset.consent.domain.ConsentType;
+import com.woori.childasset.family.api.FamilyRole;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -68,6 +69,18 @@ class ConsentRepository {
                 .query(String.class)
                 .optional()
                 .isPresent();
+    }
+
+    record MemberRow(UUID userId, FamilyRole role) {}
+
+    List<MemberRow> activeMembers(UUID familyId, boolean locking) {
+        return jdbc.sql("""
+                        SELECT user_id, role FROM family_members
+                        WHERE family_id = ? AND status = 'ACTIVE' ORDER BY user_id
+                        """ + (locking ? " FOR SHARE" : ""))
+                .param(familyId.toString())
+                .query((rs, n) -> new MemberRow(UUID.fromString(rs.getString(1)), FamilyRole.valueOf(rs.getString(2))))
+                .list();
     }
 
     // ---- consents

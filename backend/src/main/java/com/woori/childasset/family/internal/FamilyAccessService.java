@@ -25,7 +25,7 @@ class FamilyAccessService implements FamilyAccessApi {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = BusinessException.class)
     public FamilyMembership requireActiveMember(UUID actorId, UUID familyId) {
         MemberRow member = storage(() -> families.findMember(familyId, actorId))
                 .filter(MemberRow::active)
@@ -34,7 +34,7 @@ class FamilyAccessService implements FamilyAccessApi {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = BusinessException.class)
     public FamilyMembership requirePermission(UUID actorId, UUID familyId, FamilyPermission permission) {
         FamilyMembership membership = requireActiveMember(actorId, familyId);
         if (!permission.allows(membership.role())) {
@@ -44,13 +44,13 @@ class FamilyAccessService implements FamilyAccessApi {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = BusinessException.class)
     public List<UUID> activeGuardianIds(UUID familyId) {
         return storage(() -> families.activeMembers(familyId)).stream().map(MemberRow::userId).toList();
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = BusinessException.class)
     public Optional<FamilyMembership> findActiveMembership(UUID actorId) {
         return storage(() -> families.findActiveMembershipOf(actorId))
                 .map(m -> new FamilyMembership(m.familyId(), m.userId(), m.role()));
