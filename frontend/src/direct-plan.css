@@ -1,0 +1,467 @@
+.direct-select-label {
+  display: block;
+  margin: 16px 0;
+  color: var(--color-muted);
+  font-size: var(--text-description);
+  font-weight: 700;
+}
+.direct-select-label > select {
+  display: block;
+  width: 100%;
+  min-height: 49px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: 11px;
+  color: var(--color-muted);
+  font-size: var(--text-body);
+  font-weight: 400;
+}
+.direct-quick-amounts,
+.direct-term-buttons {
+  display: flex;
+  gap: 8px;
+  margin: -8px 0 16px;
+  flex-wrap: wrap;
+}
+.direct-quick-amounts > button,
+.direct-term-buttons > button {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  font-size: var(--text-description);
+  color: var(--color-ink);
+  background: var(--color-soft);
+  white-space: nowrap;
+}
+.direct-quick-amounts > button.active,
+.direct-term-buttons > button.active {
+  background: var(--color-soft);
+  border-color: var(--color-primary);
+  color: var(--color-ink);
+  font-weight: 700;
+}
+.direct-plan-actions > div {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr;
+  gap: 8px;
+}
+.direct-plan-actions > div > .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  font-size: var(--text-description);
+}
+.direct-plan-actions > small {
+  margin-top: 8px;
+  padding: 0;
+  font-size: var(--text-description);
+  line-height: 1.5;
+}
+.direct-household-summary > h2 {
+  margin: 0 0 8px;
+  font-size: var(--text-section);
+  color: var(--color-ink);
+}
+.direct-parent-status {
+  background: var(--color-soft);
+  padding: 16px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  margin: 8px 0;
+}
+.direct-parent-status .row strong {
+  font-size: var(--text-description);
+  color: var(--color-muted);
+}
+.direct-parent-status > p {
+  font-size: var(--text-description);
+  line-height: 1.5;
+  color: var(--color-muted);
+  margin: 8px 0;
+}
+.direct-parent-status .button {
+  min-height: 44px;
+  padding: 8px;
+  font-size: var(--text-description);
+}
+.direct-parent-status .parent-avatar {
+  width: 31px;
+  height: 31px;
+}
+.direct-household-summary > .button {
+  min-height: 44px;
+  margin-top: 8px;
+  font-size: var(--text-description);
+}
+.direct-household-summary .switcher button {
+  min-height: 44px;
+  min-width: 64px;
+}
+.direct-financial-totals .row h2 {
+  font-size: var(--text-section);
+  color: var(--color-muted);
+}
+.direct-assets-amount {
+  display: block;
+  color: var(--color-ink);
+  font-size: var(--text-amount);
+  letter-spacing: -1px;
+  margin: 16px 0;
+}
+.direct-financial-totals .summary-line {
+  font-size: var(--text-description);
+  color: var(--color-muted);
+}
+.direct-financial-totals .summary-line strong {
+  color: var(--color-ink);
+  font-size: var(--text-description);
+}
+.direct-financial-totals .summary-line b {
+  color: var(--color-ink);
+}
+.direct-budget-input > h2 {
+  font-size: var(--text-section);
+  color: var(--color-ink);
+}
+.direct-budget-input .field > span {
+  font-size: var(--text-description);
+}
+.direct-budget-input .input-wrap input {
+  font-size: var(--text-body);
+  text-align: right;
+  font-weight: 700;
+  color: var(--color-ink);
+  letter-spacing: -0.6px;
+  padding-left: 8px;
+}
+.direct-budget-input .field small {
+  font-size: var(--text-description);
+}
+.direct-budget-input .small {
+  font-size: var(--text-description);
+}
+.screen-recommend > .notice {
+  font-size: var(--text-description);
+}
+.screen-recommend .notice .check-label {
+  font-size: var(--text-description);
+  line-height: 1.5;
+  color: var(--color-ink);
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+.screen-recommend .notice .check-label input {
+  width: 21px;
+  height: 21px;
+}
+.direct-allocation {
+  padding: 16px 16px;
+  background: var(--color-soft);
+}
+.direct-allocation > h2 {
+  color: var(--color-ink);
+  font-size: var(--text-section);
+}
+.direct-chart-row {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  margin: 16px 0;
+}
+.direct-donut {
+  width: 145px;
+  height: 145px;
+  padding: 16px;
+}
+.direct-donut > div {
+  background: var(--color-surface);
+}
+.direct-donut strong {
+  font-size: var(--text-body);
+  color: var(--color-ink);
+  line-height: 1.5;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.direct-donut small {
+  color: var(--color-ink);
+  font-size: var(--text-description);
+}
+.direct-donut b {
+  font-size: var(--text-body);
+  color: var(--color-ink);
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.direct-chart-side {
+  flex: 1;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.direct-chart-side > span {
+  font-size: var(--text-description);
+  color: var(--color-ink);
+}
+.direct-chart-side strong {
+  display: block;
+  font-size: var(--text-body);
+  color: var(--color-ink);
+  margin-top: 8px;
+  letter-spacing: -0.6px;
+  overflow-wrap: anywhere;
+}
+.direct-allocation-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 16px;
+}
+.direct-allocation-legend > div {
+  display: grid;
+  grid-template-columns: 7px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink);
+  font-size: var(--text-description);
+}
+.direct-allocation-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.direct-allocation-legend strong {
+  font-size: var(--text-description);
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.direct-allocation-legend small {
+  grid-column: 3;
+  font-size: var(--text-description);
+  text-align: right;
+  color: var(--color-ink);
+}
+.direct-allocation > .small {
+  font-size: var(--text-description);
+}
+.direct-forecast {
+  margin-top: 32px;
+}
+.direct-forecast .section-heading {
+  align-items: baseline;
+}
+.direct-forecast .section-heading h2 {
+  font-size: var(--text-section);
+}
+.direct-forecast .section-heading .badge {
+  font-size: var(--text-description);
+}
+.direct-forecast > .card {
+  text-align: center;
+  padding: 16px 16px 16px;
+}
+.direct-donut.large {
+  width: 192px;
+  height: 192px;
+  padding: 16px;
+  margin: 0 auto 16px;
+}
+.direct-donut.large strong {
+  font-size: var(--text-amount);
+}
+.direct-donut .direct-green {
+  color: var(--color-ink);
+}
+.direct-forecast-status {
+  display: inline-flex;
+  color: var(--color-ink);
+  background: var(--color-soft);
+  border-radius: 7px;
+  padding: 8px 8px;
+  margin-bottom: 16px;
+  font-size: var(--text-description);
+  font-weight: 700;
+}
+.direct-forecast-status.met {
+  color: var(--color-ink);
+  background: var(--color-soft);
+}
+.direct-forecast .summary-line {
+  font-size: var(--text-description);
+}
+.direct-forecast .summary-line strong {
+  font-size: var(--text-description);
+}
+.direct-forecast > .card > .small {
+  text-align: left;
+  font-size: var(--text-description);
+  margin-top: 16px;
+}
+.direct-forecast > .notice {
+  font-size: var(--text-description);
+}
+.direct-product-filter .field {
+  margin-top: 8px;
+}
+.direct-product-filter > .direct-select-label {
+  font-size: var(--text-description);
+}
+.direct-product-filter .button {
+  min-height: 44px;
+  font-size: var(--text-description);
+}
+.direct-product-filter > p {
+  font-size: var(--text-description);
+  line-height: 1.5;
+  padding-bottom: 8px;
+}
+.direct-editable-product {
+  padding: 16px 16px;
+}
+.direct-editable-product.selected {
+  border-color: var(--color-primary);
+  background: var(--color-soft);
+  box-shadow: none;
+}
+.direct-editable-product > h2 {
+  font-size: var(--text-section);
+  color: var(--color-ink);
+  margin: 8px 0;
+}
+.direct-product-rate {
+  display: block;
+  color: var(--color-ink);
+  font-size: var(--text-description);
+  margin-bottom: 8px;
+}
+.direct-editable-product > .small {
+  font-size: var(--text-description);
+  color: var(--color-muted);
+}
+.direct-product-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-description);
+  color: var(--color-ink);
+  min-height: 44px;
+  cursor: pointer;
+}
+.direct-product-check input {
+  width: 21px;
+  height: 21px;
+  accent-color: var(--color-primary);
+}
+.direct-editable-product .field > span {
+  font-size: var(--text-description);
+}
+.direct-editable-product .input-wrap input {
+  font-size: var(--text-body);
+}
+.direct-editable-product .direct-select-label {
+  font-size: var(--text-description);
+}
+.direct-product-projection {
+  padding: 16px;
+  background: var(--color-soft);
+  border-radius: 10px;
+  margin: 16px 0 8px;
+}
+.direct-product-projection .row {
+  flex-wrap: wrap;
+}
+.direct-product-projection .row > strong {
+  font-size: var(--text-description);
+  color: var(--color-ink);
+}
+.direct-product-projection .row > b {
+  font-size: var(--text-body);
+  color: var(--color-ink);
+}
+.direct-product-projection > small {
+  display: block;
+  margin-top: 8px;
+  color: var(--color-ink);
+  font-size: var(--text-description);
+}
+.direct-product-details summary {
+  font-size: var(--text-description);
+}
+.direct-product-details > p {
+  font-size: var(--text-description);
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+.direct-investment-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: var(--color-soft);
+  padding: 16px 8px;
+  border-radius: 11px;
+  margin-top: 16px;
+}
+.direct-investment-summary > span {
+  display: grid;
+  gap: 8px;
+  color: var(--color-ink);
+  font-size: var(--text-description);
+}
+.direct-investment-summary b {
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+.direct-fund-assumption {
+  background: var(--color-soft);
+  border-color: var(--color-border);
+  padding: 0 16px 16px;
+}
+.direct-fund-assumption .small {
+  font-size: var(--text-description);
+}
+.readonly-product > strong {
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+.replan-changed-product,
+.replan-comparison-card {
+  border-color: var(--color-border);
+  background: var(--color-soft);
+  box-shadow: none;
+}
+.replan-changed-product {
+  position: relative;
+}
+@media (max-width: 374px) {
+  .direct-chart-row {
+    gap: 16px;
+  }
+  .direct-donut:not(.large) {
+    width: 132px;
+    height: 132px;
+    padding: 16px;
+  }
+  .direct-donut:not(.large) strong {
+    font-size: var(--text-body);
+  }
+  .direct-chart-side strong {
+    font-size: var(--text-body);
+  }
+  .direct-quick-amounts > button {
+    font-size: var(--text-description);
+  }
+  .direct-allocation-legend {
+    gap: 8px 8px;
+  }
+}

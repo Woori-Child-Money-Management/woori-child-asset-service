@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>홈 v2 — 고도화안</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@200;300;400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#316FEB}a:hover{color:#1F4FB5}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1480px; box-sizing: border-box; background: #316FEB; font-family: 'Wooridaum', 'Noto Sans KR', sans-serif; color: #FFFFFF; display: flex; flex-direction: column">
+
+  <div style="padding: 16px 20px 0; display: flex; align-items: center; gap: 6px">
+    <button style="min-height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: #FFFFFF; color: #316FEB; font-size: 14px; font-weight: 700; font-family: inherit">지우</button>
+    <button style="min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.5); background: transparent; color: #FFFFFF; font-size: 14px; font-family: inherit">지안</button>
+    <span style="flex: 1"></span>
+    <span style="width: 36px; height: 36px; border-radius: 50%; background: #FFFFFF; color: #316FEB; font-size: 12px; font-weight: 400; display: flex; align-items: center; justify-content: center">엄마</span>
+    <span style="width: 36px; height: 36px; margin-left: -12px; border-radius: 50%; background: #E8F3FE; border: 2px solid #316FEB; color: #1F4FB5; font-size: 12px; font-weight: 400; display: flex; align-items: center; justify-content: center">아빠</span>
+    <button aria-label="알림" style="margin-left: 4px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.5); background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
+    </button>
+  </div>
+
+  <div style="padding: 24px 20px 0">
+    <span style="font-size: 12px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.5)">엄마·아빠 가족 연결됨</span>
+    <h1 style="margin: 16px 0 0; font-size: 48px; font-weight: 300; line-height: 1.1; letter-spacing: -0.03em">지우의<br><span style="color: rgba(255,255,255,0.85)">2037년 ▾</span></h1>
+  </div>
+
+  <div style="padding: 28px 20px 0">
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,0.85)"><span>2026 · 8살</span><span>대학 입학 · 19살</span></div>
+    <div aria-label="목표까지 11년 중 첫 해" role="img" style="display: flex; align-items: flex-end; gap: 3px; height: 44px; margin-top: 8px">
+      <sc-for list="{{ticks}}" as="t" hint-placeholder-count="44">
+        <div style="flex: 1; height: {{t.h}}; background: {{t.c}}; border-radius: 1px"></div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="padding: 24px 20px 0; display: flex; align-items: flex-end; justify-content: space-between">
+    <p style="margin: 0; display: flex; align-items: baseline; gap: 6px"><span style="font-size: 48px; font-weight: 300; line-height: 1; letter-spacing: -0.04em">24.8</span><span style="font-size: 14px">% 준비</span></p>
+    <p style="margin: 0; text-align: right; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.85)">1,240만 원<br>/ 목표 5,000만 원</p>
+  </div>
+
+  <div style="margin: 18px 20px 0; padding: 12px 14px; border-radius: 20px; background: rgba(255,255,255,0.14); display: flex; align-items: center; gap: 10px">
+    <span style="flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; background: #FFFFFF; color: #316FEB; display: flex; align-items: center; justify-content: center">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+    </span>
+    <p style="margin: 0; font-size: 13px; line-height: 1.5">이대로면 2037년에 <strong>5,120만 원</strong> 예상<br><span style="color: rgba(255,255,255,0.85)">목표 달성 전망이에요</span></p>
+  </div>
+
+  <div style="flex: 1; margin-top: 28px; background: #FFFFFF; color: #34393F; border-radius: 32px 32px 0 0; padding: 24px 16px; display: flex; flex-direction: column; gap: 12px">
+
+    <div style="display: flex; align-items: baseline; padding: 0 4px">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 700">새 제안</h2>
+      <span style="margin-left: 6px; font-size: 13px; font-weight: 400; color: #316FEB">3</span>
+    </div>
+    <a href="Impl08-Surplus.dc.html" style="background: #E8F3FE; color: #1F4FB5; border-radius: 999px; padding: 10px 10px 10px 12px; min-height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; text-decoration: none">
+      <span style="flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; background: #FFFFFF; color: #316FEB; display: flex; align-items: center; justify-content: center">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"></path></svg>
+      </span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 15px; font-weight: 700">3개월째 여윳돈이 생겼어요</span>
+        <span style="font-size: 12px; color: #34393F">목표를 1년 앞당길 수 있는지 볼까요?</span>
+      </span>
+      <span aria-hidden="true" style="flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; background: #316FEB; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 5l7 7-7 7"></path></svg>
+      </span>
+    </a>
+    <button style="align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #4E545A; font-size: 13px; font-family: inherit; display: flex; align-items: center; gap: 4px"><span>새 제안 2개 더 보기</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+
+    <section style="border: 1px solid #E3E6E9; border-radius: 28px; padding: 20px">
+      <div style="display: flex; align-items: center">
+        <span style="font-size: 13px; color: #6B7178">지우의 포트폴리오</span>
+        <span style="margin-left: auto; font-size: 12px; color: #6B7178">대학 교육자금</span>
+      </div>
+      <p style="margin: 12px 0 0; display: flex; align-items: baseline; gap: 6px"><span style="font-size: 40px; font-weight: 300; line-height: 1; letter-spacing: -0.04em">40</span><span style="font-size: 14px">만 원 / 월</span></p>
+      <div aria-label="정기 예·적금 50%, 채권형 25%, 저축성 보험 15%, 수시입출금 10%" role="img" style="display: flex; gap: 2px; height: 6px; margin-top: 18px">
+        <div style="flex: 50; background: #316FEB; border-radius: 3px 0 0 3px"></div>
+        <div style="flex: 25; background: #7FA8F2"></div>
+        <div style="flex: 15; background: #A9C8F7"></div>
+        <div style="flex: 10; background: #C2DCF3; border-radius: 0 3px 3px 0"></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px">
+        <div><p style="margin: 0; font-size: 11px; color: #6B7178">예·적금</p><p style="margin: 2px 0 0; font-size: 14px; font-weight: 400">50%</p></div>
+        <div><p style="margin: 0; font-size: 11px; color: #6B7178">채권형</p><p style="margin: 2px 0 0; font-size: 14px; font-weight: 400">25%</p></div>
+        <div><p style="margin: 0; font-size: 11px; color: #6B7178">보험</p><p style="margin: 2px 0 0; font-size: 14px; font-weight: 400">15%</p></div>
+        <div><p style="margin: 0; font-size: 11px; color: #6B7178">입출금</p><p style="margin: 2px 0 0; font-size: 14px; font-weight: 400">10%</p></div>
+      </div>
+      <a href="Impl06-Approval.dc.html" style="margin-top: 14px; min-height: 44px; border-radius: 999px; background: #F1F3F5; color: #34393F; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center">계획 자세히 보기</a>
+    </section>
+
+    <section style="border: 1px solid #E3E6E9; border-radius: 28px; padding: 20px">
+      <div style="display: flex; align-items: center">
+        <span style="font-size: 13px; color: #6B7178">우리 가족 전체</span>
+        <span style="margin-left: auto; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #E8F3FE; color: #1F4FB5">안정추구형 · 가족 공통</span>
+      </div>
+      <p style="margin: 12px 0 0; display: flex; align-items: baseline; gap: 6px"><span style="font-size: 32px; font-weight: 300; line-height: 1; letter-spacing: -0.04em">80</span><span style="font-size: 14px">만 원 남은 여유 / 월</span></p>
+      <div aria-label="월 가용금액 120만 원 중 자녀 계획 40만 원" role="img" style="display: flex; gap: 2px; height: 6px; margin-top: 14px">
+        <div style="flex: 40; background: #316FEB; border-radius: 3px 0 0 3px"></div>
+        <div style="flex: 80; background: #E3E6E9; border-radius: 0 3px 3px 0"></div>
+      </div>
+      <div style="margin-top: 12px; display: flex; justify-content: space-between; font-size: 13px; color: #6B7178; padding: 3px 0"><span>월 가용금액</span><span style="color: #34393F">120만 원</span></div>
+      <div style="display: flex; justify-content: space-between; font-size: 13px; color: #6B7178; padding: 3px 0"><span>자녀 계획 합계 (1/2명)</span><span style="color: #34393F">40만 원</span></div>
+    </section>
+
+    <section style="border: 1px solid #E3E6E9; border-radius: 28px; padding: 20px">
+      <span style="font-size: 13px; color: #6B7178">최근 소식</span>
+      <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 12px; align-items: flex-start">
+          <span style="flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: #E8F3FE; color: #316FEB; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"></path></svg></span>
+          <p style="margin: 0; flex: 1; font-size: 14px; line-height: 1.45">AI 코치가 여윳돈 변화를 발견했어요<br><span style="font-size: 12px; color: #6B7178">12/1 · 시연용</span></p>
+        </div>
+        <div style="display: flex; gap: 12px; align-items: flex-start">
+          <span style="flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: #E8F3FE; color: #1F4FB5; font-size: 11px; font-weight: 400; display: flex; align-items: center; justify-content: center">아빠</span>
+          <p style="margin: 0; flex: 1; font-size: 14px; line-height: 1.45">아빠가 지우 계획을 확인했어요<br><span style="font-size: 12px; color: #6B7178">11/30</span></p>
+        </div>
+        <div style="display: flex; gap: 12px; align-items: flex-start">
+          <span style="flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: #316FEB; color: #FFFFFF; font-size: 11px; font-weight: 400; display: flex; align-items: center; justify-content: center">엄마</span>
+          <p style="margin: 0; flex: 1; font-size: 14px; line-height: 1.45">엄마가 지우 계획을 확정했어요<br><span style="font-size: 12px; color: #6B7178">11/30</span></p>
+        </div>
+      </div>
+    </section>
+
+    <p style="margin: 4px 8px 0; font-size: 12px; line-height: 1.6; color: #6B7178">모의 데이터예요. <br>실제 상품 가입·납입·거래는 이루어지지 않았어요.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ticks = [];
+    for (let i = 0; i < 44; i++) {
+      const done = i < 4;
+      ticks.push({ h: done ? '44px' : (i % 4 === 0 ? '28px' : '16px'), c: done ? '#FFFFFF' : 'rgba(255,255,255,0.5)' });
+    }
+    return { ticks };
+  }
+}
+</script>
+</body>
+</html>
