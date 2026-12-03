@@ -60,3 +60,19 @@ tasks.named('check') {
 tasks.named('bootJar') {
     archiveFileName = 'app.jar'
 }
+
+tasks.register('runMockMyData', JavaExec) {
+    group = 'application'
+    description = 'Runs the independent Mock MyData HTTP server.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.woori.mockmydata.MockMyDataServer'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
+tasks.register('runLocalBackend', JavaExec) {
+    group = 'application'
+    description = 'Runs the service backend locally with test access and storage.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.woori.localbackend.LocalBackendApplication'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
