@@ -21,7 +21,9 @@ public class ReviewStore {
             UUID familyId,
             String direction,
             String status,
-            @com.fasterxml.jackson.annotation.JsonIgnore String scopeKey) {
+            @com.fasterxml.jackson.annotation.JsonIgnore String scopeKey,
+            @com.fasterxml.jackson.annotation.JsonIgnore java.time.YearMonth streakStartMonth,
+            @com.fasterxml.jackson.annotation.JsonIgnore java.time.YearMonth detectedMonth) {
         public String getTitle() {
             return direction.equals("DECREASE")
                     ? "최근 3개월 동안 저축 여력이 줄었어요."
@@ -122,7 +124,9 @@ public class ReviewStore {
                             id(r, "family_id"),
                             r.getString("direction"),
                             r.getString("status"),
-                            r.getString("scope_key"));
+                            r.getString("scope_key"),
+                            java.time.YearMonth.from(r.getDate("streak_start_month").toLocalDate()),
+                            java.time.YearMonth.from(r.getDate("detected_month").toLocalDate()));
 
     Event event(UUID id, boolean lock) {
         return one(

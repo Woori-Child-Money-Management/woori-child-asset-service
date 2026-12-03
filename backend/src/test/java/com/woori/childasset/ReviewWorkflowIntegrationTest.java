@@ -1,5 +1,9 @@
 package com.woori.childasset;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import static com.woori.childasset.planreview.integration.ReviewPartners.*;
 
 import static org.assertj.core.api.Assertions.*;
@@ -189,8 +193,11 @@ class ReviewWorkflowIntegrationTest {
                                 .isOk())
                 .andExpect(
                         org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
-                                        "$.event.eventId")
-                                .value(event.toString()));
+                                        "$.data.eventId")
+                                .value(event.toString()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data.streakStartMonth").value("2026-01"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data.detectedMonth").value("2026-03"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data.review").hasJsonPath());
         mvc.perform(
                         org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
                                         url + "/calculate")
@@ -202,14 +209,29 @@ class ReviewWorkflowIntegrationTest {
                                 .isAccepted())
                 .andExpect(
                         org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
-                                        "$.proposalStatus")
+                                        "$.data.proposalStatus")
                                 .value("PREPARING"))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.revisedMonthlyBudgetKrw").value(449999))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data.childId").value(child.toString()))
                 .andExpect(
                         org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
-                                        "$.snapshot")
+                                        "$.data.snapshot")
                                 .doesNotExist());
         verifyNoInteractions(agent);
+    }
+
+    @Test
+    void detailExposesValidatedOptionsInsideSelectedReview() throws Exception {
+        var option = ready();
+        var token = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .jwt().jwt(jwt -> jwt.subject(user.toString()));
+        mvc.perform(get("/api/v1/review-events/" + event).param("childId", child.toString()).with(token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.review.options[0].optionId").value(option.toString()))
+                .andExpect(jsonPath("$.data.review.options[0].canConfirm").value(true))
+                .andExpect(jsonPath("$.data.review.options[0].comparison.afterMonthlyKrw").value(400000))
+                .andExpect(jsonPath("$.data.review.options[0].comparison.targetDate").value("2027-01-01"))
+                .andExpect(jsonPath("$.data.review.options[0].comparison.changes.length()").value(2))
+                .andExpect(jsonPath("$.data.review.options[0].comparison.violations").isArray());
     }
 
     @Test

@@ -47,17 +47,17 @@ public class ReviewController {
     }
 
     @GetMapping("/review-events/{eventId}")
-    public Detail detail(
+    public ReviewResponses.Data<ReviewResponses.EventDetail> detail(
             Principal p, @PathVariable UUID eventId, @RequestParam(required = false) UUID childId) {
-        return flow.detail(user(p), eventId, childId);
+        return new ReviewResponses.Data<>(ReviewResponses.detail(flow.detail(user(p), eventId, childId)));
     }
 
     @PostMapping("/review-events/{eventId}/calculate")
-    public ResponseEntity<Review> calculate(
+    public ResponseEntity<ReviewResponses.Data<ReviewResponses.Calculated>> calculate(
             Principal p, @PathVariable UUID eventId, @RequestBody Calculate body) {
         var result = flow.calculate(user(p), eventId, required(body.childId()), body.monthlyBudget());
         return ResponseEntity.status(result.proposalStatus().equals("PREPARING") ? 202 : 200)
-                .body(result);
+                .body(new ReviewResponses.Data<>(ReviewResponses.calculated(result)));
     }
 
     @PostMapping("/review-events/{eventId}/options/preview")
