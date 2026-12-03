@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Card, Notice } from "./components";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { BigNumber, Button, Card, Notice } from "./components";
 import { money } from "./model";
+import type { FlowProps } from "./Registration";
 import {
   financeApi,
   FinanceApiError,
@@ -20,7 +21,12 @@ const unavailableMessages = {
 };
 const classification = { INCLUDED: "포함", EXCLUDED: "제외", REVIEW_REQUIRED: "검토 필요" };
 
-export default function ServerFinanceAnalysis({ guardianId, familyId }: { guardianId: string; familyId: string }) {
+export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary }: {
+  guardianId: string;
+  familyId: string;
+  footer: FlowProps["footer"];
+  renderSummary: (confirmed: ConfirmedAnalysis) => ReactNode;
+}) {
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
   const [confirmed, setConfirmed] = useState<ConfirmedAnalysis | null>(null);
   const [registeredChildren, setRegisteredChildren] = useState<RegisteredChild[] | null>(null);
@@ -120,21 +126,16 @@ export default function ServerFinanceAnalysis({ guardianId, familyId }: { guardi
   }
 
   return (
-    <main className="main screen-household-analysis">
-      <h1 className="analysis-title">가구 재무 분석</h1>
+    <>
+      <h1 className="analysis-title">우리 가족이<br />매달 모을 수 있는 돈은</h1>
+      <BigNumber size="hero"
+        value={confirmed ? (confirmed.monthlyAvailableKrw / 10000).toLocaleString("ko-KR") : "—"}
+        unit="만 원 / 월" />
       {error && <div role="alert"><Notice warning>{error}</Notice></div>}
       {confirmed && (
-        <section className="analysis-card" aria-label="서버 확정 결과">
-          <h2>서버에서 조회한 확정 결과</h2>
-          <p>{confirmed.analysisMonths.join(" · ")}</p>
-          <div className="analysis-rows">
-            <div><span>월평균 소득</span><strong>{money(confirmed.monthlyAvgIncomeKrw)}</strong></div>
-            <div><span>월평균 고정지출</span><strong>{money(confirmed.monthlyAvgFixedExpenseKrw)}</strong></div>
-            <div className="is-total"><span>월 가용금액</span><strong>{money(confirmed.monthlyAvailableKrw)}</strong></div>
-          </div>
-        </section>
+        <section aria-label="서버 확정 결과">{renderSummary(confirmed)}</section>
       )}
-      {!draft && <Button disabled={busy} onClick={() => void execute(start)}>{busy ? "서버 확인 중…" : "새 분석 시작하기"}</Button>}
+      {!draft && footer(busy ? "서버 확인 중…" : "새 분석 시작하기", () => void execute(start), busy)}
       {!draft && confirmed && (
         <Card>
           <Button variant="text" disabled={busy} onClick={() => void execute(readChildren)}>등록 자녀 조회</Button>
@@ -202,10 +203,10 @@ export default function ServerFinanceAnalysis({ guardianId, familyId }: { guardi
             <input type="checkbox" checked={excludeRemaining} disabled={busy}
               onChange={(event) => setExcludeRemaining(event.target.checked)} /> 남은 검토 항목을 제외하고 확정할게요
           </label>
-          <Button disabled={busy} onClick={() => void execute(confirm)}>{busy ? "서버 처리 중…" : "이 결과로 확정하기"}</Button>
+          {footer(busy ? "서버 처리 중…" : "이 결과로 확정하기", () => void execute(confirm), busy)}
         </>
       )}
-    </main>
+    </>
   );
 }
 

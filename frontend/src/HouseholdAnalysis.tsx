@@ -4,18 +4,22 @@ import type { FlowProps } from "./Registration";
 import { householdAnalysis, parentFinances } from "./plan-household";
 import { wonAmount } from "./plan-calculations";
 import { analysisConfirmed, confirmAnalysis } from "./household-plans";
+import ServerFinanceAnalysis from "./ServerFinanceAnalysis";
+import type { ServerFamily } from "./be2FinanceApi";
 
 /** 가구 재무 분석 요약 (design/11-household-analysis.html). 소득 중 지출·여유 막대와 부부 금융자산을 보여줘요. */
 export function AnalysisSummaryCard({
   s,
   data,
   badge,
+  serverMonths,
 }: {
   s: State;
   data: { included: ("A" | "B")[]; assets: number; income: number; expenses: number; surplus: number };
   badge: string;
+  serverMonths?: string[];
 }) {
-  const has = data.included.length > 0;
+  const has = Boolean(serverMonths) || data.included.length > 0;
   return (
     <>
       <section className="analysis-card">
@@ -49,6 +53,7 @@ export function AnalysisSummaryCard({
         </div>
         <details className="scope-details">
           <summary>집계 기준</summary>
+          {serverMonths && <p>분석 기간 {serverMonths.join(" · ")}</p>}
           <p>
             본인 계좌 간·부부 간 이체로 표시된 모의 거래는 소득·지출에서 제외해요. 동일 거래 ID는 한
             번만 집계해요.
@@ -56,7 +61,7 @@ export function AnalysisSummaryCard({
           <p className="analysis-mock-note">모의 은행 거래·카드 청구내역 기준이며 실제 금융 데이터가 아니에요.</p>
         </details>
       </section>
-      <section className="analysis-card analysis-assets">
+      {!serverMonths && <section className="analysis-card analysis-assets">
         <div className="analysis-card-head">
           <span className="analysis-card-label">부부 금융자산</span>
           <span className="analysis-pill">{badge}</span>
@@ -73,13 +78,20 @@ export function AnalysisSummaryCard({
         {has && data.included.length < 2 && (
           <p className="analysis-note">배우자 정보는 공유 동의 후 포함돼요.</p>
         )}
-      </section>
+      </section>}
     </>
   );
 }
 
 /** 03 · 가구 재무 분석 확정 */
-export default function HouseholdAnalysis({ s, go, footer, notify }: FlowProps) {
+export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily }: FlowProps & { serverFamily?: ServerFamily }) {
+  if (serverFamily) {
+    return <ServerFinanceAnalysis {...serverFamily} footer={footer} renderSummary={(result) => (
+      <AnalysisSummaryCard s={s} badge="" serverMonths={result.analysisMonths}
+        data={{ included: [], assets: 0, income: result.monthlyAvgIncomeKrw,
+          expenses: result.monthlyAvgFixedExpenseKrw, surplus: result.monthlyAvailableKrw }} />
+    )} />;
+  }
   const live = householdAnalysis(s);
   const confirmed = s.confirmedAnalysis;
   const registering = !s.registrationCompleted && s.parent === s.invitation.from;

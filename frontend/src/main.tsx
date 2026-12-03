@@ -1,7 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import ServerFinanceAnalysis from "./ServerFinanceAnalysis";
 import "./index.css";
 import "./onboarding.css";
 import "./planning-ui.css";
@@ -22,7 +21,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {liveRequested
       ? guardianId && familyId
-        ? <ServerFinanceAnalysis guardianId={guardianId} familyId={familyId} />
+        ? <App serverFamily={{ guardianId, familyId }} />
         : <main className="main"><p>서버 분석을 보려면 로컬 시연 보호자와 가족 ID를 설정해 주세요.</p></main>
       : <App />}
   </React.StrictMode>,

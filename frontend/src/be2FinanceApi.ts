@@ -40,6 +40,7 @@ type ReviewTransaction = {
 };
 export type Transactions = { items: ReviewTransaction[]; nextCursor: string | null };
 export type RegisteredChild = { childId: string; displayName: string; birthDate: string };
+export type ServerFamily = { guardianId: string; familyId: string };
 
 export class FinanceApiError extends Error {
   readonly code: string;

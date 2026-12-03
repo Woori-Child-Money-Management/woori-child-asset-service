@@ -13,6 +13,7 @@ import { duration, initialState, loadState, money, STORAGE_KEY, type Screen, typ
 import { applyDraftPatch, createSavedPlan, validPortfolio } from "./planning";
 import { createDemoState } from "./demo";
 import { mockApi, type AnalysisMode } from "./services";
+import type { ServerFamily } from "./be2FinanceApi";
 import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import Home from "./Home";
@@ -121,8 +122,10 @@ const analysisGatedScreens: Screen[] = [
   "approval",
   "dashboard",
 ];
-export default function App() {
-  const [s, setS] = useState<State>(loadState);
+export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
+  const [s, setS] = useState<State>(() => serverFamily
+    ? { ...structuredClone(initialState), screen: "household-analysis" }
+    : loadState());
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [mode, setMode] = useState<AnalysisMode>("success");
@@ -139,6 +142,7 @@ export default function App() {
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
+    if (serverFamily && requested !== "household-analysis") return;
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
@@ -170,6 +174,7 @@ export default function App() {
   };
   const notify = (message: string) => setToast(message);
   const back = () => {
+    if (serverFamily) return;
     setError("");
     if (screen === "survey" && s.survey.index > 0) {
       update({ survey: { ...s.survey, index: s.survey.index - 1 } });
@@ -205,12 +210,13 @@ export default function App() {
   };
   useEffect(() => {
     try {
+      if (serverFamily) return;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
       setStorageFailed(false);
     } catch {
       setStorageFailed(true);
     }
-  }, [s]);
+  }, [s, serverFamily]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 4000);
@@ -516,7 +522,7 @@ export default function App() {
         )}
         {screen === "home" && <Home {...props} />}
         {(surveyScreens as readonly Screen[]).includes(screen) && <SurveyFlow {...props} />}
-        {screen === "household-analysis" && <HouseholdAnalysis {...props} />}
+        {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily} />}
         {["surplus-proposal", "replan-compare", "replan-products", "replan-complete"].includes(
           screen,
         ) && <ReplanFlow {...props} save={saveReplan} saving={saving} />}
