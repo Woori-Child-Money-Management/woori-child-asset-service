@@ -209,7 +209,7 @@ public class ProductEvaluationService {
             rawReturn = BigDecimal.valueOf(forecast.baseNetKrw()).subtract(BigDecimal.valueOf(forecast.principalKrw()))
                     .divide(BigDecimal.valueOf(forecast.principalKrw()), PRECISION);
         }
-        return new Evaluated(product.productId(), option.optionId(), applicable,
+        return new Evaluated(product.productId(), option.optionId(), product.productCode(), option.optionCode(), applicable,
                 new ComparisonGroup(asset, paymentType, months, riskGrade, insuranceGroup), stability,
                 flexibility, liquidity, rawReturn, conditions, refund, forecast);
     }
@@ -427,7 +427,8 @@ public class ProductEvaluationService {
                 var scores = new Scores(item.stability(), item.flexibility(), r, item.liquidity(),
                         weighted(item.stability(), item.flexibility(), r, item.liquidity(), preference));
                 var refund = item.refund() == null ? null : item.refund().quote();
-                ranked.add(new Candidate(item.productId(), item.optionId(), retained, item.amount(),
+                ranked.add(new Candidate(item.productId(), item.optionId(), item.productCode(), item.optionCode(),
+                        retained, item.amount(),
                         retained - item.amount(), item.group(), scores, refund == null ? BudgetCheck.NOT_APPLICABLE
                                 : BudgetCheck.RECHECK_ACTUAL_COMBINATION, refund == null ? FutureCashflow.NOT_APPLICABLE : futureCashflow,
                         item.conditions(), refund, item.forecast()));
@@ -531,7 +532,8 @@ public class ProductEvaluationService {
         }
     }
 
-    private record Evaluated(UUID productId, UUID optionId, long amount, ComparisonGroup group, BigDecimal stability,
+    private record Evaluated(UUID productId, UUID optionId, String productCode, String optionCode,
+                             long amount, ComparisonGroup group, BigDecimal stability,
                              BigDecimal flexibility, BigDecimal liquidity, BigDecimal rawReturn,
                              EffectiveProductConditions conditions, InsuranceRefundEvaluation refund, Forecast forecast) {}
 
