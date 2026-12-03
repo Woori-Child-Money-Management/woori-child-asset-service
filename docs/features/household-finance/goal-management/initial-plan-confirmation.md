@@ -7,3 +7,33 @@
 5. 저장 도중 실패하면 전체를 되돌리고 작성 상태에서 재시도할 수 있게 한다. 기존 확정 재무 분석 및 이전에 정상 저장된 데이터를 유지한다. 중복 실행으로 자녀·목표·계획을 다시 만들지 않는다. 커밋 후 조회만 실패한 경우 조회만 재시도한다.
 
 [기능 흐름과 공통 정책](README.md)
+
+## `feat/be2-live-api` 인수인계
+
+일반 Spring Boot·MySQL 환경에서 H01~H06, G01~G04, D01·D02를 호출할 수 있다. 프런트의
+`?be2=live`는 기존 재무 분석·목표 화면의 버튼을 실제 API에 연결한다. G02~G04 작성안은
+`compositionRef`와 `draftVersion`으로 조회·수정한다. 작성안은 활성 목표나 확정 납입액에 반영되지 않는다.
+[로컬 실행과 API 확인](../../../../infra/README.md#일반-백엔드에서-be1mysql과-연결해-실행)
+
+### 이어서 작업할 순서
+
+1. **BE3 추천·미리보기 계약 확정.** BE2·BE3·FE2가 `compositionRef`와 BE3 `draft_key`의 연결,
+   A03·A05의 최초 구성 요청 경로와 필드를 정한다. 확정 분석 ID, 목표금액·예정일, 설정 월 예산과
+   작성안 버전을 같은 추천·미리보기에 묶고, 기존 프런트에는 서버가 반환한 후보와 `simulationId`를 연결한다.
+   현재 BE3의 `/goals/{goalId}/recommendations`와 `/goals/{goalId}/simulations`는 등록 목표를 기준으로 한다.
+   신규 목표에는 아직 공식 `goalId`가 없으므로 작성안에서 최초 추천으로 넘어가는 경계를 먼저 합의한다.
+   [공통 API 계약](../../../api-spec.md#8-팀-확정이-필요한-계약)
+2. **G05 승인과 최초 저장 연결.** `JdbcGoalConfiguration`에서 현재 선택한 BE3 미리보기 조회를
+   `GoalStore.SelectedSimulations`에 연결한다. `InitialPlanService.confirm`의 가족 잠금 안에서
+   `JdbcGoalStore`의 승인 재호출 처리와 `saveInitial`을 구현해 자녀·목표와 BE3 A06 최초 계획을
+   같은 MySQL 트랜잭션에 저장한다. 일치하는 미리보기와 승인 기록을 BE3 `PlanAuthorization`에 연결한 뒤
+   `SecurityConfig`에서 인증된 G05 POST를 허용하고 프런트에 승인 대기·확정·만료 응답을 반영한다.
+   [BE3 최초·변경 확정 설계](../../portfolio-planning/10-plan-confirmation.md)
+3. **실제 DB와 브라우저에서 검증.** 작성안 → 추천 → 미리보기 → 첫 승인 대기 → 마지막 승인·저장까지
+   실행한다. 단독 보호자, 두 보호자 중복 승인, 72시간 만료, 작성안 수정, 동의 철회, 저장 실패 롤백과
+   같은 요청의 재시도를 확인한다. 완료 후 D01·D02가 같은 `planId`·버전을 읽고, 최초 납입액은
+   확정 직후에만 합산되는지 본다. BE4 감액 적용 후에는 새 버전으로 다시 조회한다.
+
+이 브랜치의 `V5`는 재무 분석 확정 재시도 기록, `V6`은 자녀 목표 작성안·생성 요청을 저장한다.
+최신 `develop`을 반영할 때 팀 마이그레이션과 버전 번호가 겹치지 않는지 먼저 확인한다.
+시연 보호자 인증은 `local` 프로필의 `X-Demo-Guardian-Id`를 사용한다.
