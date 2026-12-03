@@ -14,10 +14,10 @@ import static com.woori.childasset.portfolio.product.application.EffectiveProduc
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -54,6 +54,11 @@ import com.woori.childasset.portfolio.recommendation.application.RecommendationS
 import com.woori.childasset.portfolio.recommendation.application.RecommendationService;
 import com.woori.childasset.portfolio.recommendation.application.RecommendationResult.Status;
 import com.woori.childasset.portfolio.recommendation.application.RecommendationResult;
+import com.woori.childasset.portfolio.recommendation.application.RecommendationException;
+import com.woori.childasset.portfolio.plan.application.PlanAuthorization;
+import com.woori.childasset.portfolio.plan.application.PlanAuthorization.Approval;
+import com.woori.childasset.portfolio.plan.application.PlanAuthorization.Scope;
+import com.woori.childasset.portfolio.plan.application.PlanConfirmationService;
 import java.time.Clock;
 import java.time.Instant;
 import java.math.BigDecimal;
@@ -61,8 +66,12 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -93,6 +102,7 @@ class DemoRecommendationCatalogIntegrationTests {
     private static final String RUN_PATH = "/api/v1/goals/{goalId}/recommendations";
     private static final String READ_PATH = "/api/v1/recommendations/{runId}";
     private static final String SIMULATE_PATH = "/api/v1/goals/{goalId}/simulations";
+    private static final String CONFIRM_PATH = "/api/v1/goals/{goalId}/plans";
     private static final UUID DEMO_ACTOR = UUID.fromString("c8130800-0e76-4cc9-8be3-000000000001");
     private static final UUID DEMO_FAMILY = UUID.fromString("c8130800-0e76-4cc9-8be3-000000000002");
     private static final UUID DEMO_GOAL = UUID.fromString("c8130800-0e76-4cc9-8be3-000000000004");
@@ -126,9 +136,13 @@ class DemoRecommendationCatalogIntegrationTests {
     @Autowired
     private RecommendationService recommendations;
     @Autowired
+    private PlanConfirmationService confirmation;
+    @Autowired
     private MockMvc mvc;
     @MockitoBean
     private RecommendationSource recommendationSource;
+    @MockitoBean
+    private PlanAuthorization planAuthorization;
     @MockitoBean
     private Clock recommendationClock;
 
@@ -190,19 +204,41 @@ class DemoRecommendationCatalogIntegrationTests {
     }
 
     private void allowDemoRecommendation() {
-        allowDemoRecommendation(1_500_000L);
+        allowDemoRecommendation(1_500_000L, 0L, 0L);
     }
 
     @Test
-    void warnsAboutHouseholdOverageAndKeepsNonInsuranceRecommendation() throws Exception {
-        allowDemoRecommendation(900_000L);
+    void warnsAboutAdditionalObligationsAndKeepsNonInsuranceRecommendation() throws Exception {
+        allowDemoRecommendation(1_500_000L, 0L, 600_000L);
         mvc.perform(post(RUN_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyBudgetKrw\":1000000}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.warnings[0]").value("HOUSEHOLD_BUDGET_EXCEEDED"))
+                .andExpect(jsonPath("$.data.topPortfolios[0].warnings[0]").value("HOUSEHOLD_BUDGET_EXCEEDED"))
                 .andExpect(jsonPath("$.data.excludedCounts.INSURANCE_HOUSEHOLD_BUDGET_EXCEEDED").exists())
                 .andExpect(jsonPath("$.data.allocation.INSURANCE").value(0))
                 .andExpect(jsonPath("$.data.topPortfolios[0]").exists());
+    }
+
+    @Test
+    void rejectsChangedBudgetAndBlocksRecommendationWhenTheStoredBudgetNoLongerFits() throws Exception {
+        long runsBefore = jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_runs", Long.class);
+        allowDemoRecommendation(1_500_000L, 600_000L, 0L);
+        mvc.perform(post(RUN_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyBudgetKrw\":900000}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_CONTEXT"));
+        mvc.perform(post(RUN_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyBudgetKrw\":1000000}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("BUDGET_EXCEEDED"))
+                .andExpect(jsonPath("$.details.remainingKrw").value(900000));
+
+        allowDemoRecommendation(1_500_000L, null, 0L);
+        mvc.perform(post(RUN_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyBudgetKrw\":1000000}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("UPSTREAM_UNAVAILABLE"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_runs", Long.class)).isEqualTo(runsBefore);
     }
 
     @Test
@@ -262,6 +298,116 @@ class DemoRecommendationCatalogIntegrationTests {
     }
 
     @Test
+    void enforcesFinalApprovalBudgetAndExpiryAndPersistsOneCurrentRevision() throws Exception {
+        allowDemoRecommendation();
+        when(planAuthorization.canRead(DEMO_ACTOR, DEMO_FAMILY, DEMO_GOAL)).thenReturn(true);
+        UUID simulation = createConfirmableSimulation();
+        var scope = new Scope(DEMO_ACTOR, DEMO_FAMILY, DEMO_GOAL, simulation, 0);
+        mvc.perform(get(CONFIRM_PATH + "/current", DEMO_GOAL).principal(DEMO_ACTOR::toString))
+                .andExpect(status().isNotFound());
+        confirmRequest(simulation, 0, UUID.randomUUID()).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PLAN_NOT_CONFIRMABLE"));
+
+        when(planAuthorization.findFinalApproval(scope)).thenReturn(Optional.of(new Approval(NOW.plusSeconds(172800))));
+        when(recommendationClock.instant()).thenReturn(NOW.plusSeconds(86400));
+        confirmRequest(simulation, 0, UUID.randomUUID()).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_CONTEXT"));
+
+        allowDemoRecommendation(900_000L, 0L, 0L);
+        confirmRequest(simulation, 0, UUID.randomUUID()).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("BUDGET_EXCEEDED"))
+                .andExpect(jsonPath("$.details.remainingKrw").value(900000));
+        allowDemoRecommendation();
+        var revisionItemsInsert = "INSERT INTO plan_revision_items";
+        doAnswer(invocation -> {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM plans WHERE goal_id = ?", Integer.class,
+                    DEMO_GOAL.toString())).isOne();
+            throw new DataIntegrityViolationException("Test F10 item write failure");
+        }).when(jdbc).update(argThat(sql -> sql.startsWith(revisionItemsInsert)), any(Object[].class));
+        UUID firstKey = UUID.randomUUID();
+        confirmRequest(simulation, 0, firstKey).andExpect(status().isServiceUnavailable());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM plans WHERE goal_id = ?", Integer.class,
+                DEMO_GOAL.toString())).isZero();
+        doCallRealMethod().when(jdbc).update(argThat(sql -> sql.startsWith(revisionItemsInsert)), any(Object[].class));
+
+        var start = new CountDownLatch(1);
+        var secondKey = UUID.randomUUID();
+        try (var tasks = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = tasks.submit(() -> competeToConfirm(start, simulation, firstKey));
+            var second = tasks.submit(() -> competeToConfirm(start, simulation, secondKey));
+            start.countDown();
+            assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder("CREATED", "REVISION_CONFLICT");
+        }
+        var result = mvc.perform(get(CONFIRM_PATH + "/current", DEMO_GOAL).principal(DEMO_ACTOR::toString))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revision").value(1))
+                .andExpect(jsonPath("$.data.allocatedKrw").value(990000))
+                .andExpect(jsonPath("$.data.items.length()").value(5))
+                .andReturn();
+        String planId = json.readTree(result.getResponse().getContentAsByteArray()).path("data").path("planId").asText();
+        String winningKey = jdbc.queryForObject("SELECT save_request_key FROM plan_revisions WHERE plan_id = ?",
+                String.class, planId);
+        confirmRequest(simulation, 0, UUID.fromString(winningKey)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.planId").value(planId));
+        confirmRequest(UUID.randomUUID(), 0, UUID.fromString(winningKey)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+
+        UUID update = createConfirmableSimulation();
+        jdbc.update("UPDATE plan_simulations SET base_plan_id = ?, base_revision_no = 1 WHERE id = ?",
+                planId, update.toString());
+        when(planAuthorization.findFinalApproval(new Scope(DEMO_ACTOR, DEMO_FAMILY, DEMO_GOAL, update, 1)))
+                .thenReturn(Optional.of(new Approval(NOW.plusSeconds(172800))));
+        var updateKey = UUID.randomUUID();
+        doThrow(new DataIntegrityViolationException("Test F10 revision item write failure"))
+                .when(jdbc).update(argThat(sql -> sql.startsWith(revisionItemsInsert)), any(Object[].class));
+        confirmRequest(update, 1, updateKey).andExpect(status().isServiceUnavailable());
+        assertThat(jdbc.queryForList("SELECT revision_no FROM plan_revisions WHERE plan_id = ? AND is_current",
+                Integer.class, planId)).containsExactly(1);
+        doCallRealMethod().when(jdbc).update(argThat(sql -> sql.startsWith(revisionItemsInsert)), any(Object[].class));
+
+        confirmRequest(update, 1, updateKey).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.planId").value(planId))
+                .andExpect(jsonPath("$.data.revision").value(2));
+        assertThat(jdbc.queryForList("SELECT revision_no FROM plan_revisions WHERE plan_id = ? AND is_current",
+                Integer.class, planId)).containsExactly(2);
+        confirmRequest(simulation, 0, UUID.fromString(winningKey)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revision").value(1));
+        mvc.perform(get(CONFIRM_PATH + "/current", DEMO_GOAL).principal(UUID.randomUUID()::toString))
+                .andExpect(status().isForbidden());
+    }
+
+    private String competeToConfirm(CountDownLatch start, UUID simulation, UUID key) throws InterruptedException {
+        start.await();
+        try {
+            return confirmation.confirm(DEMO_ACTOR, DEMO_GOAL, simulation, 0, key).created() ? "CREATED" : "REPLAY";
+        } catch (RecommendationException rejected) {
+            return rejected.code().name();
+        }
+    }
+
+    private org.springframework.test.web.servlet.ResultActions confirmRequest(UUID simulation, int revision, UUID key)
+            throws Exception {
+        return mvc.perform(post(CONFIRM_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString).header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(
+                        Map.of("simulationId", simulation, "expectedRevision", revision))));
+    }
+
+    private UUID createConfirmableSimulation() throws Exception {
+        var run = recommendations.run(DEMO_ACTOR, DEMO_GOAL, 1_000_000, new SavingsPreference(SavingsMode.FLEXIBLE, 12), DEMO);
+        var candidate = run.topPortfolios().getFirst();
+        var body = json.createObjectNode().put("runId", run.runId().toString())
+                .put("sourceCandidateId", candidate.candidateId().toString()).put("monthlyBudgetKrw", 1_000_000);
+        var rows = body.putArray("items");
+        candidate.items().forEach(item -> rows.add(draftRow(item,
+                item.assetClass() == CASH ? item.monthlyAmountKrw() - 10_000 : item.monthlyAmountKrw())));
+        var response = mvc.perform(post(SIMULATE_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.canConfirm").value(true)).andReturn();
+        return UUID.fromString(json.readTree(response.getResponse().getContentAsByteArray()).path("data").path("simulationId").asText());
+    }
+
+    @Test
     void storesInvalidPreviewWithoutAnExpectedAmountAndBlocksCallersWithoutEditPermission() throws Exception {
         allowDemoRecommendation();
         var run = recommendations.run(DEMO_ACTOR, DEMO_GOAL, 1_000_000, new SavingsPreference(SavingsMode.FLEXIBLE, 12), DEMO);
@@ -318,7 +464,7 @@ class DemoRecommendationCatalogIntegrationTests {
                 .put("monthlyAmountKrw", amount).put("paymentMonths", item.paymentMonths());
     }
 
-    private void allowDemoRecommendation(long householdAvailableKrw) {
+    private void allowDemoRecommendation(long householdAvailableKrw, Long confirmedPaymentsKrw, long obligationsKrw) {
         var month = YearMonth.from(DEMO_DATE).minusMonths(1);
         var policy = UUID.fromString(jdbc.queryForObject(
                 "SELECT id FROM recommendation_policy_versions WHERE version_code = ?", String.class, POLICY_VERSION));
@@ -327,20 +473,17 @@ class DemoRecommendationCatalogIntegrationTests {
                 .map(product -> option(product, APPROVED_OPTIONS.get(product.productCode())).optionId())
                 .collect(Collectors.toSet());
         when(recommendationClock.instant()).thenReturn(NOW);
-        when(recommendationSource.load(eq(DEMO_ACTOR), eq(DEMO_GOAL), anyLong())).thenAnswer(call -> {
-            long budget = call.getArgument(2);
-            return new RecommendationSource.RequestContext(new Inputs(
+        when(recommendationSource.load(DEMO_ACTOR, DEMO_GOAL)).thenReturn(new RecommendationSource.RequestContext(new Inputs(
                     new FamilyAccess(DEMO_ACTOR, DEMO_FAMILY, true, true, true,
                             new ApplicantFacts(DEMO_DATE.minusYears(30), List.of())),
                     new ConfirmedAnalysis(DEMO_ANALYSIS, DEMO_FAMILY, true, true, month),
                     new Target(DEMO_FAMILY, null, DEMO_GOAL, DEMO_DATE.plusYears(15).plusDays(1),
-                            180, 180_000_000L, budget),
+                            180, 180_000_000L, 1_000_000L),
                     DEMO_DATE, policy, new CatalogReference(CATALOG_VERSION, DEMO_DATE),
                     new HouseholdBudget(householdAvailableKrw, month, BudgetBasis.BEFORE_SERVICE_PAYMENTS,
-                            "local-demo", 0L, 0L), null),
+                            "local-demo", confirmedPaymentsKrw, obligationsKrw), null),
                     new ProductEvaluationService.VerifiedFacts(eligible, Set.of(),
-                            ProductEvaluationResult.FutureCashflow.UNAVAILABLE));
-        });
+                            ProductEvaluationResult.FutureCashflow.UNAVAILABLE)));
         when(recommendationSource.canRead(DEMO_ACTOR, DEMO_FAMILY, DEMO_GOAL, DEMO_ANALYSIS)).thenReturn(true);
         when(recommendationSource.canEdit(DEMO_ACTOR, DEMO_FAMILY, DEMO_GOAL, DEMO_ANALYSIS)).thenReturn(true);
     }

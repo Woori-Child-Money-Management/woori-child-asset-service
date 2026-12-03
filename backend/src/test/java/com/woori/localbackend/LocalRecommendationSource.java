@@ -33,7 +33,7 @@ final class LocalRecommendationSource implements RecommendationSource {
     }
 
     @Override
-    public RequestContext load(UUID actorId, UUID goalId, long monthlyBudgetKrw) {
+    public RequestContext load(UUID actorId, UUID goalId) {
         if (!ACTOR.equals(actorId) || !GOAL.equals(goalId)) {
             throw new RecommendationException(Code.FORBIDDEN);
         }
@@ -47,9 +47,10 @@ final class LocalRecommendationSource implements RecommendationSource {
                 new ConfirmedAnalysis(ANALYSIS, FAMILY, true, true, month),
                 new Target(FAMILY, null, GOAL, goal.targetDate(),
                         Math.toIntExact(ChronoUnit.MONTHS.between(BUSINESS_DATE, goal.targetDate())),
-                        goal.targetAmountKrw(), monthlyBudgetKrw),
+                        goal.targetAmountKrw(), goal.monthlyBudgetKrw()),
                 BUSINESS_DATE, policy, new CatalogReference(CATALOG, BUSINESS_DATE),
-                new HouseholdBudget(goal.availableKrw(), month, BudgetBasis.BEFORE_SERVICE_PAYMENTS, "F08_LOCAL", 0L, 0L),
+                new HouseholdBudget(goal.availableKrw(), month, BudgetBasis.BEFORE_SERVICE_PAYMENTS, "F08_LOCAL",
+                        otherConfirmedPayments(), 0L),
                 null);
         return new RequestContext(inputs, new VerifiedFacts(eligibleOptions(), Set.of(), FutureCashflow.UNAVAILABLE));
     }
@@ -67,7 +68,7 @@ final class LocalRecommendationSource implements RecommendationSource {
 
     private Optional<Goal> demoGoal() {
         return jdbc.query("""
-                SELECT g.target_amount_krw, g.target_date, a.monthly_available_krw,
+                SELECT g.target_amount_krw, g.target_date, g.monthly_budget_krw, a.monthly_available_krw,
                        JSON_UNQUOTE(JSON_EXTRACT(a.analysis_months, '$[last]')) AS reference_month
                 FROM goals g
                 JOIN children c ON c.id = g.child_id AND g.active_child_id = c.id
@@ -80,9 +81,21 @@ final class LocalRecommendationSource implements RecommendationSource {
                     AND m.role = 'OWNER' AND m.status = 'ACTIVE' AND m.left_at IS NULL
                     AND a.id = ? AND a.status = 'CONFIRMED' AND s.calculation_version = 'F08_LOCAL'
                 """, (row, index) -> new Goal(row.getLong("target_amount_krw"),
-                        row.getObject("target_date", LocalDate.class), row.getLong("monthly_available_krw"),
+                        row.getObject("target_date", LocalDate.class), row.getLong("monthly_budget_krw"),
+                        row.getLong("monthly_available_krw"),
                         YearMonth.parse(row.getString("reference_month"))),
                 GOAL.toString(), FAMILY.toString(), ACTOR.toString(), ANALYSIS.toString()).stream().findFirst();
+    }
+
+    private Long otherConfirmedPayments() {
+        return jdbc.queryForObject("""
+                SELECT CASE WHEN COUNT(*) = COUNT(r.revision_no)
+                            THEN COALESCE(SUM(r.monthly_contribution_krw), 0) END
+                FROM goals g JOIN children c ON c.id = g.child_id
+                LEFT JOIN plans p ON p.goal_id = g.id
+                LEFT JOIN plan_revisions r ON r.plan_id = p.id AND r.current_plan_key = p.id AND r.is_current
+                WHERE c.family_id = ? AND g.status = 'ACTIVE' AND g.id <> ?
+                """, Long.class, FAMILY.toString(), GOAL.toString());
     }
 
     private Set<UUID> eligibleOptions() {
@@ -96,5 +109,6 @@ final class LocalRecommendationSource implements RecommendationSource {
                 """, (row, index) -> UUID.fromString(row.getString("id")), CATALOG));
     }
 
-    private record Goal(long targetAmountKrw, LocalDate targetDate, long availableKrw, YearMonth referenceMonth) {}
+    private record Goal(long targetAmountKrw, LocalDate targetDate, long monthlyBudgetKrw,
+                        long availableKrw, YearMonth referenceMonth) {}
 }

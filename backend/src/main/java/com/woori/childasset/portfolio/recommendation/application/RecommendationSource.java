@@ -6,7 +6,8 @@ import java.util.UUID;
 
 /** Server-side BE1/BE2 access and trusted target, policy and eligibility input for F08. */
 public interface RecommendationSource {
-    RequestContext load(UUID actorId, UUID goalId, long monthlyBudgetKrw);
+    /** Supplies the stored goal budget and the household's pre-contribution amount and other confirmed payments. */
+    RequestContext load(UUID actorId, UUID goalId);
 
     /** Checks current membership, consent, sharing and access to the specified goal and analysis. */
     boolean canRead(UUID actorId, UUID familyId, UUID goalId, UUID confirmedAnalysisId);

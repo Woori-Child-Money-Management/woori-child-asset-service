@@ -124,6 +124,7 @@ BE2는 자녀·목표의 입력값과 설정 월 예산을 추천에 제공한�
 
 - `InitialPlanDraft` → `compositionRef`(작성·확인 대상의 참조값 제안), `draftVersion`, `status`, `child`, `goal`, `targetDate`, `confirmedAnalysisId`, `approvalStatus`, `expiresAt`(nullable). 공개·확정 계획에는 최종 트랜잭션 성공 후 반영한다.
 - `GoalSummary` → `goalId`, `childId`, `goalName`, `targetAmountKrw`, `targetDate`, `monthlyBudgetKrw`, `status`. 목표명 1~30자, 목표금액 1만~10억 원, 기간 정수 1~360개월, 설정 월 예산 1만~1억 원. 서버가 시작일·말일 규칙으로 예정일을 결정한다.
+- G02·G04는 최신 가구 잔여액을 월 예산 상한으로 검증한다. 초과 시 `422 BUDGET_EXCEEDED`와 `details.remainingKrw`를 반환한다. 기존 초안 조회는 계속 가능하다.
 - `ChildSummary` → `childId`, `displayName`, `birthDate`. `ChildPlanCard` → `childId`, `displayName`, `goal`(nullable), `planId`(nullable), `revision`(nullable), `confirmedMonthlyContributionKrw`(nullable), `forecast`(nullable).
 - `ChildPlanDetail` → 카드 공통 필드 및 `items[]`의 `productId`, `productName`, `assetClass`, `providerName`, `monthlyAmountKrw`, `allocationPercent`, `termMonths?`, `description?`, `preferentialTerms?`. 목표 없는 자녀는 정상 미설정으로 응답한다.
 - `forecast` → `targetAmountKrw`, `targetDate`, `expectedAmountKrw`(nullable), `shortfallKrw`(nullable), `achievementStatus=EXPECTED_TO_MEET/EXPECTED_SHORTFALL/UNAVAILABLE`. A07의 같은 확정 버전 BASE 전망을 사용한다. 부족액 0은 달성 예상이며 계산 불가는 `null`로 전달한다.
@@ -208,8 +209,9 @@ D01의 자녀 계획 예시에서 설정 월 예산과 확정 월 납입액은 �
 BE3 DTO의 필드·타입·필수성은 [부록 A](#부록-a-be3-원본-dto-필드-사전)를 사용한다. A08·A09는 BE3 PDF의 P1이고, 공통 시연에서는 BE4 감액 경로의 선행 계약이다. A10~A13은 우리 서비스 서버의 P2 모의 상품 실행 연동 계약이다. 이를 지원할 금융모의서버의 상품 실행 API는 후속 설계에서 정의한다.
 
 F08 시연 구현에서 A03의 `savingsMode`와 `savingsTermMonths`는 적금 옵션에 적용한다. 추천 결과의
-`allocation`과 후보의 `items[].assetClass`에는 v5.2의 `INSURANCE`가 포함될 수 있다. 가구 예산 초과는
-`HOUSEHOLD_BUDGET_EXCEEDED` 경고로 표시하며 보험의 납입 여력은 별도로 검증한다. 추천 결과는 24시간
+`allocation`과 후보의 `items[].assetClass`에는 v5.2의 `INSURANCE`가 포함될 수 있다. A03 요청 예산은 저장된 목표 예산과
+같아야 하며, 불일치하면 `409 STALE_CONTEXT`를 반환한다. 저장된 예산이 최신 가구 잔여액을 넘으면
+`422 BUDGET_EXCEEDED` 및 `details.remainingKrw`를 반환한다. 보험의 납입 여력과 추가 의무액은 별도로 검증한다. 추천 결과는 24시간
 동안 유효하다. 만료 후에도 A04 조회가 가능하며 `expired=true`와 후보의 `canApply=false`를 반환한다.
 
 A05는 모임장 편집 권한이 있는 보호자가 후보 1개의 상품을 최대 5개까지 변경할 수 있다. A05의
@@ -258,7 +260,7 @@ BE1은 DB-05 연결 및 동의·권한을 관리하고, BE2는 독립 Mock HTTP 
 | 최초 추천·공동 확인 식별자 | BE2는 자녀·목표·월 예산을 전달한다. v5.2의 `draft_key`는 BE3의 추천 실행·최초 확인안 연결에 사용한다. 작성·확인 참조값을 어떤 모듈이 발급하고 API에서 무엇으로 노출할지, 목표 저장 전에 A03/A05의 `goalId` 경로를 어떻게 연결할지 협의한다. 공식 목표와 계획 번호는 최종 저장 성공 응답에서 반환한다. | BE2·BE3·FE2 |
 | A06/A07 권한과 소유 경계 | PDF는 소유 협의 상태다. 최신 공통 요구사항과 BE2는 BE3 확정/조회 계약을 재사용한다. A06을 FE에 노출할지와 무관하게 G05/R06의 마지막 유효 확인을 우회할 수 없도록 호출 권한과 트랜잭션 경계를 확정한다. | BE2·BE3·BE4 |
 | A07 전망·버전 필드 | PDF `PlanDetail.expectedAmountKrw`는 필수, `shortfallKrw`는 선택이다. 공통 요구사항과 대시보드는 부족액 필수 키와 계산 불가 `null`을 요구한다. 통합 계약에서 nullable 범위, `revision`과 BE4 `revisionNo` 매핑, 확정 월 납입 합계와 상품 설명·우대조건 필드를 확인한다. | BE2·BE3·FE2 |
-| 예산과 감액 제약 | BE2의 가구 가용금액 초과는 경고이며 목표 등록을 허용한다. BE3 PDF A03의 가용액 대조가 추천 차단인지 경고인지 확인한다. A05의 설정 예산 대비 상품 배분 초과와 별도로 처리한다. A09 전액 중단 허용 역시 후속 합의다. | BE2·BE3·BE4 |
+| 예산과 감액 제약 | G02·G04·A03의 설정 예산 상한은 최신 월 가용금액에서 대상 목표 외의 확정 월 납입액을 차감한 금액이다. A05는 원본 추천의 설정 예산으로 배분을 검증한다. 최종 확정의 계약 의무액 집계와 A09 전액 중단 허용은 후속 합의다. | BE2·BE3·BE4 |
 | 인증·FE 계약 | F12~F14 및 F01/F05/F09 추가 필드, CSRF 응답·Cookie 속성, 동일 Origin HTTPS, FE 단일 갱신·다중 탭 경합, 오류·실패 제한, 로그아웃과 계정 전환의 캐시 정리. | BE1·FE·인프라 |
 | 동의·수집 계약 | BE1은 DB-05 연결·동의·권한 제공, BE2는 DB-07~13 수집 실행·품질·원천 저장과 Mock HTTP 호출을 맡는 설계 기준. `subjectKey` 시드 매핑, DTO·기관 단위 scope, Mock 서버 인증/운영·수집 시작/재시도, FK/Flyway 및 원천 보존 정책을 협의한다. | BE1·BE2·DB·인프라 |
 | 확정 권한·경합 | 공유 수신자·합산 결과 열람, 초대 보호자의 분석 확정 권한, accessVersion 저장 위치(검토 상태·승인 회차) 및 가족 행 잠금·확정 직전 세션 재검증, 로그아웃-확정의 엄격한 직렬화 필요 여부. | BE1·BE2·BE4 |
@@ -567,6 +569,10 @@ BE1은 DB-05 연결 및 동의·권한을 관리하고, BE2는 독립 Mock HTTP 
 | --- | --- | --- | --- |
 | `simulationId` | `UUID` | 필수 | — |
 | `expectedRevision` | `Long` | 필수 | 최소 0 |
+
+기존 목표의 A06은 서버에서 해당 시뮬레이션과 기준 버전에 대한 최종 유효 승인을 확인한 후 실행한다.
+미리보기가 만료되면 `409 STALE_CONTEXT`를 반환하므로 새 미리보기와 새 확인이 필요하다.
+최종 저장 시 최신 가구 여력이 부족하면 `422 BUDGET_EXCEEDED` 및 `details.remainingKrw`를 반환한다.
 
 ### PlanDetail
 

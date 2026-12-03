@@ -56,6 +56,7 @@ public final class InitialPlanService {
                     LocalDate.now(clock), analysis.analysisId(), null, null);
             var result = draft(family, state, composition, analysis);
             requireCurrentAnalysis(actor, family, analysis.analysisId(), true);
+            validateMonthlyBudget(result);
             state.saveComposition(composition);
             state.saveCreateReplay(actor, key, new CreateReplay(request, result));
             return result;
@@ -110,6 +111,7 @@ public final class InitialPlanService {
                     current.startDate(), analysis.analysisId(), null, null);
             var result = draft(family, state, updated, analysis);
             requireCurrentAnalysis(actor, family, analysis.analysisId(), true);
+            validateMonthlyBudget(result);
             state.saveComposition(updated);
             return result;
         });
@@ -275,6 +277,13 @@ public final class InitialPlanService {
         return new Draft(composition.id(), composition.version(), applied == null ? "DRAFT" : "CONFIRMED",
                 child, composition.goal(), composition.targetDate(), composition.confirmedAnalysisId(), approvalStatus,
                 approval == null || applied != null ? null : approval.expiresAt(), budget);
+    }
+
+    private static void validateMonthlyBudget(Draft draft) {
+        long remaining = draft.budget().remainingKrw();
+        if (draft.goal().monthlyBudgetKrw() > remaining) {
+            throw GoalFailure.budgetExceeded(remaining);
+        }
     }
 
     private CurrentPlan requireCurrentPlan(UUID family, UUID goal, UUID planId) {
