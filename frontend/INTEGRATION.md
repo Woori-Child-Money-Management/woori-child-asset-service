@@ -1,8 +1,8 @@
 # 프런트 시연본 연동 검토
 
 검토 기준일: 2026-12-03. 대상은 `feature/fe-design-home`의 이번 화면 변경분입니다.
-원격 저장소의 Markdown 73개 경로를 확인했으며, 공통 명세는
-`develop`의 `016f95d06e7479035e78296985e48169149b7c64`과 대상 브랜치의 문서 차이를 대조했습니다.
+앞선 검토에서 원격 저장소의 Markdown 73개 경로를 확인했고, 병합 전에는
+`develop`의 `75902a022e2cc1203bfaba048a31485228f50a12`까지 추가된 결정·API·기능 명세의 변경분을 다시 대조했습니다.
 미확정 계약을 새 정책으로 확정하거나 다른 담당자의 백엔드·DB를 변경한 작업은 아닙니다.
 
 ## 1. 적용 기준
@@ -28,29 +28,30 @@
 | 동의 | 3개 선택 순서를 자유롭게 하되 연결·분석·공유·상세 동의가 갖춰져야 상대 보호자의 자료가 보입니다. 공유 철회는 상세 공유도 해제합니다. |
 
 감액 입력 기준은 최신
-[DEC-BE4-001](https://github.com/Woori-Child-Money-Management/woori-child-asset-service/blob/016f95d06e7479035e78296985e48169149b7c64/docs/decisions.md#dec-be4-001-하락-알림-후-보호자가-입력한-월-납입-총액으로-감액안-비교)을 참고합니다.
-공통 API 표의 R04가 `childId`만 기재한 차이는 같은 버전의
-[API §8](https://github.com/Woori-Child-Money-Management/woori-child-asset-service/blob/016f95d06e7479035e78296985e48169149b7c64/docs/api-spec.md#8-팀-확정이-필요한-계약)에도 협의 항목으로 남아 있습니다.
+[DEC-BE4-001](../docs/decisions.md#dec-be4-001-하락-알림-후-보호자가-입력한-월-납입-총액으로-감액안-비교)을 참고합니다.
+최신 [API §6](../docs/api-spec.md#6-be4-이벤트감액확인이력)의 R04에도
+`childId`와 `revisedMonthlyBudgetKrw`가 모두 필수로 반영되어 이전 표의 누락은 해소됐습니다.
 
 ## 3. 서버 연동 전 확인 항목
 
 | 항목 | 현재 시연 범위와 차이 | 확인 담당 |
 | --- | --- | --- |
 | 계획 확정 | 화면 지침은 한 보호자 확정과 선택적 가족 공유입니다. 공통 요구사항 4.13·6.10과 BE4는 두 보호자 가족의 서로 다른 두 확인을 요구합니다. 현재 UI 동작을 유지했으며 실제 승인 완료로 간주하지 않습니다. 서버 연결 전에 확정·대기·만료 표시를 합의해야 합니다. | FE2·BE2·BE3·BE4 |
-| 동의·연결 | 기존 UI의 `analysis/share/shareDetails`는 BE1의 `MYDATA_CONNECTION/ANALYSIS/FAMILY_SHARE`와 일대일 대응이 아닙니다. 현재 한 번의 모의 연결을 실제 동의 등록 API로 치환해서는 안 됩니다. 기관 선택·약관 버전·본인 재인증·SUMMARY/DETAIL·수신자·철회 범위를 합의해야 합니다. | FE1·BE1·BE2 |
-| 초대·로그인 | 표시 코드는 가상 초대입니다. F05 발급 토큰, 만료·대상자 검증, 시드 로그인·Refresh Cookie·CSRF는 미연결입니다. 실제 Access Token을 localStorage에 저장하지 않습니다. | FE1·BE1·인프라 |
+| 동의·연결 | 기존 UI의 `analysis/share/shareDetails`는 BE1의 `MYDATA_CONNECTION/ANALYSIS/FAMILY_SHARE`와 일대일 대응이 아닙니다. 기관 선택·약관 버전·SUMMARY/DETAIL·수신자·철회 범위를 연결해야 합니다. DEC-BE1-003에 따라 F09는 비밀번호를 받지 않습니다. 허용 원천 키는 BE1·BE2가 명시 전달하며 빈 집합을 전체 허용으로 해석하지 않습니다. | FE1·BE1·BE2 |
+| 초대·로그인 | 표시 코드는 가상 초대입니다. F05 발급 토큰, 만료·대상자 검증은 미연결입니다. DEC-BE1-003은 로그인·JWT·Refresh·CSRF를 보류하고 local 프로필의 `X-Demo-Guardian-Id`를 임시 인증으로 사용합니다. 프런트는 아직 헤더 인증도 호출하지 않습니다. 향후 실제 Access Token은 localStorage에 저장하지 않습니다. | FE1·BE1·인프라 |
 | 하락 감지 | 시연은 고정된 세 월 차액을 만듭니다. 실제 BE2의 확정 완료월·가족·범위·산식·연속월 검증과 서버 이벤트 중복 방지를 대신하지 않습니다. | FE2·BE2·BE4 |
 | 감액 비교 | 한 가상 상품에서 총액을 줄이는 후보 하나를 제공합니다. 실제 A08 계약 스냅샷, 목표 귀속 잔액, 잔여 회차와 A09 결과를 수신해야 합니다. LLM 재배분이나 계약 확인 완료로 표시하지 않습니다. | FE2·BE3·BE4 |
 | 최초 구성 미리보기 | 최신 A05는 선택 후보 안의 최대 5개 상품·옵션과 원본 예산·만료 시각을 사용하고 무효안의 부분 전망을 구분합니다. 현재 자유 설계 화면은 프런트 시연이며 A05가 검증한 결과가 아닙니다. 서버 연결 시 후보 범위·편집 권한·canConfirm을 적용해야 합니다. | FE2·BE3 |
 | 상태·저장 | 실제 R03의 PREPARING/READY/NO_OPTIONS/FAILED, R06 승인 대기, 버전·권한 재검증과 멱등 저장은 미연결입니다. 연결 시 서버가 반환한 상태·계획 버전·이력만 사용해야 합니다. | FE2·BE3·BE4 |
-| 전망·예산 | 기존 프런트 상품별 계산으로 전후를 같은 기준에서 비교합니다. 기존 자금은 합산하지 않는 시연이며 실제 미확인 잔액을 0원으로 추정한 결과가 아닙니다. 가구 초과 경고 후 확인 동작과 BE3 확정 보류 정책의 차이, 세금·납입시점 등 기존 계산 가정도 연동 전에 맞춰야 합니다. | FE2·BE2·BE3·BE4 |
+| 전망·예산 | 기존 프런트 계산으로 전후를 같은 기준에서 비교하고 기존 자금은 합산하지 않습니다. 최신 G02·G04·A03·A06은 가구 잔여액 상한을 검증하며 초과 시 `422 BUDGET_EXCEEDED`와 `details.remainingKrw`를 반환합니다. 현재 시연의 초과 확인 후 진행을 실제 API 성공으로 간주해서는 안 됩니다. 연동 시 서버 상한·오류와 같은 버전의 전망을 사용하고 세금·납입시점 가정도 맞춰야 합니다. | FE2·BE2·BE3·BE4 |
 
 관련 공통 문서: [요구사항](../docs/requirements.md), [API](../docs/api-spec.md),
 [BE2 명세](../docs/features/household-finance/README.md),
 [BE4 명세](../docs/features/plan-review/README.md),
 [BE3 감액 명세](../docs/features/portfolio-planning/11-plan-replanning.md).
-대상 브랜치에 아직 없는 BE1 상세 명세는 검토 기준 `develop`의
-[동의 명세](https://github.com/Woori-Child-Money-Management/woori-child-asset-service/blob/016f95d06e7479035e78296985e48169149b7c64/docs/features/family-and-mydata/consent.md)를 참고합니다.
+로그인 보류와 동의의 최신 기준은
+[DEC-BE1-003](../docs/decisions.md#dec-be1-003-로그인-보류-기간의-be1-구현-기준)과
+[BE1 동의 명세](../docs/features/family-and-mydata/consent.md)를 참고합니다.
 
 ## 4. 검증
 

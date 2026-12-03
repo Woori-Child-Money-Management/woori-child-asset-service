@@ -1,19 +1,20 @@
-# docs/features/README.md
-
-# BE2 기능 명세
+# BE2 기능 명세 및 구현 계획
 
 ## 1. 담당 기능
 
 | 기능 | 설명 | 상세 명세 |
 | --- | --- | --- |
+| 마이데이터 수집 | 동의 범위 내 은행·카드 목업 조회와 월별 수집 품질 검증 | [수집 상세 명세 초안](mydata-collection/README.md) |
 | 가구 재무 분석 | 월평균 소득·고정지출 및 가용금액 계산 | finance-analysis/README.md |
 | 자녀 등록·목표 관리 | 자녀 등록 및 자녀별 목표·월 예산 관리 | goal-management/README.md |
 | 포트폴리오 대시보드 | 가구 재무 요약 및 자녀별 확정 상품 조회 | portfolio-dashboard/README.md |
 
+[구현 순서](#8-구현-순서와-완료-조건) · [생성 및 수정 대상 파일](#9-생성-및-수정-대상-파일) · [테스트 계획](#10-테스트-계획)
+
 ## 2. 전체 기능 흐름
 
 1. 가족 그룹 생성·보호자 초대, 보호자별 마이데이터 동의 저장 및 유효 동의·허용 범위 제공 (BE1)
-2. 제공된 유효 동의·허용 범위 확인 → 은행·카드 목업 데이터 제작·수집 및 월별 수집 품질 확인 → 가구 재무 분석과 최초 가용금액 확정·저장 (BE2)
+2. [마이데이터 수집](mydata-collection/README.md)에서 유효 동의·허용 범위를 확인하고 은행·카드 목업과 월별 수집 품질을 확보 → 가구 재무 분석과 최초 가용금액 확정·저장 (BE2)
 3. 접근 가능한 확정 결과로 자녀 정보 작성과 자녀별 목표·월 예산 설정 (BE2)
 4. 보호자 성향·선호와 자녀별 목표를 결합해 상품 추천 및 구성 미리보기 (BE3, `planId` 연동)
 5. 필요한 보호자 확인 뒤 자녀·활성 목표·최초 확정 계획 최종 저장 (BE2 자녀·목표, BE3 A06 계획)
@@ -24,6 +25,20 @@
 최초 구성은 가족 그룹에서 요청 보호자가 접근할 수 있는 `CONFIRMED` 재무 분석을 선행 조건으로 한다. 이후 자녀를 추가할 때도 접근 가능한 최신 확정 결과를 재사용할 수 있다. 자녀·목표·최초 계획은 최종 저장에 성공하면 대시보드에 반영한다.
 
 ## 3. 기능별 상세 명세
+
+### 마이데이터 수집
+
+BE1이 제공하는 유효 동의와 허용 범위를 확인한 뒤, BE2가 금융모의서버의 은행·카드 조회 API를 호출한다. 수집 자료와 월별 수집 품질은 가구 재무 분석에 전달한다.
+
+| STEP | 기능 | 문서 |
+| --- | --- | --- |
+| STEP 1 | 가족 소속과 분석 권한을 확인하고, BE1에서 유효 동의 및 허용된 기관·계좌·카드 범위 조회. 유효 동의가 없으면 금융모의서버 호출 생략 | [수집 권한 및 대상 확인](mydata-collection/collection-eligibility.md) |
+| STEP 2 | 최근 세 완료월을 요청 범위로 잡고, 허용된 은행 계좌 목록과 거래내역 조회 | [은행 계좌·거래 조회](mydata-collection/bank-data-collection.md) |
+| STEP 3 | 허용된 카드 목록과 월별 청구서·청구 상세 조회. 할부 회차와 취소 정보 보존 | [카드 청구 조회](mydata-collection/card-data-collection.md) |
+| STEP 4 | 페이지 누락·반복 커서, 월별 제공 범위, 필수값 및 원천 키 중복·충돌 검증 | [수집 품질 검증](mydata-collection/collection-quality.md) |
+| STEP 5 | 완료·정상 0건·카드 미보유·미확보월·수집 실패를 구분하고 원천 자료와 월별 수집 결과를 재무 분석에 전달 | [분석 인계와 후속 처리](mydata-collection/analysis-handoff.md) |
+
+[마이데이터 수집 상세 명세](mydata-collection/README.md) · [시연 데이터 검토와 수집 계획](mydata-collection/demo-data-plan.md)
 
 ### 가구 재무 분석
 
@@ -42,25 +57,25 @@
 
 상세 명세는 [자녀 등록과 목표 관리](goal-management/README.md)를 참조한다.
 
-| STEP | 기능 |
-| --- | --- |
-| STEP 1 | 자녀 등록·목표 설계 권한 확인 및 자녀 정보 작성 |
-| STEP 2 | 목표 정보 설정 |
-| STEP 3 | 자녀별 월 예산 설정 |
-| STEP 4 | `planId` 기반 추천·공동 확인·최초 최종 저장 |
-| STEP 5 | 저장된 목표 조회·삭제 및 BE4 변경 연계 |
+| STEP | 기능 | 문서 |
+| --- | --- | --- |
+| STEP 1 | 자녀 등록·목표 설계 권한 확인 및 자녀 정보 작성 | [상세 명세](goal-management/child-registration.md) |
+| STEP 2 | 목표 정보 설정 | [상세 명세](goal-management/goal-setup.md) |
+| STEP 3 | 자녀별 월 예산 설정 | [상세 명세](goal-management/monthly-budget.md) |
+| STEP 4 | `planId` 기반 추천·공동 확인·최초 최종 저장 | [상세 명세](goal-management/initial-plan-confirmation.md) |
+| STEP 5 | 저장된 목표 조회·삭제 및 BE4 변경 연계 | [상세 명세](goal-management/goal-lifecycle.md) |
 
 ### 포트폴리오 대시보드
 
-상세 명세: portfolio-dashboard/README.md
+[포트폴리오 대시보드 개요](portfolio-dashboard/README.md)
 
-| STEP | 기능 |
-| --- | --- |
-| STEP 1 | 가족 그룹 및 자녀 조회 권한 확인 |
-| STEP 2 | 자녀별 활성 목표 및 가구 재무 요약 조회 |
-| STEP 3 | 최신 확정 포트폴리오 및 구성 금융상품 조회 |
-| STEP 4 | 전체 대시보드 및 자녀별 상세 응답 구성 |
-| STEP 5 | 에이전트 변경 결과 및 화면 연계 |
+| STEP | 기능 | 문서 |
+| --- | --- | --- |
+| STEP 1 | 가족 그룹 및 자녀 조회 권한 확인 | [상세 명세](portfolio-dashboard/dashboard-access.md) |
+| STEP 2 | 자녀별 활성 목표 및 가구 재무 요약 조회 | [상세 명세](portfolio-dashboard/household-summary.md) |
+| STEP 3 | 최신 확정 포트폴리오 및 구성 금융상품 조회 | [상세 명세](portfolio-dashboard/current-plan-query.md) |
+| STEP 4 | 전체 대시보드 및 자녀별 상세 응답 구성 | [상세 명세](portfolio-dashboard/dashboard-response.md) |
+| STEP 5 | 에이전트 변경 결과 및 화면 연계 | [상세 명세](portfolio-dashboard/plan-review-sync.md) |
 
 ## 4. 공통 비즈니스 정책
 
@@ -166,3 +181,51 @@
 - 월별 확정값 공개 조회의 세부 데이터 계약과 월별 검토 완료 절차
 - 공통 오류 코드·중복 요청 응답, FE 동의·분석·재분석 및 재확인 안내
 - 동의 철회·탈퇴 시 적용할 운영 보존 연한
+
+### 설계 충돌과 확인 담당
+
+| 쟁점 | 적용 기준 및 합의 항목 | 담당 |
+| --- | --- | --- |
+| 수집 주체와 원천 저장 | [흐름도](../../business-process.md) 02·06과 [BE4 감지](../plan-review/change-notification/change-detection.md)에 BE1 수집 표현이 남아 있다. [AGENTS.md](../../../AGENTS.md)의 최신 지침에 따라 BE2가 수집·품질 검증을 담당한다. [DB 명세](../../database.md)의 `DB-05`, `DB-07~13` 쓰기 책임은 합의한다. | BE1·BE2·BE4·DB |
+| 수집 시작·당월·임시 검토 | [요구사항](../../requirements.md) 1.6의 당월 수집 초안과 완료월 분석 조건을 구분한다. 당월 수집·보관, H01 시작, 동기·비동기, 재시도, 검토안 보관·만료, 철회와 확정 사이의 경합 제어를 확정한다. | BE1·BE2·BE4·FE1·인프라 |
+| 최초 구성 식별자·확정 | 목표 명세 `planId`, DB `draft_key`, API 제안 `compositionRef`의 관계 및 발급 주체를 확정한다. A03/A05 연계, A06 호출 권한, `DB-27~28`과 목표 시작일·기간 필드를 합의한다. | BE2·BE3·FE2·DB |
+| 예산·A07 | BE2 초안 저장과 BE3 A03은 최신 가구 잔여액을 상한으로 사용한다. 최종 확정의 의무액 집계 계약, A07 버전·전망의 `null`·상품 상세 필드를 확인한다. | BE2·BE3·BE4·FE2 |
+
+공통 계약은 [통합 API 명세](../../api-spec.md#8-팀-확정이-필요한-계약)를 참고한다.
+
+## 8. 구현 순서와 완료 조건
+
+구현은 기존 헬스 API, 업무 테이블이 없는 Flyway V1, 헬스 및 MySQL 기동 테스트에서 시작한다.
+
+첫아이 가구 시연 데이터의 검증 결과와 Mock 연동 순서는 [시연 데이터 검토와 수집 계획](mydata-collection/demo-data-plan.md)을 따른다.
+
+| 순서 | 작업과 선행 의존성 | 완료 조건 |
+| --- | --- | --- |
+| 1 | BE1·DB·인프라와 수집·권한·저장 계약 합의 | 동의와 Mock 식별키의 매핑, 수집 시작·재시도, 저장 책임과 Flyway 순서를 문서에 반영한다. [수집 상세 명세](mydata-collection/README.md#5-구현-전-합의할-계약) |
+| 2 | 금융모의서버 조회 API 구현 및 BE2 연결 | 두 서버를 실행해 시연 원천 조회와 월별 수집 품질 인계를 검증한다. [서버 구성](../../architecture.md#서비스-구성) |
+| 3 | H01~H06 분석 API 구현 및 FE1 검토 화면 연동 | Mock 원천으로 검토안을 만들고 최초 분석을 확정한 뒤 현재 권한으로 재조회한다. [재무 분석 명세](finance-analysis/README.md) |
+| 4 | G01~G07 자녀·목표 API 구현 및 BE3·FE2 최초 구성 연동 | BE3 A06을 연결해 공동 확인부터 자녀·목표·계획의 최종 커밋까지 검증한다. [자녀·목표 명세](goal-management/README.md) |
+| 5 | D01~D02 대시보드와 BE4 월별 조회 연동 | BE4가 커밋된 월별 확정값으로 시연 이벤트를 생성하고, 적용 후 BE2가 BE3 A07의 새 버전을 카드와 상세에 반영한다. [대시보드 명세](portfolio-dashboard/README.md) · [BE4 감지](../plan-review/change-notification/change-detection.md) |
+
+## 9. 생성 및 수정 대상 파일
+
+아래 패키지·파일명은 구현 대상 제안이다. 신규 Java 기준 경로는 `backend/src/main/java/com/woori/childasset/householdfinance/`이다.
+
+| 범위 | 대상 |
+| --- | --- |
+| 금융모의서버 | 은행·카드 조회 엔드포인트, 기간·허용 키·커서 필터, 시연 원천 데이터와 실행 설정. 별도 실행 서비스의 파일 경로는 팀 저장소·배포 방식에 맞춰 확정한다. |
+| 우리 서비스 서버의 BE2 수집 | `collection/MockMyDataClient.java`, `collection/FinanceCollectionService.java`, `collection/CollectionQualityEvaluator.java`, `backend/src/test/resources/mock-mydata/`의 HTTP 계약 테스트 자료 |
+| 분석 | `analysis/FinanceAnalysisController.java`, `analysis/FinanceAnalysisService.java`, `analysis/TransactionPreprocessor.java`, `analysis/TransactionClassifier.java`, `analysis/FinanceAnalysisCalculator.java`, 분석·월별 저장 엔티티와 Repository |
+| 자녀·목표 | `goal/ChildGoalController.java`, `goal/InitialPlanController.java`, `goal/InitialPlanService.java`, 자녀·목표 엔티티와 Repository |
+| 대시보드 | `dashboard/DashboardController.java`, `dashboard/DashboardQueryService.java`, `dashboard/HouseholdContributionCalculator.java` |
+| DB·환경 | `backend/src/main/resources/db/migration/`에 합의한 버전으로 수집 및 분석·자녀·목표 스키마를 추가한다. `application.yml`에 Mock 접속 설정을 추가한다. Compose 배치가 확정되면 `compose.yml`, `.env.example`, `infra/README.md`를 갱신한다. |
+| 테스트·문서 | `backend/src/test/java/com/woori/childasset/householdfinance/`에 단위·계약·MySQL 통합 검증을 추가한다. 합의 결과를 `docs/api-spec.md`, `docs/database.md`와 관련 기능 명세에 반영한다. |
+
+## 10. 테스트 계획
+
+- **수집 계약**에서 무동의 호출 0회, 일부 계좌·카드 허용, 미보유·정상 0건·실패 분리, 페이지 누락·반복 커서, 원천 중복·충돌을 검증한다.
+- **분석 단위·권한**에서 비연속 두 달, 필수 오류 우선, 내부이체·카드 할부·취소, 최종 검토 제약, 원 단위 반올림·음수, 철회 후 확정 차단 및 접근 가능한 기존 확정본 재사용을 검증한다.
+- **MySQL 통합**에서 분석·선택 원자 저장, 동시 최초 기준 한 건, 월 보정 갱신, 활성 목표 유일성, 승인 72시간 경계와 중복 보호자, A06 중간 실패 롤백과 재요청을 검증한다.
+- **통합 시나리오**에서 분석 확정 → 첫 확인 → 최종 커밋 → A07 대시보드 조회를 검증한다. 예산 100만 원·납입 94만 원, 부족액 0·양수·계산 불가, 필수 계획 누락·버전 불일치, BE4의 연속 3개월과 누락월·범위 불일치를 포함한다.
+
+구현 후 `backend/`에서 `./gradlew.bat test`, Docker가 실행 중일 때 `./gradlew.bat integrationTest`, CI 기준으로 `./gradlew.bat --no-daemon build`를 실행한다.

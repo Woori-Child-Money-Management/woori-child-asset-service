@@ -6,9 +6,9 @@
 - [금융모의서버 DB ERD](#3-금융모의서버-db-erd)
 - [개발서버 배포와 초기 적재](architecture.md#개발서버-배포-구성)
 
-DB-01~51은 우리 서비스 기준이다. 이 중 DB-05~08은 서비스가 관리하는 연결·동의·수집 기록이며, DB-09~13은 서비스가 HTTP로 받아 보관하는 원천 자료의 사본이다. 금융모의서버 DB의 모의 계좌·거래·카드 청구 행은 별도 원천이다. 서비스 DB의 P2 테이블은 후속 실행의 참조와 처리 내역 설계에 해당한다.
+DB-01~51은 기존 우리 서비스 기준이다. DB-01~06은 BE1, DB-07~13은 BE2의 쓰기 책임으로 정리한다. DB-05는 BE1이 연결과 Mock 식별자를 관리하고 BE2는 공개 인터페이스로 connectionId를 받는다. DB-07~08은 BE2 수집 실행·품질, DB-09~13은 BE2가 HTTP로 받아 검증·정규화·저장하는 원천 사본이다. 금융모의서버 DB의 모의 계좌·거래·카드 청구 행은 별도 원천이다. 서비스 DB의 P2 테이블은 후속 실행의 참조와 처리 내역 설계에 해당한다.
 
-기준은 **팀 ERD v5.2 통합안**이다. 기존 DB-01~40을 유지하고 BE3 기존 9개 테이블을 확장했다. 새 테이블 11개에 DB-41~51을 부여해 총 **51개 테이블**을 정리했다.
+기준은 **팀 ERD v5.2 통합안**이다. 기존 DB-01~40을 유지하고 BE3 기존 9개 테이블을 확장했다. 새 테이블 11개에 DB-41~51을 부여해 총 **51개 테이블**을 정리했다. **2026-12-03 BE1 추가 설계 제안**으로 `auth_sessions`, `refresh_tokens` 2개를 추가한다(후보 DB-52~53, 승인 시 53개). 기존 번호와 다른 모듈의 컬럼은 유지한다. 아래 BE1 변경은 [상세 명세](features/family-and-mydata/README.md) 기준의 팀 리뷰용이며 아직 SQL 적용·ERD 이미지 갱신·구현 완료를 뜻하지 않는다.
 
 - **P0**에는 수시입출금·적금·펀드 상세와 추천 정책 버전을 포함한다. 펀드 월말 총수익지수는 산정 방식에 따라 선택한다.
 - **보험 추천 확장**의 상세·환급표 구조와 **P2** 모의 가입·모의금융 요청·만기 수령 테이블도 ERD에 표시한다. 전체 구조의 문서화와 MVP 구현·마이그레이션 승인은 별도다.
@@ -16,12 +16,12 @@ DB-01~51은 우리 서비스 기준이다. 이 중 DB-05~08은 서비스가 관�
 
 ## DB-01 — users (보호자)
 
-로그인과 가족 서비스에서 사용하는 보호자 계정
+로그인과 가족 서비스에서 사용하는 보호자 계정. 로그인 구현 시 사전 등록 시드 계정 및 BCrypt 해시를 사용한다. **로그인 보류 기간에는 데모 계정을 `password_hash = NULL`로 시드한다(DEC-BE1-003).** 이메일 정규화(trim·소문자), 중복 검증 후 UNIQUE 적용. `password_hash`는 향후 SSO 호환을 위해 nullable 유지. `status`는 ACTIVE 호환값만 사용하며 정지/관리자 기능은 제외한다.
 
 | 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
 | --- | --- | --- | --- |
 | id | CHAR(36) | NO | PK |
-| email | VARCHAR(254) | NO | - |
+| email | VARCHAR(254) | NO | UNIQUE (V4 적용) |
 | password_hash | VARCHAR(255) | YES | - |
 | display_name | VARCHAR(80) | NO | - |
 | status | VARCHAR(20) | NO | - |
@@ -30,7 +30,7 @@ DB-01~51은 우리 서비스 기준이다. 이 중 DB-05~08은 서비스가 관�
 
 ## DB-02 — families (가족 그룹)
 
-서비스 이용과 가구 분석의 기준이 되는 가족
+서비스 이용과 가구 분석의 기준이 되는 가족. 별도 status 컬럼 없이 활성 구성원 0명이면 비활성으로 판정한다.
 
 | 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
 | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ DB-01~51은 우리 서비스 기준이다. 이 중 DB-05~08은 서비스가 관�
 
 ## DB-03 — family_members (가족 보호자)
 
-가족 소속, 모임장과 초대 보호자의 역할 및 탈퇴 상태
+가족 소속, 모임장과 초대 보호자의 역할 및 탈퇴 상태. `role=OWNER/INVITED_GUARDIAN`, `status=ACTIVE/LEFT`. `INDEX(user_id, status)` 추가 제안. 가족당 활성 보호자 최대 2명·OWNER 1명, 사용자당 활성 가족 최대 1개를 가족/사용자 행 잠금으로 보장한다.
 
 | 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
 | --- | --- | --- | --- |
@@ -54,7 +54,7 @@ DB-01~51은 우리 서비스 기준이다. 이 중 DB-05~08은 서비스가 관�
 
 ## DB-04 — family_invitations (가족 초대)
 
-가족 연결 요청과 초대 처리 이력
+가족 연결 요청과 초대 처리 이력. 초대 토큰 원문 대신 SHA-256 hex 해시만 저장한다. `PENDING/ACCEPTED/CANCELED`, 만료는 시각 기준 계산. 신규 `UNIQUE(token_hash)` 제안.
 
 | 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
 | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ DB-01~51은 우리 서비스 기준이다. 이 중 DB-05~08은 서비스가 관�
 | family_id | CHAR(36) | NO | FK |
 | inviter_user_id | CHAR(36) | NO | FK |
 | invitee_user_id | CHAR(36) | YES | FK |
-| token_hash | CHAR(64) | NO | - |
+| token_hash | CHAR(64) | NO | UNIQUE (제안) |
 | status | VARCHAR(20) | NO | - |
 | expires_at | DATETIME(6) | NO | - |
 | accepted_at | DATETIME(6) | YES | - |
@@ -71,7 +71,7 @@ DB-01~51은 우리 서비스 기준이다. 이 중 DB-05~08은 서비스가 관�
 
 ## DB-05 — finance_connections (금융정보 연결)
 
-보호자별 금융기관·업권 연결과 유효 상태
+보호자별 금융기관·업권 연결과 유효 상태. **BE1 쓰기 전용**, `UNIQUE(user_id, institution_code, sector)`(V4 적용). `AVAILABLE/CONNECTED/DISCONNECTED`, 만료 시 유효 상태를 계산(EXPIRED 응답 전용). AVAILABLE의 connected_at은 NULL, CONNECTED는 subject_key·connected_at·expires_at 필수. 철회/탈퇴 시 연결 행을 삭제하지 않고 DISCONNECTED로 변경한다. `subject_key`는 Mock 식별자이며 실제 금융기관 토큰이 아니므로 FE·JWT·LLM·로그에 노출하지 않는다. `resource_keys`는 연결에 속한 Mock 계좌·카드 키 JSON 배열이며, BE1이 `FinanceAccessApi`의 허용 키로 명시 전달한다(DEC-BE1-003).
 
 | 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
 | --- | --- | --- | --- |
@@ -79,15 +79,17 @@ DB-01~51은 우리 서비스 기준이다. 이 중 DB-05~08은 서비스가 관�
 | user_id | CHAR(36) | NO | FK |
 | institution_code | VARCHAR(40) | NO | - |
 | sector | VARCHAR(16) | NO | - |
+| subject_key | VARCHAR(128) | YES | V4 추가 |
+| resource_keys | JSON | YES | V4 추가 |
 | status | VARCHAR(20) | NO | - |
-| connected_at | DATETIME(6) | NO | - |
+| connected_at | DATETIME(6) | YES | V4에서 NOT NULL 완화 |
 | expires_at | DATETIME(6) | YES | - |
 | disconnected_at | DATETIME(6) | YES | - |
 
 
-## DB-06 — finance_consents (분석·공유 동의)
+## DB-06 — finance_consents (수집·분석·공유 동의)
 
-보호자가 가족 그룹에 제공한 분석·공유 동의 및 철회 이력
+보호자가 가족 그룹에 제공한 수집·분석·공유 동의 및 철회 이력. `consent_type=MYDATA_CONNECTION/ANALYSIS/FAMILY_SHARE`. `scope_snapshot`은 유형별 정규화 JSON이며 FAMILY_SHARE 수신자 `recipientGuardianId`를 포함한다. 원문 비밀번호·토큰은 저장하지 않는다. `INDEX(family_id, user_id, consent_type)` 추가 제안. 상태는 revoked_at/expires_at으로 계산하고 가족 행 잠금으로 유형별 유효 동의 1건을 보장한다. 기존 scope/등록시각은 유지하고 철회·재동의 이력을 보존한다.
 
 | 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
 | --- | --- | --- | --- |
@@ -1033,12 +1035,43 @@ P2. 실제 수령금 1회만 반영. 보험 복수 지급 가능성은 settlemen
 인덱스·기본값 — INDEX `(goal_id, received_at)`, UNIQUE `mock_settlement_ref`
 
 
+## DB-52 (후보) — auth_sessions (로그인 인증 세션)
+
+> 로그인 보류로 **미적용**(DEC-BE1-003). BE1 V4에 포함하지 않았다.
+
+신규 BE1 설계 제안. JWT `sid`로 공통 MySQL 인증 세션을 검증하며 로그아웃·Refresh 재사용 시 해당 세션을 폐기한다. 최초 로그인 기준 최대 7일 절대 만료. Servlet 세션이나 Redis는 추가하지 않는다.
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| id | CHAR(36) | NO | PK |
+| user_id | CHAR(36) | NO | FK → users.id, INDEX |
+| created_at | DATETIME(6) | NO | - |
+| expires_at | DATETIME(6) | NO | - |
+| revoked_at | DATETIME(6) | YES | - |
+
+## DB-53 (후보) — refresh_tokens (갱신 토큰 이력)
+
+신규 BE1 설계 제안. 32바이트 이상 난수 토큰의 SHA-256 hex만 저장한다. Rotation 시 기존 used_at을 기록하고 새 토큰 행을 추가한다. 갱신·로그아웃은 동일 auth_sessions 행 잠금, 현재 유효 토큰은 세션당 최대 1개다. 사용 완료 토큰 해시는 재사용 탐지를 위해 세션 만료까지 보존한다. 토큰과 세션의 만료·폐기 이력 정리 정책은 별도 협의.
+
+| 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
+| --- | --- | --- | --- |
+| id | CHAR(36) | NO | PK |
+| session_id | CHAR(36) | NO | FK → auth_sessions.id, INDEX |
+| token_hash | CHAR(64) | NO | UNIQUE |
+| issued_at | DATETIME(6) | NO | - |
+| expires_at | DATETIME(6) | NO | - |
+| used_at | DATETIME(6) | YES | - |
+
+두 테이블은 로그인 보류로 미적용이며, DB 번호 및 신규 Flyway 버전은 로그인 구현 시 팀 승인 후 정한다. 실제 적용은 [auth.md §6](features/family-and-mydata/auth.md#6-db-설계)를 기준으로 한다. 기존 V2 마이그레이션은 변경하지 않는다.
+
 ## 적용 전 확인 사항
 
 - **최초 추천 식별자** — v5.2 물리 모델은 목표 생성 전 `draft_key`를 사용하며, 확정 계획은 고정 `planId`와 `plan_revisions`로 관리한다. BE2 기능 명세는 최초 추천부터 `planId`로 연결하므로 BE2·BE3가 발급 시점과 `draft_key` 매핑, API DTO를 합의한다. [API 연동 명세](api-spec.md)의 미확정 항목을 참조한다.
 - **가구 예산** — BE2의 가용금액 초과 경고와 v5.2의 가구 예산 부족 시 확정 보류 사이의 적용 기준을 합의한다. v5.2는 납입 전 가용금액과 산정 기준을 스냅샷에 담을 수 있다.
 - **보험·P2** — 보험 추천과 모의 가입·납입·만기 처리의 구현 범위, 가입 자격에 필요한 보호자 및 보유 상품 정보 제공은 팀 확인 대상이다. P2 3개 테이블의 마이그레이션은 후속 범위이며 모의금융 원장 식별자는 외부 참조로 보관한다.
-- **저장 책임·마이그레이션** — 하단 DBML의 TableGroup은 v5.2 원문을 유지한다. 실제 마이데이터 업무 분장은 저장소 개발 지침과 BE2 기능 명세를 적용하며, 원천·수집 테이블의 저장 책임과 Flyway 순서는 팀과 확인한다. 신규 UNIQUE를 적용하기 전에 기존 데이터의 중복을 검증한다.
+- **저장 책임·마이그레이션** — 하단 DBML의 BE1/BE2 TableGroup을 최신 R&R에 맞춘 제안으로 갱신한다. DB-05와 DB-07~13의 쓰기 경계, 식별자 매핑·FK·Flyway 순서·원천 보존 정책은 관련 담당과 합의한다. 신규 UNIQUE 적용 전에 기존 데이터 중복과 정규화 충돌을 확인하고 백필한다. DB-05 subject_key가 필요한 기존 연결은 가상 시드로만 매핑하고 미매핑 자료를 사용하지 않는다. 이미 적용된 V2 SQL은 보존하고 신규 버전을 조율한다(BE4 V3, BE1 V4 적용).
+- **확정 권한 버전 보존** — H01 검토 상태 및 G05/R06 승인 회차에 `accessVersion`을 보존하고 최종 확정에서 비교하는 연동 기준을 적용한다. 기존 `initial_plan_intents`(DB-27)와 `plan_change_approval_rounds`(DB-37)에는 전용 컬럼이 없으므로 BE2·BE3·BE4가 저장 위치·타입(예: CHAR(64))과 마이그레이션을 협의한다. `scope_key`나 계획 revision을 권한 버전으로 대체하지 않는다. 이 문서에서는 해당 모듈의 기존 컬럼을 유지한다.
+- **BE1 인증 세션·동의** — 추가 DB 번호 및 인덱스/nullable 변경, 만료·폐기 토큰 이력 정리 정책을 팀 리뷰 후 확정한다. 신규 빈 DB와 기존 V2 DB의 마이그레이션 및 JPA validate, 두 노드 Rotation·로그아웃 경합, 철회-확정 경합을 MySQL 통합 테스트로 검증한다.
 
 
 # DB모델링
@@ -1047,18 +1080,18 @@ P2. 실제 수령금 1회만 반영. 보험 복수 지급 가능성은 settlemen
 
 ## 1. 우리 서비스 DB ERD (DBML)
 
-아래 DBML은 제공된 팀 ERD v5.2 원문이다. dbdiagram.io에 붙여넣어 통합 ERD를 확인할 수 있다. FK와 제약의 실제 MySQL 적용은 별도 검증 대상이다.
+아래 DBML은 팀 ERD v5.2에 BE1의 2026-12-03 변경 제안을 반영한 통합안이다. 기존 51개 테이블 번호를 유지하고 인증 테이블 2개(후보)를 추가했으며 BE1/BE2 그룹을 최신 R&R로 정리했다. dbdiagram.io에 붙여넣어 검토할 수 있다. 실제 FK·제약·마이그레이션 검증 및 팀 승인은 별도다.
 
 ```dbml
 Project woori_first_won {
   database_type: 'MySQL'
-  Note: '팀 ERD 40개 유지 + BE3 v1.1 및 추천정책 v5.2 확장안. P2 모의금융은 후속 범위. 원화 BIGINT, 금리 소수비율, UTC DATETIME(6).'
+  Note: '팀 ERD v5.2 기존 51개 + BE1 인증 2개 추가 제안. P2 모의금융은 후속 범위. 원화 BIGINT, 금리 소수비율, UTC DATETIME(6).'
 }
 
 // DB-01 users (보호자)
 Table users {
   id char(36) [pk, not null]
-  email varchar(254) [not null]
+  email varchar(254) [not null, unique]
   password_hash varchar(255) [null]
   display_name varchar(80) [not null]
   status varchar(20) [not null]
@@ -1084,6 +1117,7 @@ Table family_members {
 
   indexes {
     (family_id, user_id) [pk]
+    (user_id, status)
   }
   Note: '가족 소속, 모임장과 초대 보호자의 역할 및 탈퇴 상태'
 }
@@ -1094,7 +1128,7 @@ Table family_invitations {
   family_id char(36) [not null]
   inviter_user_id char(36) [not null]
   invitee_user_id char(36) [null]
-  token_hash char(64) [not null]
+  token_hash char(64) [not null, unique]
   status varchar(20) [not null]
   expires_at datetime(6) [not null]
   accepted_at datetime(6) [null]
@@ -1108,14 +1142,19 @@ Table finance_connections {
   user_id char(36) [not null]
   institution_code varchar(40) [not null]
   sector varchar(16) [not null]
+  subject_key varchar(128) [null]
+  resource_keys json [null, note: 'Mock 계좌·카드 키 배열']
   status varchar(20) [not null]
-  connected_at datetime(6) [not null]
+  connected_at datetime(6) [null]
   expires_at datetime(6) [null]
   disconnected_at datetime(6) [null]
-  Note: '보호자별 금융기관·업권 연결과 유효 상태'
+  indexes {
+    (user_id, institution_code, sector) [unique]
+  }
+  Note: 'BE1 소유 Mock 연결 매핑 및 유효 상태'
 }
 
-// DB-06 finance_consents (분석·공유 동의)
+// DB-06 finance_consents (수집·분석·공유 동의)
 Table finance_consents {
   id char(36) [pk, not null]
   family_id char(36) [not null]
@@ -1126,7 +1165,37 @@ Table finance_consents {
   granted_at datetime(6) [not null]
   expires_at datetime(6) [null]
   revoked_at datetime(6) [null]
-  Note: '보호자가 가족 그룹에 제공한 분석·공유 동의 및 철회 이력'
+  indexes {
+    (family_id, user_id, consent_type)
+  }
+  Note: '보호자별 수집·분석·공유 동의와 철회 이력'
+}
+
+// DB-52 (후보) auth_sessions
+Table auth_sessions {
+  id char(36) [pk, not null]
+  user_id char(36) [not null]
+  created_at datetime(6) [not null]
+  expires_at datetime(6) [not null]
+  revoked_at datetime(6) [null]
+  indexes {
+    user_id
+  }
+  Note: 'BE1 로그인 세션; JWT sid, 절대 만료, 폐기'
+}
+
+// DB-53 (후보) refresh_tokens
+Table refresh_tokens {
+  id char(36) [pk, not null]
+  session_id char(36) [not null]
+  token_hash char(64) [not null, unique]
+  issued_at datetime(6) [not null]
+  expires_at datetime(6) [not null]
+  used_at datetime(6) [null]
+  indexes {
+    session_id
+  }
+  Note: 'BE1 Rotation 및 재사용 감지용 해시 이력'
 }
 
 // DB-07 finance_collection_runs (금융 수집 실행)
@@ -1938,6 +2007,8 @@ Ref: family_invitations.invitee_user_id > users.id
 Ref: finance_connections.user_id > users.id
 Ref: finance_consents.family_id > families.id
 Ref: finance_consents.user_id > users.id
+Ref: auth_sessions.user_id > users.id
+Ref: refresh_tokens.session_id > auth_sessions.id
 Ref: finance_collection_runs.connection_id > finance_connections.id
 Ref: finance_collection_runs.family_id > families.id
 Ref: finance_collection_months.run_id > finance_collection_runs.id
@@ -2027,6 +2098,11 @@ TableGroup BE1 {
   family_invitations
   finance_connections
   finance_consents
+  auth_sessions
+  refresh_tokens
+}
+
+TableGroup BE2 {
   finance_collection_runs
   finance_collection_months
   bank_accounts
@@ -2034,9 +2110,6 @@ TableGroup BE1 {
   cards
   card_statements
   card_statement_items
-}
-
-TableGroup BE2 {
   children
   goals
   finance_analysis_scopes
@@ -2090,6 +2163,8 @@ TableGroup BE3_P2 {
 ## 2. 영역별 ERD 이미지
 
 모의금융 P2를 제외한 팀 ERD v5.2의 테이블 48개를 아래 영역별 PNG로 정리했다. 이미지 하단에서 출발 컬럼과 참조 컬럼을 확인할 수 있다. 추천·포트폴리오 영역은 상품 카탈로그, 추천·시뮬레이션, 최초 확정으로 나눴다. 보험은 추천 확장 설계이며, 모의금융 P2는 후속 범위다.
+
+> 아래 PNG는 기존 v5.2 참조 이미지이며 BE1의 신규 인증 테이블·연결 필드·인덱스·저장 책임 변경은 아직 반영되지 않았다. 팀 승인 후 최신 DBML 기준으로 다시 렌더링한다.
 
 ### 가족·인증 ERD
 
