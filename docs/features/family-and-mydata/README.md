@@ -176,7 +176,7 @@ cd backend
 | 승계·탈퇴 영향 | 진행 중인 최초 확인(G05)·변경 승인(R06) 무효화, 알림 수신 대상 | BE1·BE2·BE4 |
 | 계좌·카드 단위 선택 | MVP는 기관·업권 단위 동의이며 개별 키 선택은 후속 | BE1·BE2·FE |
 | 공통 API 명세 반영 | F05 `inviteToken`, F11~F14, F09 password·renew 및 200, Cookie·CSRF·신규 오류 코드 | BE1·FE |
-| 문서 충돌 | [plan-review README](../plan-review/README.md) 17·20행과 [change-detection.md](../plan-review/change-notification/change-detection.md) 5행의 "BE1 수집" 표현을 BE2로 정정 | BE4 |
+| 문서 정합성 | [plan-review README](../plan-review/README.md) 17·20행과 [change-detection.md](../plan-review/change-notification/change-detection.md) 5행의 "BE1 수집" 표현을 [마이데이터 업무 분장 변경](../../../AGENTS.md)에 맞춰 BE2로 정정함. BE4 리뷰 확인 필요 | BE4 |
 
 ## 10. 추가 팀 리뷰 및 적용 범위
 
