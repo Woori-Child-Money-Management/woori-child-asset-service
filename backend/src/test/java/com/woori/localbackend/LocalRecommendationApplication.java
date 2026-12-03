@@ -1,6 +1,7 @@
 package com.woori.localbackend;
 
 import com.woori.childasset.ChildAssetServiceApplication;
+import com.woori.childasset.portfolio.adjustment.api.PortfolioAdjustmentController;
 import com.woori.childasset.portfolio.recommendation.application.RecommendationSource;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -25,6 +26,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class LocalRecommendationApplication {
     private static final String A03 = "/api/v1/goals/{goalId}/recommendations";
     private static final String A04 = "/api/v1/recommendations/{runId}";
+    private static final String A05 = "/api/v1" + PortfolioAdjustmentController.PATH;
 
     public static void main(String[] args) {
         var port = System.getenv().getOrDefault("F08_DEMO_PORT", "8080");
@@ -41,10 +43,10 @@ public class LocalRecommendationApplication {
     @Bean
     @Order(0)
     SecurityFilterChain localRecommendationSecurity(HttpSecurity http) throws Exception {
-        return http.securityMatcher(A03, A04)
+        return http.securityMatcher(A03, A04, A05)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, A03).authenticated()
+                .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, A03, A05).authenticated()
                         .requestMatchers(HttpMethod.GET, A04).authenticated().anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();
