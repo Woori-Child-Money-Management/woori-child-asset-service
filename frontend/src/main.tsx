@@ -11,11 +11,12 @@ import "./phone-layout.css";
 
 document.title = "우리 아이 WON해";
 
-const liveRequested = import.meta.env.DEV
-  && ["localhost", "127.0.0.1"].includes(window.location.hostname)
-  && new URLSearchParams(window.location.search).get("be2") === "live";
 const guardianId = import.meta.env.VITE_BE2_DEMO_GUARDIAN_ID;
 const familyId = import.meta.env.VITE_BE2_DEMO_FAMILY_ID;
+const mode = new URLSearchParams(window.location.search).get("be2");
+const liveRequested = import.meta.env.DEV
+  && ["localhost", "127.0.0.1"].includes(window.location.hostname)
+  && (mode === "live" || (mode === null && Boolean(guardianId && familyId)));
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

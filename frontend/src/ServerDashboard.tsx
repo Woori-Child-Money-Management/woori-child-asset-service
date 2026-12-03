@@ -3,12 +3,13 @@ import { BigNumber, Button, Card, Notice, RatioBar } from "./components";
 import { financeApi, type DashboardChild, type DashboardDetail, type DashboardSummary, type ServerFamily } from "./be2FinanceApi";
 import { money } from "./model";
 
-export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back }: {
+export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, openCatalog, back }: {
   family: ServerFamily;
   childId?: string;
   openChild: (childId: string) => void;
   openGoal: (childId?: string) => void;
   openAnalysis: () => void;
+  openCatalog: () => void;
   back: () => void;
 }) {
   const api = useMemo(() => financeApi(family.guardianId, family.familyId), [family.guardianId, family.familyId]);
@@ -76,6 +77,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
         {result.activeReviewEvent && <Notice>
           {result.activeReviewEvent.detectedMonth} 가구 가용금액이 {result.activeReviewEvent.direction === "DECREASE" ? "줄었어요." : "늘었어요."}
         </Notice>}
+        <Button variant="text" onClick={openCatalog}>BE3 상품 탐색</Button>
         <h2>자녀별 계획</h2>
         {result.children.length === 0 && <Notice>등록된 자녀가 없어요.</Notice>}
         {result.children.map((child) => (

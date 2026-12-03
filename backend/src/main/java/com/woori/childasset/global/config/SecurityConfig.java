@@ -64,7 +64,7 @@ public class SecurityConfig {
                                 InitialDraftRecommendationController.SIMULATIONS).authenticated()
                         .requestMatchers(HttpMethod.GET, InitialPlanController.DRAFT_PATH,
                                 InitialPlanController.ACTIVE_GOAL_PATH, DashboardController.PATH,
-                                DashboardController.DETAIL_PATH).authenticated()
+                                DashboardController.DETAIL_PATH, "/api/v1/products", "/api/v1/products/*").authenticated()
                         .requestMatchers(HttpMethod.PATCH, InitialPlanController.DRAFT_PATH).authenticated()
                         .requestMatchers(HttpMethod.DELETE, InitialPlanController.GOAL_PATH).authenticated()
                         .requestMatchers(BE1_PATHS).authenticated()

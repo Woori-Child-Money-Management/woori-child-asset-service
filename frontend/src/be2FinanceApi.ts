@@ -50,12 +50,45 @@ export type GoalDraft = {
   goal: GoalTarget;
   budget: { monthlyAvailableKrw: number; householdMonthlyContributionKrw: number; remainingKrw: number; overBudget: boolean };
 };
+export type ProductAssetClass = "CASH" | "SAVINGS" | "BOND_FUND" | "EQUITY_FUND" | "INSURANCE";
+
+export type ServerProductOption = {
+  optionCode: string;
+  paymentMode: string | null;
+  termMonths: number | null;
+  paymentTermMonths: number | null;
+  minMonthlyKrw: number | null;
+  maxMonthlyKrw: number | null;
+  active: boolean;
+};
+
+export type ServerProductSummary = {
+  productId: string;
+  productCode: string;
+  productName: string;
+  providerName: string;
+  assetClass: ProductAssetClass;
+  sourceVerified: boolean;
+};
+
+export type ServerProductDetail = {
+  summary: ServerProductSummary & { options: ServerProductOption[] };
+  sourceVerified: boolean;
+};
+
+export type ServerProductPage = {
+  items: ServerProductSummary[];
+  page: number;
+  size: number;
+  totalElements: number;
+};
+
 export type DraftCandidate = {
   candidateId: string;
   rank: number;
   expectedAmountKrw: number;
   canApply: boolean;
-  items: { productId: string; optionCode: string; monthlyAmountKrw: number; paymentMonths: number }[];
+  items: { productId: string; catalogKey: string; optionCode: string; monthlyAmountKrw: number; paymentMonths: number }[];
 };
 export type DraftRecommendation = {
   runId: string;
@@ -135,6 +168,13 @@ export function financeApi(guardianId: string, familyId: string) {
   }
 
   return {
+    products: (assetClass: ProductAssetClass | "", page: number, signal?: AbortSignal) => {
+      const query = new URLSearchParams({ page: String(page), size: "10" });
+      if (assetClass) query.set("assetClass", assetClass);
+      return request<ServerProductPage>(`/api/v1/products?${query}`, { signal });
+    },
+    productDetail: (productId: string, signal?: AbortSignal) =>
+      request<ServerProductDetail>(`/api/v1/products/${encodeURIComponent(productId)}`, { signal }),
     latest: (signal?: AbortSignal) => request<{ analysis: ConfirmedAnalysis | null }>(analysisPath + "/latest-confirmed", { signal }),
     children: () => request<{ items: RegisteredChild[] }>(familyPath + "/children"),
     dashboard: (signal?: AbortSignal) => request<DashboardSummary>(familyPath + "/dashboard", { signal }),

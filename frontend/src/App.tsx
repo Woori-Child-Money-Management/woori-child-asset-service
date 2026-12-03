@@ -19,6 +19,7 @@ import Registration from "./Registration";
 import Home from "./Home";
 import PlanFlow from "./PlanFlow";
 import InitialDraftRecommendation from "./InitialDraftRecommendation";
+import ServerProductCatalog from "./ServerProductCatalog";
 import ReplanFlow from "./ReplanFlow";
 import { createDecreaseDraft, decreasePreview, finishReplan, increasePreview, isLegacyIncreaseFixture, mockSurplusEvent } from "./replan";
 import { canAnalyzeParent } from "./plan-household";
@@ -140,6 +141,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
   const [serverDrafts, setServerDrafts] = useState<Record<string, GoalDraft>>({});
   const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
   const [serverDetail, setServerDetail] = useState<string>();
+  const [catalogFrom, setCatalogFrom] = useState<"home" | "goal">("home");
   const [serverSaving, setServerSaving] = useState(false);
   const serverChildIds = useRef(new Set<string>());
   const serverRegistered = useRef<State["children"]>([]);
@@ -153,7 +155,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
-    if (serverFamily && !["household-analysis", "child", "goal", "home", "dashboard"].includes(requested)) return;
+    if (serverFamily && !["household-analysis", "child", "goal", "home", "dashboard", "products"].includes(requested)) return;
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
@@ -186,7 +188,8 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
   const notify = (message: string) => setToast(message);
   const back = () => {
     if (serverFamily) {
-      if (["dashboard", "goal", "child"].includes(screen)) go("home");
+      if (screen === "products") go(catalogFrom);
+      else if (["dashboard", "goal", "child"].includes(screen)) go("home");
       else if (screen !== "household-analysis") go("household-analysis");
       return;
     }
@@ -400,6 +403,11 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
   const serverTarget = serverFamily ? s.children.find((child) => child.id === targetChildId(s)) ?? s.children[0] : undefined;
   const serverDraft = serverTarget ? serverDrafts[serverTarget.id] : undefined;
 
+  function openServerCatalog(from: "home" | "goal") {
+    setCatalogFrom(from);
+    go("products");
+  }
+
   function openServerGoal(analysis: ConfirmedAnalysis, registered: RegisteredChild[], dashboard: DashboardSummary) {
     const children = registered.map((child) => ({ id: child.childId, name: child.displayName, birth: child.birthDate }));
     serverChildIds.current = new Set(children.map((child) => child.id));
@@ -602,8 +610,11 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
         {serverFamily && (screen === "home" || screen === "dashboard") && (
           <ServerDashboard family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal}
-            openAnalysis={() => go("household-analysis")} back={() => go("home")} />
+            openAnalysis={() => go("household-analysis")} openCatalog={() => openServerCatalog("home")}
+            back={() => go("home")} />
         )}
+        {serverFamily && screen === "products" &&
+          <ServerProductCatalog family={serverFamily} />}
         {(surveyScreens as readonly Screen[]).includes(screen) && <SurveyFlow {...props} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily}
           onServerContinue={serverFamily ? openServerGoal : undefined} />}
@@ -629,6 +640,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
             </Notice>}
             {serverDraft && <InitialDraftRecommendation key={`${serverDraft.compositionRef}:${serverDraft.draftVersion}`}
               draft={serverDraft} family={serverFamily} />}
+            <Button variant="text" onClick={() => openServerCatalog("goal")}>BE3 상품 탐색</Button>
             <Button variant="text" onClick={() => go("home")}>대시보드 보기</Button>
             <Button variant="text" onClick={() => selectServerGoal()}>새 자녀 목표 설정하기</Button>
           </>

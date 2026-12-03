@@ -6,6 +6,7 @@ import { money } from "./model";
 export default function InitialDraftRecommendation({ draft, family }: { draft: GoalDraft; family: ServerFamily }) {
   const api = financeApi(family.guardianId, family.familyId);
   const [run, setRun] = useState<DraftRecommendation | null>(null);
+  const [productNames, setProductNames] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<DraftPreview | null>(null);
   const [applied, setApplied] = useState<AppliedInitialPlan | null>(null);
   const request = useRef<{ simulationId: string; key: string } | null>(null);
@@ -18,7 +19,12 @@ export default function InitialDraftRecommendation({ draft, family }: { draft: G
     setRun(null);
     setPreview(null);
     try {
-      setRun(await api.recommendDraft(draft));
+      const result = await api.recommendDraft(draft);
+      setRun(result);
+      const productIds = [...new Set(result.topPortfolios.flatMap(({ items }) => items.map(({ productId }) => productId)))];
+      const details = await Promise.allSettled(productIds.map((id) => api.productDetail(id)));
+      setProductNames(Object.fromEntries(details.flatMap((detail) => detail.status === "fulfilled"
+        ? [[detail.value.summary.productId, detail.value.summary.productName]] : [])));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "추천을 불러올 수 없어요.");
     } finally {
@@ -65,10 +71,16 @@ export default function InitialDraftRecommendation({ draft, family }: { draft: G
       <Button disabled={pending} onClick={() => void recommend()}>저장한 작성안으로 추천받기</Button>
       {pending && <p role="status">서버에서 계산 중이에요.</p>}
       {error && <Notice warning>{error}</Notice>}
+      {run && <h3>추천 상품 목록 · {run.topPortfolios.length}개 안</h3>}
       {run && run.topPortfolios.length === 0 && <Notice>조건에 맞는 추천안이 없어요.</Notice>}
       {run && run.topPortfolios.map((candidate) => (
-        <div key={candidate.candidateId} className="summary-line">
-          <span>추천 {candidate.rank}안 · 예상 {money(candidate.expectedAmountKrw)}</span>
+        <div key={candidate.candidateId}>
+          <p>추천 {candidate.rank}안 · 예상 {money(candidate.expectedAmountKrw)}</p>
+          <ul>
+            {candidate.items.map((item) => <li key={`${item.productId}:${item.optionCode}`}>
+              {productNames[item.productId] ?? item.catalogKey} · 월 {money(item.monthlyAmountKrw)}
+            </li>)}
+          </ul>
           <Button variant="secondary" disabled={pending || !candidate.canApply}
             onClick={() => void compare(run, candidate)}>미리보기</Button>
         </div>
