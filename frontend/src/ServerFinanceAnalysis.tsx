@@ -7,6 +7,7 @@ import {
   FinanceApiError,
   type AnalysisDraft,
   type ConfirmedAnalysis,
+  type DashboardSummary,
   type ReviewGroup,
   type RegisteredChild,
   type Selection,
@@ -21,11 +22,12 @@ const unavailableMessages = {
 };
 const classification = { INCLUDED: "포함", EXCLUDED: "제외", REVIEW_REQUIRED: "검토 필요" };
 
-export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary }: {
+export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary, onContinue }: {
   guardianId: string;
   familyId: string;
   footer: FlowProps["footer"];
   renderSummary: (confirmed: ConfirmedAnalysis) => ReactNode;
+  onContinue?: (confirmed: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void;
 }) {
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
   const [confirmed, setConfirmed] = useState<ConfirmedAnalysis | null>(null);
@@ -135,9 +137,10 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
       {confirmed && (
         <section aria-label="서버 확정 결과">{renderSummary(confirmed)}</section>
       )}
-      {!draft && footer(busy ? "서버 확인 중…" : "새 분석 시작하기", () => void execute(start), busy)}
+      {!draft && (!confirmed || !onContinue) && footer(busy ? "서버 확인 중…" : "새 분석 시작하기", () => void execute(start), busy)}
       {!draft && confirmed && (
         <Card>
+          <Button variant="text" disabled={busy} onClick={() => void execute(start)}>새 분석 시작하기</Button>
           <Button variant="text" disabled={busy} onClick={() => void execute(readChildren)}>등록 자녀 조회</Button>
           {registeredChildren?.length === 0 && <p>등록된 자녀가 없어요.</p>}
           {registeredChildren && registeredChildren.length > 0 && (
@@ -148,6 +151,10 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
           )}
         </Card>
       )}
+      {!draft && confirmed && onContinue && footer("다음 · 자녀 목표", () => void execute(async () => {
+        const [{ items }, dashboard] = await Promise.all([api.children(), api.dashboard()]);
+        if (active.current) onContinue(confirmed, items, dashboard);
+      }), busy)}
       {draft && (
         <>
           <h2>거래 검토</h2>

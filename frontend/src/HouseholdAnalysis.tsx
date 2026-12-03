@@ -5,7 +5,7 @@ import { householdAnalysis, parentFinances } from "./plan-household";
 import { wonAmount } from "./plan-calculations";
 import { analysisConfirmed, confirmAnalysis } from "./household-plans";
 import ServerFinanceAnalysis from "./ServerFinanceAnalysis";
-import type { ServerFamily } from "./be2FinanceApi";
+import type { ConfirmedAnalysis, DashboardSummary, RegisteredChild, ServerFamily } from "./be2FinanceApi";
 
 /** 가구 재무 분석 요약 (design/11-household-analysis.html). 소득 중 지출·여유 막대와 부부 금융자산을 보여줘요. */
 export function AnalysisSummaryCard({
@@ -84,9 +84,11 @@ export function AnalysisSummaryCard({
 }
 
 /** 03 · 가구 재무 분석 확정 */
-export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily }: FlowProps & { serverFamily?: ServerFamily }) {
+export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, onServerContinue }:
+  FlowProps & { serverFamily?: ServerFamily;
+    onServerContinue?: (result: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void }) {
   if (serverFamily) {
-    return <ServerFinanceAnalysis {...serverFamily} footer={footer} renderSummary={(result) => (
+    return <ServerFinanceAnalysis {...serverFamily} footer={footer} onContinue={onServerContinue} renderSummary={(result) => (
       <AnalysisSummaryCard s={s} badge="" serverMonths={result.analysisMonths}
         data={{ included: [], assets: 0, income: result.monthlyAvgIncomeKrw,
           expenses: result.monthlyAvgFixedExpenseKrw, surplus: result.monthlyAvailableKrw }} />

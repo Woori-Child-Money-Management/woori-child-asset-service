@@ -41,6 +41,36 @@ type ReviewTransaction = {
 export type Transactions = { items: ReviewTransaction[]; nextCursor: string | null };
 export type RegisteredChild = { childId: string; displayName: string; birthDate: string };
 export type ServerFamily = { guardianId: string; familyId: string };
+export type GoalTarget = { goalName: string; targetAmountKrw: number; durationMonths: number; monthlyBudgetKrw: number };
+export type GoalDraft = {
+  compositionRef: string;
+  draftVersion: number;
+  status: string;
+  targetDate: string;
+  goal: GoalTarget;
+  budget: { monthlyAvailableKrw: number; householdMonthlyContributionKrw: number; remainingKrw: number; overBudget: boolean };
+};
+export type DashboardChild = {
+  childId: string;
+  displayName: string;
+  goal: { goalId: string; goalName: string; targetAmountKrw: number; targetDate: string; monthlyBudgetKrw: number } | null;
+  planId: string | null;
+  revision: number | null;
+  confirmedMonthlyContributionKrw: number | null;
+  forecast: { expectedAmountKrw: number | null; shortfallKrw: number | null } | null;
+};
+export type DashboardSummary = {
+  financeSummary: { monthlyAvailableKrw: number };
+  householdMonthlyContributionKrw: number;
+  remainingKrw: number;
+  overBudget: boolean;
+  children: DashboardChild[];
+  activeReviewEvent: { direction: "INCREASE" | "DECREASE"; detectedMonth: string } | null;
+};
+export type DashboardDetail = DashboardChild & {
+  items: { productId: string; productName: string; providerName: string; monthlyAmountKrw: number;
+    allocationPercent: number; termMonths: number | null }[];
+};
 
 export class FinanceApiError extends Error {
   readonly code: string;
@@ -58,12 +88,13 @@ export function financeApi(guardianId: string, familyId: string) {
     body?: object;
     key?: string;
     signal?: AbortSignal;
+    method?: "PATCH" | "DELETE";
   } = {}): Promise<T> {
     const headers = new Headers({ "X-Demo-Guardian-Id": guardianId });
     if (params.body) headers.set("Content-Type", "application/json");
     if (params.key) headers.set("Idempotency-Key", params.key);
     const result = await fetch(path, {
-      method: params.body ? "POST" : "GET",
+      method: params.method ?? (params.body ? "POST" : "GET"),
       headers,
       body: params.body ? JSON.stringify(params.body) : undefined,
       signal: params.signal,
@@ -80,6 +111,16 @@ export function financeApi(guardianId: string, familyId: string) {
   return {
     latest: (signal?: AbortSignal) => request<{ analysis: ConfirmedAnalysis | null }>(analysisPath + "/latest-confirmed", { signal }),
     children: () => request<{ items: RegisteredChild[] }>(familyPath + "/children"),
+    dashboard: (signal?: AbortSignal) => request<DashboardSummary>(familyPath + "/dashboard", { signal }),
+    dashboardChild: (childId: string, signal?: AbortSignal) => request<DashboardDetail>(
+      `${familyPath}/dashboard/children/${encodeURIComponent(childId)}`, { signal }),
+    createGoal: (body: { existingChildId?: string; child?: { displayName: string; birthDate: string }; goal: GoalTarget }, key: string) =>
+      request<GoalDraft>(familyPath + "/initial-plans", { body, key }),
+    readGoal: (ref: string) => request<GoalDraft>(`${familyPath}/initial-plans/${encodeURIComponent(ref)}`),
+    editGoal: (draft: GoalDraft, goal: GoalTarget) =>
+      request<GoalDraft>(`${familyPath}/initial-plans/${encodeURIComponent(draft.compositionRef)}`, {
+        method: "PATCH", body: { expectedDraftVersion: draft.draftVersion, goal },
+      }),
     start: (key: string) => request<AnalysisDraft | Unavailable>(analysisPath, { body: {}, key }),
     transactions: (id: string, group: string, cursor?: string | null) => request<Transactions>(
       `${analysisPath}/${encodeURIComponent(id)}/review-groups/${encodeURIComponent(group)}/transactions`

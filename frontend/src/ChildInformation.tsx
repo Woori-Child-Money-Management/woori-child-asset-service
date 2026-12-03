@@ -11,7 +11,8 @@ const validBirth = (birth: string) => {
 };
 
 /** Registration step 3 · 자녀 등록 — name and birthday for every child. */
-export default function ChildInformation({ s, update, go, footer, notify, fail }: FlowProps) {
+export default function ChildInformation({ s, update, go, footer, notify, fail, onContinue }:
+  FlowProps & { onContinue?: (child: Child) => void }) {
   const children: Child[] = s.children.length
     ? s.children
     : [{ id: "child-1", name: s.child.name, birth: s.child.birth }];
@@ -96,12 +97,12 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
       <div className="child-privacy preview-hidden">
         <Icon name="shield" size={18} />
         <p>
-          이 브라우저에만 저장해요.
+          {onContinue ? "목표 작성안에 자녀 정보를 담아요." : "이 브라우저에만 저장해요."}
           <br />
           주민등록번호나 인증서 정보는 필요하지 않아요.
         </p>
       </div>
-      {footer(s.registrationCompleted ? "저장하고 홈으로" : "등록 마치기", () => {
+      {footer(onContinue ? "다음 · 목표 설정" : s.registrationCompleted ? "저장하고 홈으로" : "등록 마치기", () => {
         if (children.some((c) => !c.name.trim() || !validBirth(c.birth))) {
           fail(
             single
@@ -111,6 +112,10 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
           return;
         }
         const saved = children.map((c) => ({ ...c, name: c.name.trim() }));
+        if (onContinue) {
+          onContinue(saved[0]);
+          return;
+        }
         update({
           children: saved,
           childCount: saved.length,
