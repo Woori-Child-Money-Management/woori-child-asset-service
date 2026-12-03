@@ -62,5 +62,12 @@ DEMO_FUND_RETURNS_V1:
   returnBasis: ANNUAL_EFFECTIVE
   feeIncluded: true
   taxIncluded: false
-  BOND_FUND: {pessimistic: -0.02, base: 0.03, optimistic: 0.05}
-  EQUITY_FUND: {pessimistic: -0.15, base: 0.06, optimistic: 0.15}
+  # Decimal annual returns. For example, 0.03 represents 3%.
+  BOND_FUND:
+    pessimistic: -0.02
+    base: 0.03
+    optimistic: 0.05
+  EQUITY_FUND:
+    pessimistic: -0.15
+    base: 0.06
+    optimistic: 0.15

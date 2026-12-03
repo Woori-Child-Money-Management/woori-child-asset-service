@@ -21,7 +21,6 @@ import com.woori.childasset.portfolio.context.application.RecommendationContextS
 import com.woori.childasset.portfolio.context.application.RecommendationContextService.*;
 import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationResult;
 import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationService;
-import com.woori.childasset.portfolio.evaluation.application.ProductForecastCalculator;
 import com.woori.childasset.portfolio.product.application.EffectiveProductConditions.Mode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -79,13 +78,13 @@ class PortfolioPipelineIntegrationTests {
         UUID savings = insertProduct("PIPELINE-SAVINGS", "SAVINGS");
         jdbc.update("""
                 insert into cash_terms(product_id, principal_guaranteed, deposit_protected,
-                  partial_withdrawal_allowed, full_withdrawal_allowed)
-                values (?, true, true, false, false)
+                  partial_withdrawal_allowed, full_withdrawal_allowed, base_rate, settlement_days)
+                values (?, true, true, false, false, 0.02, 0)
                 """, cash.toString());
         jdbc.update("""
                 insert into deposit_savings_terms(product_id, principal_guaranteed, deposit_protected,
-                  partial_withdrawal_allowed, early_termination_allowed)
-                values (?, true, true, false, false)
+                  partial_withdrawal_allowed, early_termination_allowed, settlement_days)
+                values (?, true, true, false, false, 0)
                 """, savings.toString());
         UUID cashOption = insertOption(cash, "CASH", "FLEXIBLE", 12, 200_000L);
         UUID fullSavings = insertOption(savings, "FULL", "FIXED", 12, 800_000L);
@@ -108,16 +107,17 @@ class PortfolioPipelineIntegrationTests {
 
         var evaluation = evaluations.evaluate(context, allocation, Mode.STRICT,
                 new ProductEvaluationService.VerifiedFacts(Set.of(cashOption, fullSavings, cappedSavings),
-                        Set.of(), ProductEvaluationResult.FutureCashflow.UNAVAILABLE),
-                input -> {
-                    long principal = input.monthlyKrw() * input.calculationMonths();
-                    return new ProductForecastCalculator.Forecast(principal, principal, principal, principal,
-                            null, TODAY.plusMonths(input.calculationMonths()), null, "f06-test-stub");
-                });
+                        Set.of(), ProductEvaluationResult.FutureCashflow.UNAVAILABLE));
         assertThat(evaluation.allocations().get(INSURANCE).evaluationKrw()).isZero();
         assertThat(evaluation.allocations().get(SAVINGS).evaluationKrw()).isEqualTo(800_000L);
         assertThat(evaluation.candidates()).extracting(ProductEvaluationResult.Candidate::optionId)
                 .containsExactlyInAnyOrder(cashOption, fullSavings, cappedSavings);
+        assertThat(evaluation.candidates()).allSatisfy(candidate -> {
+            long expected = candidate.optionId().equals(cashOption) ? 2_426_000L
+                    : candidate.optionId().equals(fullSavings) ? 9_756_000L : 9_146_250L;
+            assertThat(candidate.forecast().baseNetKrw()).isEqualTo(expected);
+            assertThat(candidate.forecast().calculationVersion()).isEqualTo("F06_V1");
+        });
 
         var result = combinations.generate(allocation, evaluation, context.budgetComparison(), EXCLUDE_IF_NOT_VERIFIED);
         assertThat(result.generatedCount()).isEqualTo(2);
@@ -152,9 +152,10 @@ class PortfolioPipelineIntegrationTests {
         jdbc.update("""
                 insert into product_options(id, product_id, option_code, eligibility_rules, return_scenario_rules,
                   status, payment_type, term_months, min_monthly_krw, max_monthly_krw, max_total_krw,
-                  payment_cycle, payment_changeable, payment_suspendable, additional_payment_allowed)
-                values (?, ?, ?, '{}', '{}', 'ACTIVE', ?, ?, 1000, ?, ?, 'MONTHLY', false, false, false)
-                """, id.toString(), product.toString(), code, paymentType, term, maximum, maximum * term);
+                  payment_cycle, payment_changeable, payment_suspendable, additional_payment_allowed, base_annual_rate)
+                values (?, ?, ?, '{}', '{}', 'ACTIVE', ?, ?, 1000, ?, ?, 'MONTHLY', false, false, false, ?)
+                """, id.toString(), product.toString(), code, paymentType, term, maximum, maximum * term,
+                new java.math.BigDecimal("CASH".equals(code) ? "0.02" : "0.03"));
         return id;
     }
 }

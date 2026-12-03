@@ -37,10 +37,18 @@ public class ProductEvaluationService {
 
     private final ProductCatalogQuery catalog;
     private final ProductConditionResolver resolver;
+    private final ProductForecastCalculator calculator;
 
-    public ProductEvaluationService(ProductCatalogQuery catalog, ProductConditionResolver resolver) {
+    public ProductEvaluationService(ProductCatalogQuery catalog, ProductConditionResolver resolver,
+                                    ProductForecastCalculator calculator) {
         this.catalog = catalog;
         this.resolver = resolver;
+        this.calculator = calculator;
+    }
+
+    public ProductEvaluationResult evaluate(RecommendationContext context, AllocationResult allocation, Mode mode,
+                                            VerifiedFacts facts) {
+        return evaluate(context, allocation, mode, facts, calculator);
     }
 
     /**
@@ -173,7 +181,7 @@ public class ProductEvaluationService {
             verifyCashAvailability(ctx, asset, months);
         }
 
-        var input = new ProductForecastCalculator.Input(option.optionId(), applicable, ctx.businessDate(),
+        var input = new ProductForecastCalculator.Input(option.optionId(), asset, applicable, ctx.businessDate(),
                 ctx.target().targetDate(), months, conditions, refund == null ? null : refund.quote());
         var result = calculator.calculate(input);
         if (!(result instanceof Forecast forecast)) {

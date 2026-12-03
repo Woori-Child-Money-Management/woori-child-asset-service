@@ -36,7 +36,7 @@ class ProductEvaluationServiceTest {
     private static final String CATALOG_VERSION = "catalog-v1";
     private final ProductCatalogQuery catalog = mock(ProductCatalogQuery.class);
     private final ProductEvaluationService service = new ProductEvaluationService(catalog,
-            new ProductConditionResolver(new DemoProductPolicies()));
+            new ProductConditionResolver(new DemoProductPolicies()), new ProductSimulationService());
 
     @Test
     void preservesOptionRemainderAndNormalizesReturnsWithinTheSameTerm() {
@@ -105,6 +105,17 @@ class ProductEvaluationServiceTest {
             assertThat(candidate.scores().flexibility()).isEqualByComparingTo("0");
             assertThat(candidate.scores().returnScore()).isEqualByComparingTo("50");
             assertThat(candidate.scores().liquidity()).isEqualByComparingTo("60");
+        });
+        var simulated = service.evaluate(context(3, 120, 100_000L),
+                allocation(Map.of(SAVINGS, 350_000L, INSURANCE, 100_000L)), STRICT, facts(option));
+        assertThat(simulated.candidates()).singleElement().satisfies(candidate -> {
+            var forecast = candidate.forecast();
+            assertThat(forecast.principalKrw()).isEqualTo(6_000_000L);
+            assertThat(forecast.pessimisticNetKrw()).isEqualTo(6_800_000L);
+            assertThat(forecast.baseNetKrw()).isEqualTo(7_200_000L);
+            assertThat(forecast.optimisticNetKrw()).isEqualTo(7_600_000L);
+            assertThat(forecast.guaranteedAnnualIrr()).isBetween(new BigDecimal("0.016"), new BigDecimal("0.018"));
+            assertThat(forecast.availableOn()).isEqualTo(TODAY.plusYears(10));
         });
     }
 
@@ -252,6 +263,6 @@ class ProductEvaluationServiceTest {
     private RefundValue value(long month, String type, String scenario, long amount) {
         LocalDate date = TODAY.plusMonths(month);
         return new RefundValue(month, date, date, type, scenario, "payout-" + month, amount,
-                "PESSIMISTIC".equals(scenario), null, true, true, 999L, 999L, Map.of());
+                "PESSIMISTIC".equals(scenario), null, false, true, 999L, 999L, Map.of());
     }
 }

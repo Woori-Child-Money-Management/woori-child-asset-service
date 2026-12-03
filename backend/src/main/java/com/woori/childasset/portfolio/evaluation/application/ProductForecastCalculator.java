@@ -1,5 +1,6 @@
 package com.woori.childasset.portfolio.evaluation.application;
 
+import com.woori.childasset.portfolio.allocation.application.AssetClass;
 import com.woori.childasset.portfolio.product.application.EffectiveProductConditions;
 import com.woori.childasset.portfolio.product.application.ProductSnapshot.RefundQuote;
 import java.math.BigDecimal;
@@ -12,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 public interface ProductForecastCalculator {
     Outcome calculate(Input input);
 
-    record Input(UUID optionId, long monthlyKrw, LocalDate businessDate, LocalDate targetDate,
+    record Input(UUID optionId, AssetClass assetClass, long monthlyKrw, LocalDate businessDate, LocalDate targetDate,
                  int calculationMonths, EffectiveProductConditions conditions, @Nullable RefundQuote refundQuote) {}
 
     sealed interface Outcome permits Forecast, Unavailable {}
