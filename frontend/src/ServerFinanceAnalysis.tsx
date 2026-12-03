@@ -7,6 +7,7 @@ import {
   type AnalysisDraft,
   type ConfirmedAnalysis,
   type ReviewGroup,
+  type RegisteredChild,
   type Selection,
   type Transactions,
 } from "./be2FinanceApi";
@@ -22,6 +23,7 @@ const classification = { INCLUDED: "포함", EXCLUDED: "제외", REVIEW_REQUIRED
 export default function ServerFinanceAnalysis({ guardianId, familyId }: { guardianId: string; familyId: string }) {
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
   const [confirmed, setConfirmed] = useState<ConfirmedAnalysis | null>(null);
+  const [registeredChildren, setRegisteredChildren] = useState<RegisteredChild[] | null>(null);
   const [draft, setDraft] = useState<AnalysisDraft | null>(null);
   const [choices, setChoices] = useState<Record<string, Selection["action"]>>({});
   const [transactions, setTransactions] = useState<Record<string, Transactions>>({});
@@ -88,6 +90,12 @@ export default function ServerFinanceAnalysis({ guardianId, familyId }: { guardi
     }));
   }
 
+  async function readChildren() {
+    setRegisteredChildren(null);
+    const { items } = await api.children();
+    if (active.current) setRegisteredChildren(items);
+  }
+
   async function release(transfer: string) {
     if (!draft) return;
     const updated = await api.release(draft, transfer);
@@ -127,6 +135,18 @@ export default function ServerFinanceAnalysis({ guardianId, familyId }: { guardi
         </section>
       )}
       {!draft && <Button disabled={busy} onClick={() => void execute(start)}>{busy ? "서버 확인 중…" : "새 분석 시작하기"}</Button>}
+      {!draft && confirmed && (
+        <Card>
+          <Button variant="text" disabled={busy} onClick={() => void execute(readChildren)}>등록 자녀 조회</Button>
+          {registeredChildren?.length === 0 && <p>등록된 자녀가 없어요.</p>}
+          {registeredChildren && registeredChildren.length > 0 && (
+            <ul aria-label="등록 자녀">
+              {registeredChildren.map((child) =>
+                <li key={child.childId}>{child.displayName} · {child.birthDate}</li>)}
+            </ul>
+          )}
+        </Card>
+      )}
       {draft && (
         <>
           <h2>거래 검토</h2>

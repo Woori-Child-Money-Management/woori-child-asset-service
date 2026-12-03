@@ -26,6 +26,8 @@ household-finance:
   analysis:
     enabled: ${BE2_ANALYSIS_ENABLED:false}
     jdbc-enabled: ${BE2_ANALYSIS_ENABLED:false}
+  children:
+    jdbc-enabled: ${BE2_ANALYSIS_ENABLED:false}
 be1:
   consent:
     policy-versions:

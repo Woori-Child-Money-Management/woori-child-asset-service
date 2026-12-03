@@ -39,6 +39,7 @@ type ReviewTransaction = {
   amountKrw: number | null;
 };
 export type Transactions = { items: ReviewTransaction[]; nextCursor: string | null };
+export type RegisteredChild = { childId: string; displayName: string; birthDate: string };
 
 export class FinanceApiError extends Error {
   readonly code: string;
@@ -50,7 +51,8 @@ export class FinanceApiError extends Error {
 }
 
 export function financeApi(guardianId: string, familyId: string) {
-  const root = `/api/v1/families/${encodeURIComponent(familyId)}/finance-analyses`;
+  const familyPath = `/api/v1/families/${encodeURIComponent(familyId)}`;
+  const analysisPath = familyPath + "/finance-analyses";
   async function request<T>(path: string, params: {
     body?: object;
     key?: string;
@@ -59,7 +61,7 @@ export function financeApi(guardianId: string, familyId: string) {
     const headers = new Headers({ "X-Demo-Guardian-Id": guardianId });
     if (params.body) headers.set("Content-Type", "application/json");
     if (params.key) headers.set("Idempotency-Key", params.key);
-    const result = await fetch(root + path, {
+    const result = await fetch(path, {
       method: params.body ? "POST" : "GET",
       headers,
       body: params.body ? JSON.stringify(params.body) : undefined,
@@ -75,18 +77,19 @@ export function financeApi(guardianId: string, familyId: string) {
   }
 
   return {
-    latest: (signal?: AbortSignal) => request<{ analysis: ConfirmedAnalysis | null }>("/latest-confirmed", { signal }),
-    start: (key: string) => request<AnalysisDraft | Unavailable>("", { body: {}, key }),
+    latest: (signal?: AbortSignal) => request<{ analysis: ConfirmedAnalysis | null }>(analysisPath + "/latest-confirmed", { signal }),
+    children: () => request<{ items: RegisteredChild[] }>(familyPath + "/children"),
+    start: (key: string) => request<AnalysisDraft | Unavailable>(analysisPath, { body: {}, key }),
     transactions: (id: string, group: string, cursor?: string | null) => request<Transactions>(
-      `/${encodeURIComponent(id)}/review-groups/${encodeURIComponent(group)}/transactions`
+      `${analysisPath}/${encodeURIComponent(id)}/review-groups/${encodeURIComponent(group)}/transactions`
       + (cursor ? `?cursor=${encodeURIComponent(cursor)}` : "")),
     release: (draft: AnalysisDraft, transfer: string) =>
-      request<AnalysisDraft>(`/${encodeURIComponent(draft.analysisId)}/internal-transfers/${encodeURIComponent(transfer)}/release`,
+      request<AnalysisDraft>(`${analysisPath}/${encodeURIComponent(draft.analysisId)}/internal-transfers/${encodeURIComponent(transfer)}/release`,
         { body: { expectedDraftVersion: draft.draftVersion } }),
     confirm: (id: string, key: string, body: {
       expectedDraftVersion: number;
       decisions: Selection[];
       excludeRemainingReviewRequired: boolean;
-    }) => request<ConfirmedAnalysis>(`/${encodeURIComponent(id)}/confirm`, { body, key }),
+    }) => request<ConfirmedAnalysis>(`${analysisPath}/${encodeURIComponent(id)}/confirm`, { body, key }),
   };
 }

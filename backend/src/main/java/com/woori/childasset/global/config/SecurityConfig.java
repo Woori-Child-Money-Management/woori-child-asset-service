@@ -23,6 +23,7 @@ import com.woori.childasset.global.security.DemoGuardianHeaderFilter;
 import com.woori.childasset.global.web.ErrorResponse;
 import com.woori.childasset.global.web.TraceIdFilter;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisController;
+import com.woori.childasset.householdfinance.goal.ChildController;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -52,7 +53,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers(HttpMethod.GET, FinanceAnalysisController.DRAFT_PATH,
                                 FinanceAnalysisController.TRANSACTIONS_PATH,
-                                FinanceAnalysisController.LATEST_CONFIRMED_PATH).authenticated()
+                                FinanceAnalysisController.LATEST_CONFIRMED_PATH, ChildController.PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, FinanceAnalysisController.PATH,
                                 FinanceAnalysisController.TRANSFER_RELEASE_PATH,
                                 FinanceAnalysisController.CONFIRM_PATH).authenticated()
