@@ -191,7 +191,8 @@ class PortfolioCombinationEngineTest {
 
     private static Candidate candidate(AssetClass asset, int product, int option, long assigned, long monthly,
                                        int term, Integer riskGrade) {
-        return new Candidate(id(product), id(option), assigned, monthly, assigned - monthly,
+        return new Candidate(id(product), id(option), "product-" + product, "option-" + option,
+                assigned, monthly, assigned - monthly,
                 new ComparisonGroup(asset, "MONTHLY", term, riskGrade, null), null,
                 ProductEvaluationResult.BudgetCheck.NOT_APPLICABLE, ProductEvaluationResult.FutureCashflow.NOT_APPLICABLE,
                 null, null, null);

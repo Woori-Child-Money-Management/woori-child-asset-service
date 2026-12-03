@@ -27,6 +27,9 @@ import com.woori.childasset.portfolio.context.application.RecommendationContextS
 import com.woori.childasset.portfolio.context.application.RecommendationContextService.ConfirmedAnalysis;
 import com.woori.childasset.portfolio.context.application.RecommendationContextService.FamilyAccess;
 import com.woori.childasset.portfolio.context.application.RecommendationContextService.Inputs;
+import com.woori.childasset.portfolio.evaluation.application.PortfolioEvaluationEngine;
+import com.woori.childasset.portfolio.evaluation.application.PortfolioEvaluationResult.RankedPortfolio;
+import com.woori.childasset.portfolio.evaluation.application.PortfolioEvaluationResult.ScenarioAmounts;
 import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationResult;
 import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationResult.Candidate;
 import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationService;
@@ -92,6 +95,8 @@ class DemoRecommendationCatalogIntegrationTests {
     private ProductEvaluationService evaluations;
     @Autowired
     private PortfolioCombinationEngine combinations;
+    @Autowired
+    private PortfolioEvaluationEngine portfolioEvaluation;
 
     @Test
     void loadsSqlAndYamlAndBuildsInsuranceCombinationsOnlyForMatchingQuotes() throws Exception {
@@ -174,6 +179,15 @@ class DemoRecommendationCatalogIntegrationTests {
         });
         assertThat(evaluation.candidates().stream().filter(item -> item.group().assetClass() == INSURANCE))
                 .extracting(item -> item.forecast().baseNetKrw()).containsExactlyInAnyOrder(7_200_000L, 7_100_000L);
+
+        var ranked = portfolioEvaluation.evaluate(result, context.target(), context.profile().preferenceType());
+        assertThat(ranked.exclusions()).isEmpty();
+        assertThat(ranked.recommendations()).extracting(RankedPortfolio::rank).containsExactly(1, 2);
+        assertThat(ranked.recommendations()).extracting(entry -> entry.portfolio().combination().items().stream()
+                        .filter(item -> item.group().assetClass() == INSURANCE).findFirst().orElseThrow().productCode())
+                .containsExactly("LOCAL-I01", "LOCAL-I02");
+        assertThat(ranked.recommendations().getFirst().portfolio().amounts())
+                .isEqualTo(new ScenarioAmounts(65_698_537L, 87_865_038L, 106_128_393L));
 
         var wrongDate = context(user, family, policy, DEMO_DATE.plusDays(1));
         var withoutInsurance = evaluations.evaluate(wrongDate, allocations.allocate(wrongDate), DEMO, facts);
