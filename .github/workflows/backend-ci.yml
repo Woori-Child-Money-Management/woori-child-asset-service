@@ -29,6 +29,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build and run unit and MySQL integration tests
         run: bash ./gradlew --no-daemon build
+      - name: Build Mock Finance Docker image
+        run: docker build -f Dockerfile.mock -t cmm-mock-finance:ci .
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
