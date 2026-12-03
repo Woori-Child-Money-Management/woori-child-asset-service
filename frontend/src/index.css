@@ -77,6 +77,38 @@
   --radius-input: 16px;
   --radius-control: 16px;
   --radius-button: 999px;
+  /* iPhone 16 preview: fixed logical screen, scaled to fit the browser. */
+  --phone-width: 393px;
+  --phone-height: 852px;
+  --phone-bezel: 10px;
+  --phone-outer-width: calc(var(--phone-width) + var(--phone-bezel) * 2);
+  --phone-outer-height: calc(var(--phone-height) + var(--phone-bezel) * 2);
+  --phone-stage-gap: 16px;
+  --phone-radius: 54px;
+  --phone-screen-radius: 44px;
+  --phone-edge-width: 2px;
+  --color-phone-edge: #181b20;
+  --color-phone-trim: #60656d;
+  --phone-shadow: 0 20px 60px #181b2026, 0 4px 16px #181b201a;
+  --phone-status-height: 52px;
+  --phone-status-gutter: 28px;
+  --phone-status-size: 14px;
+  --phone-icon-width: 18px;
+  --phone-icon-height: 14px;
+  --phone-island-width: 116px;
+  --phone-island-height: 32px;
+  --phone-island-top: 10px;
+  --phone-battery-width: 23px;
+  --phone-battery-height: 12px;
+  --phone-battery-tip-width: 2px;
+  --phone-battery-tip-height: 5px;
+  --phone-home-height: 24px;
+  --phone-home-width: 120px;
+  --phone-home-line: 4px;
+  --phone-header-height: 64px;
+  --phone-invite-title: 30px;
+  --phone-invite-code: 22px;
+  --phone-action-height: 48px;
 }
 @layer base {
   html {

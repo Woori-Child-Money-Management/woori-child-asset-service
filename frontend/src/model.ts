@@ -331,7 +331,8 @@ export function ownFinancialUpdate(
   if (actor !== s.parent || !isMember(s, actor)) return {};
   const next = { ...s.family[actor], ...patch };
   // Consents are given before connecting, so disconnecting keeps them.
-  if (!next.share) next.shareDetails = false;
+  // Consent can be selected in any order; explicitly revoking sharing clears detail consent.
+  if (patch.share === false) next.shareDetails = false;
   return { family: { ...s.family, [actor]: next } };
 }
 export function loadState(): State {

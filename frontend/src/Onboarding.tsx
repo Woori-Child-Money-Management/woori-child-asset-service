@@ -39,7 +39,7 @@ export const onboardingScreens: Screen[] = [
 type Props = {
   s: State;
   update: (patch: Partial<State>, affectsPlan?: boolean) => void;
-  go: (screen: Screen) => void;
+  go: (screen: Screen, patch?: Partial<State>) => void;
   footer: (label: string, action: () => void, disabled?: boolean, subtitle?: string) => ReactNode;
   notify: (message: string) => void;
   fail: (message: string) => void;
@@ -64,12 +64,16 @@ export default function Onboarding({
   const [connecting, setConnecting] = useState(false);
   const alive = useRef(true),
     connectingRef = useRef(false);
+  const connectionAttempt = useRef<{ cancelled: boolean } | null>(null);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
     };
   }, []);
+  useEffect(() => () => {
+    if (connectionAttempt.current) connectionAttempt.current.cancelled = true;
+  }, [s.screen, s.parent]);
   const codeRef = useRef<HTMLInputElement>(null);
   const me = s.parent,
     own = s.family[me];
@@ -86,6 +90,7 @@ export default function Onboarding({
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(invitationLink);
+      if (invitation.status === "none" && me === invitation.from) startInvitation();
       notify("모의 초대 링크를 복사했어요.");
     } catch {
       setShareFallback(true);
@@ -106,11 +111,39 @@ export default function Onboarding({
         text: `${s.child.name || "우리 아이"}의 내일을 함께 준비해 주세요. (모의 초대)`,
         url: invitationLink,
       });
+      if (invitation.status === "none" && me === invitation.from) startInvitation();
     } catch (e) {
       if ((e as Error).name !== "AbortError") {
         setShareFallback(true);
         await copy();
       }
+    }
+  };
+  const connectAndContinue = async () => {
+    if (connectingRef.current || !member || !consentsDone) return;
+    const attempt = { cancelled: false };
+    connectionAttempt.current = attempt;
+    connectingRef.current = true;
+    setConnecting(true);
+    fail("");
+    try {
+      if (!own.connected) await mockApi.connectFinancials(mode);
+      if (!alive.current || attempt.cancelled) return;
+      const patch = own.connected
+        ? undefined
+        : ownFinancialUpdate(s, me, { connected: true });
+      if (patch) update(patch, true);
+      if (registering) go("household-analysis", patch);
+      else if (me !== invitation.from) {
+        go("home", patch);
+        notify("마이데이터를 연결했어요. 이제 가족과 함께 계획을 볼 수 있어요.");
+      } else go(connectionReturn, patch);
+    } catch (e) {
+      if (alive.current && !attempt.cancelled) fail((e as Error).message);
+    } finally {
+      connectingRef.current = false;
+      connectionAttempt.current = null;
+      if (alive.current) setConnecting(false);
     }
   };
   if (s.screen === "child-count")
@@ -165,6 +198,7 @@ export default function Onboarding({
               <ConsentRow
                 all
                 title={<span className="connect-edited-consent">전체 동의</span>}
+                disabled={connecting}
                 checked={consentsDone}
                 onChange={(checked) =>
                   update(
@@ -179,6 +213,7 @@ export default function Onboarding({
               />
               <ConsentRow
                 title="[필수] 내 모의 금융정보 분석"
+                disabled={connecting}
                 description="월 소득·지출 요약으로 자녀자금 적립 여력을 계산해요."
                 checked={own.analysis}
                 onChange={(checked) =>
@@ -187,6 +222,7 @@ export default function Onboarding({
               />
               <ConsentRow
                 title="[필수] 가족에게 가계 요약 공유"
+                disabled={connecting}
                 description="월 적립 여력만 공유해요. 계좌 상세·거래내역은 공유하지 않아요."
                 checked={own.share}
                 onChange={(checked) => update(ownFinancialUpdate(s, me, { share: checked }), true)}
@@ -194,7 +230,7 @@ export default function Onboarding({
               <ConsentRow
                 title="[필수] 가족에게 자산·소득·지출 요약 공유"
                 description="계좌번호·개별 거래내역은 공유하지 않아요. 가계 요약 공유와 별개의 동의예요."
-                disabled={!own.analysis || !own.share}
+                disabled={connecting}
                 checked={own.shareDetails === true}
                 onChange={(checked) =>
                   update(ownFinancialUpdate(s, me, { shareDetails: checked }), true)
@@ -219,42 +255,6 @@ export default function Onboarding({
                 </p>
               </div>
             </section>
-            <div className="connect-action">
-              <Button
-                variant="secondary"
-                disabled={connecting || (!own.connected && !consentsDone)}
-                onClick={async () => {
-                  if (connectingRef.current) return;
-                  if (own.connected) {
-                    update(ownFinancialUpdate(s, me, { connected: false }), true);
-                    return;
-                  }
-                  if (!consentsDone) return;
-                  connectingRef.current = true;
-                  setConnecting(true);
-                  try {
-                    await mockApi.connectFinancials(mode);
-                    if (alive.current) {
-                      update(ownFinancialUpdate(s, me, { connected: true }), true);
-                      fail("");
-                    }
-                  } catch (e) {
-                    if (alive.current) fail((e as Error).message);
-                  } finally {
-                    connectingRef.current = false;
-                    if (alive.current) setConnecting(false);
-                  }
-                }}
-              >
-                {connecting
-                  ? "모의 정보 연결 중…"
-                  : own.connected
-                    ? "모의 연결 해제"
-                    : consentsDone
-                      ? "마이데이터 연결하기 (모의)"
-                      : "위 항목에 모두 동의하면 연결할 수 있어요"}
-              </Button>
-            </div>
             {own.connected && (
               <div className="own-summary preview-hidden">
                 <span>
@@ -275,6 +275,7 @@ export default function Onboarding({
               <summary>시연용 연결 응답 설정</summary>
               <select
                 aria-label="모의 금융정보 연결 응답"
+                disabled={connecting}
                 value={mode}
                 onChange={(e) => setMode(e.target.value as AnalysisMode)}
               >
@@ -284,16 +285,10 @@ export default function Onboarding({
               </select>
             </details>
             {footer(
-              registering ? "다음 · 가구 재무 분석" : "내 정보 저장하고 계속하기",
-              () => {
-                if (registering) go("household-analysis");
-                else if (me !== invitation.from) {
-                  // The invited spouse finishes here; children were registered by the inviter.
-                  go("home");
-                  notify("마이데이터를 연결했어요. 이제 가족과 함께 계획을 볼 수 있어요.");
-                } else go(connectionReturn);
-              },
-              !own.connected || !own.analysis,
+              connecting ? "연결 중…" : "마이데이터 연결하기",
+              // oxlint-disable-next-line react/refs -- footer attaches this callback to onClick; it does not run it during render.
+              connectAndContinue,
+              connecting || !consentsDone,
               registering
                 ? "연결과 분석 동의를 마치면 가구 재무 분석을 확정해요."
                 : "동의하지 않아도 뒤로 이동해 다른 정보를 입력할 수 있어요.",
@@ -313,38 +308,36 @@ export default function Onboarding({
           초대해요
         </h1>
         <p className="signup-lead">초대를 수락하면 같은 계획과 알림을 함께 받아요.</p>
-        {invitation.status !== "none" && (
-          <section className="invite-code-card">
-            <span className="invite-code-label">모의 초대 코드</span>
-            <p className="invite-code-value">{invitation.code}</p>
-            {invitation.status === "pending" && (
-              <div className="invite-code-actions">
-                <button type="button" onClick={copy}>
-                  링크 복사
-                </button>
-                <button type="button" onClick={share}>
-                  메시지로 보내기
-                </button>
-              </div>
-            )}
-            <label className="invite-link">
-              <span>모의 초대 링크</span>
-              <input
-                ref={codeRef}
-                readOnly
-                aria-label="모의 초대 링크"
-                value={invitationLink}
-                onFocus={(e) => e.currentTarget.select()}
-              />
-            </label>
-            {shareFallback && (
-              <p className="invite-code-note">
-                공유를 사용할 수 없으면 링크를 복사해 주세요. 다른 기기와 데이터가 동기화되지는
-                않아요.
-              </p>
-            )}
-          </section>
-        )}
+        <section className="invite-code-card" aria-label="배우자 초대 정보">
+          <span className="invite-code-label">모의 초대 코드</span>
+          <p className="invite-code-value">{invitation.code}</p>
+          {(invitation.status === "pending" || (invitation.status === "none" && me === invitation.from)) && (
+            <div className="invite-code-actions">
+              <button type="button" onClick={copy}>
+                링크 복사
+              </button>
+              <button type="button" onClick={share}>
+                메시지로 보내기
+              </button>
+            </div>
+          )}
+          <label className="invite-link">
+            <span>모의 초대 링크</span>
+            <input
+              ref={codeRef}
+              readOnly
+              aria-label="모의 초대 링크"
+              value={invitationLink}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          </label>
+          {shareFallback && (
+            <p className="invite-code-note">
+              공유를 사용할 수 없으면 링크를 복사해 주세요. 다른 기기와 데이터가 동기화되지는
+              않아요.
+            </p>
+          )}
+        </section>
         <section className="invite-status preview-hidden">
           <span className="invite-avatar">
             {s.members[otherParent(invitation.from)].role || "배우자"}
@@ -408,7 +401,7 @@ export default function Onboarding({
               </div>
             </section>
         )}
-        {registering && invitation.status === "none" && (
+        {registering && invitation.status !== "accepted" && (
           <button type="button" className="invite-later" onClick={() => go("connect")}>
             나중에 초대할게요
           </button>
@@ -422,10 +415,8 @@ export default function Onboarding({
             </p>
           )}
         </div>
-        {registering && invitation.status !== "none" && me === invitation.from
+        {registering && me === invitation.from
           ? footer("다음 · 마이데이터 연결", () => go("connect"))
-          : invitation.status === "none"
-          ? footer("배우자 초대하기", startInvitation)
           : invitation.status === "declined" && me === invitation.from
             ? footer("다시 초대하기", startInvitation)
             : footer(

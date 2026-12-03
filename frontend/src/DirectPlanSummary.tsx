@@ -21,6 +21,7 @@ import type { FlowProps } from "./Registration";
 import { directCatalog } from "./plan-catalog";
 import { currentDesign, designFromPortfolio, wonAmount } from "./plan-calculations";
 import { BudgetChart, ForecastChart } from "./DirectCharts";
+import { decreasePreview } from "./replan";
 
 export default function DirectPlanSummary({
   s,
@@ -40,7 +41,10 @@ export default function DirectPlanSummary({
     !!s.savedPlan &&
     !!s.replanDraft &&
     !s.resolvedSurplusEvents?.includes(s.replanDraft.eventId);
-  const before = redesign ? s.savedPlan!.portfolio : null;
+  const decreasing = redesign && s.replanDraft?.mode === "decrease";
+  const before = redesign
+    ? (decreasing ? decreasePreview(s).beforePortfolio ?? s.savedPlan!.portfolio : s.savedPlan!.portfolio)
+    : null;
   if (saved)
     return (
       <PlanDashboard
@@ -58,8 +62,8 @@ export default function DirectPlanSummary({
     <>
       <div className="flow-head">
         <Pill tone="outline">{saved ? "확정한 계획 · 모의 저장" : "확정 전 · 최종 확인"}</Pill>
-        <AccentTitle lines={["아이를 위한 계획을", "한눈에 살펴보세요"]} />
-        <p className="flow-lead">목표·예산·상품·예상 결과를 확인한 뒤 모의 저장해요.</p>
+        <AccentTitle lines={decreasing ? ["월 납입 부담을 줄인", "계획을 확인해요"] : ["아이를 위한 계획을", "한눈에 살펴보세요"]} />
+        <p className="flow-lead">{decreasing ? "감액한 금액과 목표일 예상액을 확인한 뒤 모의 저장해요." : "목표·예산·상품·예상 결과를 확인한 뒤 모의 저장해요."}</p>
       </div>
       <Card className="flow-card plan-summary">
         <div className="flow-card-head">
@@ -85,7 +89,7 @@ export default function DirectPlanSummary({
         <Card className="flow-card">
           <div className="flow-card-head">
             <strong className="flow-card-title">변경 전후 핵심 비교</strong>
-            <Pill tone="sky">계획 복사본</Pill>
+            <Pill tone="sky">{decreasing ? "같은 계산 기준" : "계획 복사본"}</Pill>
           </div>
           <div className="home-rows">
             <KeyValueRow
@@ -97,14 +101,14 @@ export default function DirectPlanSummary({
               value={`${money(before.result)} → ${money(p.result)}`}
             />
             <KeyValueRow
-              label="예상 수령액 증가분"
-              value={`+${money(Math.max(0, p.result - before.result))}`}
+              label={decreasing ? "예상 수령액 감소분" : "예상 수령액 증가분"}
+              value={decreasing ? `−${money(Math.max(0, before.result - p.result))}` : `+${money(Math.max(0, p.result - before.result))}`}
               className="is-total"
             />
           </div>
           <p className="flow-card-text">
-            실제 납입 실행 내역이 없어 납입 완료액은 0원, 남은 기간은 {duration(p.months)} 전체로
-            계산했어요. 기존 상품별 계산 가정은 그대로 적용했어요.
+            시연에서는 신규 납입만 비교해요. 기존에 모은 자금은 합산하지 않고,
+            같은 {duration(p.months)} 기간과 상품별 계산 가정을 적용했어요.
           </p>
         </Card>
       )}
@@ -170,7 +174,7 @@ export default function DirectPlanSummary({
           variant="secondary"
           onClick={() => {
             if (redesign) {
-              go(s.replanDraft?.mode === "increase" ? "replan-compare" : "products");
+              go(s.replanDraft && ["increase", "decrease"].includes(s.replanDraft.mode) ? "replan-compare" : "products");
               return;
             }
             if (saved)
@@ -194,7 +198,7 @@ export default function DirectPlanSummary({
           : saving
             ? "계획 모의 저장 중…"
             : redesign
-              ? "변경 계획 확인하고 저장"
+              ? decreasing ? "감액 계획 확인하고 저장" : "변경 계획 확인하고 저장"
               : "이 계획으로 확정하기",
         () => (saved ? go("home") : save()),
         saving,

@@ -25,7 +25,7 @@ import {
   type Parent,
   type SavedPlan,
 } from "./model";
-import { eligibleIncreases, mockSurplusEvent } from "./replan";
+import { createDecreaseDraft, currentSurplusEvent, hasDecreaseSignal } from "./replan";
 import type { FlowProps } from "./Registration";
 import { diagnose, investmentTypes, policies } from "./investment-policy";
 import { analysisConfirmed, planForChild, plansOf, startPlanFor } from "./household-plans";
@@ -62,27 +62,20 @@ export default function Home({ s, update, go, footer }: FlowProps) {
     update(startPlanFor(s, childId), true);
     go("goal");
   };
-  const event = s.surplusEvent ?? mockSurplusEvent(s);
+  const event = currentSurplusEvent(s);
   const resolved = s.resolvedSurplusEvents?.includes(event.id);
   const seen = s.seenSurplusEvents?.includes(event.id);
   const openProposal = () => {
     if (!plan) return;
-    const targets = eligibleIncreases(plan, event);
     update({
       ...(plan.childId ? select(plan.childId) : {}),
       surplusEvent: event,
       seenSurplusEvents: [...new Set([...(s.seenSurplusEvents ?? []), event.id])],
       replanDraft:
-        s.replanDraft?.baseFingerprint === plan.fingerprint
+        s.replanDraft?.baseFingerprint === plan.fingerprint &&
+        s.replanDraft.eventId === event.id && s.replanDraft.mode === "decrease"
           ? s.replanDraft
-          : {
-              eventId: event.id,
-              baseFingerprint: plan.fingerprint,
-              productId: targets[0]?.product.id ?? "",
-              extra: "",
-              acknowledged: false,
-              mode: "increase",
-            },
+          : createDecreaseDraft(plan, event),
     });
     go("surplus-proposal");
   };
@@ -205,15 +198,15 @@ export default function Home({ s, update, go, footer }: FlowProps) {
       <section className="home-sheet">
         <HomeTodos
           todos={[
-            ...(plan && !resolved
+            ...(plan && !resolved && hasDecreaseSignal(event)
               ? [
                   {
                     key: "surplus",
                     ai: true,
-                    title: seen ? "검토하던 변경 제안이 있어요" : "새 분석 · 월 가용금액이 늘었어요",
+                    title: seen ? "검토하던 감액 제안이 있어요" : "최근 3개월, 월 가용금액이 줄었어요",
                     description: seen
                       ? "원할 때 검토를 이어갈 수 있어요"
-                      : `${plan.child.name} 계획 증액을 검토해 볼까요? (시연용)`,
+                      : `${plan.child.name}의 월 납입 부담을 줄여볼까요? (시연용)`,
                     onClick: openProposal,
                   },
                 ]
@@ -321,7 +314,7 @@ export default function Home({ s, update, go, footer }: FlowProps) {
             ...[...(s.changeHistory ?? [])].reverse().map((record) => ({
               key: record.eventId,
               icon: "reset",
-              title: `${record.kind === "increase" ? "기존 상품 증액" : "상품 설계 변경"}을 모의 저장했어요`,
+              title: `${record.kind === "decrease" ? "기존 상품 감액" : record.kind === "increase" ? "기존 상품 증액" : "상품 설계 변경"}을 모의 저장했어요`,
               meta: new Date(record.at).toLocaleDateString("ko-KR"),
             })),
             ...plans.map((p) => ({
@@ -536,7 +529,7 @@ export default function Home({ s, update, go, footer }: FlowProps) {
                   </span>
                   <span>
                     <strong>
-                      {record.kind === "increase" ? "기존 상품 증액" : "상품 설계 변경"} · 월{" "}
+                      {record.kind === "decrease" ? "기존 상품 감액" : record.kind === "increase" ? "기존 상품 증액" : "상품 설계 변경"} · 월{" "}
                       {money(record.before.portfolio.monthly)} →{" "}
                       {money(record.after.portfolio.monthly)}
                     </strong>

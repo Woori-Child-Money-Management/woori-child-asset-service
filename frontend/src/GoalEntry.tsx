@@ -167,35 +167,37 @@ export default function GoalEntry({
           </p>
         )}
       </section>
-      <section className="goal-section goal-essential">
-        <p className="goal-question">꼭 필요한 자금인가요?</p>
-        <div className="goal-chips" role="radiogroup" aria-label="필수 자금 여부">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={options.essential}
-            className={options.essential ? "active" : ""}
-            onClick={() => setOptions({ essential: true })}
-          >
-            꼭 필요해요
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={!options.essential}
-            className={!options.essential ? "active" : ""}
-            onClick={() => setOptions({ essential: false })}
-          >
-            여유 있게 준비해요
-          </button>
-        </div>
-        {options.essential && (
-          <p className="goal-hint">
-            등록금처럼 그 시점에 꼭 있어야 하는 돈은 원금이 안전한 수시입출금·예·적금으로만
-            추천해요.
-          </p>
-        )}
-      </section>
+      {s.screen !== "goal" && (
+        <section className="goal-section goal-essential">
+          <p className="goal-question">꼭 필요한 자금인가요?</p>
+          <div className="goal-chips" role="radiogroup" aria-label="필수 자금 여부">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={options.essential}
+              className={options.essential ? "active" : ""}
+              onClick={() => setOptions({ essential: true })}
+            >
+              꼭 필요해요
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!options.essential}
+              className={!options.essential ? "active" : ""}
+              onClick={() => setOptions({ essential: false })}
+            >
+              여유 있게 준비해요
+            </button>
+          </div>
+          {options.essential && (
+            <p className="goal-hint">
+              등록금처럼 그 시점에 꼭 있어야 하는 돈은 원금이 안전한 수시입출금·예·적금으로만
+              추천해요.
+            </p>
+          )}
+        </section>
+      )}
       <section className="goal-section goal-monthly">
         <p className="goal-question">매달 얼마씩 넣을까요?</p>
         <div className="goal-budget">

@@ -18,7 +18,7 @@ import Registration from "./Registration";
 import Home from "./Home";
 import PlanFlow from "./PlanFlow";
 import ReplanFlow from "./ReplanFlow";
-import { finishReplan, increasePreview, mockSurplusEvent } from "./replan";
+import { createDecreaseDraft, decreasePreview, finishReplan, increasePreview, isLegacyIncreaseFixture, mockSurplusEvent } from "./replan";
 import { canAnalyzeParent } from "./plan-household";
 import HouseholdAnalysis from "./HouseholdAnalysis";
 import {
@@ -32,10 +32,10 @@ import { budgetIssue } from "./plan-calculations";
 import SurveyFlow, { surveyScreens } from "./SurveyFlow";
 
 const titles: Record<Screen, string> = {
-  "surplus-proposal": "잉여자금 활용 제안",
-  "replan-compare": "변경 전후 비교",
-  "replan-products": "변경 상품 구성 확인",
-  "replan-complete": "계획 변경 완료",
+  "surplus-proposal": "잉여자금 감소 안내",
+  "replan-compare": "월 납입 감액 검토",
+  "replan-products": "감액 후 상품 구성",
+  "replan-complete": "월 납입 조정 완료",
   splash: "우리 아이 WON해",
   home: "우리 아이 WON해",
   start: "가족 등록",
@@ -240,12 +240,30 @@ export default function App() {
     s.invitation,
   ]);
   useEffect(() => {
-    if (plansOf(s).length && !s.surplusEvent)
-      setS((prev) => ({ ...prev, surplusEvent: mockSurplusEvent(prev) }));
+    // Only migrate the known frontend increase fixture, including its old export signature.
+    const oldIncrease = s.surplusEvent && isLegacyIncreaseFixture(s.surplusEvent);
+    if (plansOf(s).length && (!s.surplusEvent || oldIncrease))
+      setS((prev) => {
+        const event = mockSurplusEvent(prev);
+        const oldDraft = !!prev.surplusEvent &&
+          prev.replanDraft?.eventId === prev.surplusEvent.id;
+        return {
+          ...prev,
+          surplusEvent: event,
+          ...(oldDraft && prev.savedPlan ? {
+            replanDraft: createDecreaseDraft(prev.savedPlan, event),
+            draftPortfolio: null,
+            screen: ["surplus-proposal", "replan-compare", "replan-products", "products", "approval"].includes(prev.screen)
+              ? "surplus-proposal" as Screen
+              : prev.screen === "replan-complete" ? "home" as Screen : prev.screen,
+          } : {}),
+        };
+      });
   }, [s.savedPlan, s.plans, s.surplusEvent]);
-  const saveIncrease = async () => {
+  const saveReplan = async () => {
     if (savingRef.current) return;
-    const preview = increasePreview(s);
+    const decreasing = s.replanDraft?.mode === "decrease";
+    const preview = decreasing ? decreasePreview(s) : increasePreview(s);
     if (preview.error || preview.validation || !preview.snapshot || !preview.prepared) {
       setError(preview.error || preview.validation || "변경 내용을 확인해 주세요.");
       return;
@@ -255,7 +273,7 @@ export default function App() {
     try {
       await mockApi.save();
       setS((prev) => ({
-        ...finishReplan(prev, preview.snapshot!, "increase"),
+        ...finishReplan(prev, preview.snapshot!, decreasing ? "decrease" : "increase"),
         planDesign: preview.prepared!.planDesign,
         draftPortfolio: preview.portfolio,
         version: prev.version + 1,
@@ -355,7 +373,7 @@ export default function App() {
         </Button>
       </div>
       ),
-      document.body,
+      document.getElementById("app-actions") ?? document.body,
     );
   const props = { s, update, go, footer, notify, fail: setError };
   const loadDemo = (demo: "new" | "registered" | "existing" | "reset") => {
@@ -501,7 +519,7 @@ export default function App() {
         {screen === "household-analysis" && <HouseholdAnalysis {...props} />}
         {["surplus-proposal", "replan-compare", "replan-products", "replan-complete"].includes(
           screen,
-        ) && <ReplanFlow {...props} save={saveIncrease} saving={saving} />}
+        ) && <ReplanFlow {...props} save={saveReplan} saving={saving} />}
         {["start", "assets"].includes(screen) && <Registration {...props} />}
         {onboardingScreens.includes(screen) && !["home", "start"].includes(screen) && (
           <Onboarding
@@ -515,7 +533,7 @@ export default function App() {
         {planScreens.includes(screen) && (
           <PlanFlow
             {...props}
-            save={s.replanDraft?.mode === "increase" ? saveIncrease : save}
+            save={s.replanDraft && ["increase", "decrease"].includes(s.replanDraft.mode) ? saveReplan : save}
             saving={saving}
           />
         )}

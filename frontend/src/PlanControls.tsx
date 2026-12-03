@@ -67,7 +67,9 @@ export function PlanActions({
       {note && <small>{note}</small>}
     </div>
   );
-  return typeof document === "undefined" ? actions : createPortal(actions, document.body);
+  return typeof document === "undefined"
+    ? actions
+    : createPortal(actions, document.getElementById("app-actions") ?? document.body);
 }
 export function PlanDonut({
   parts,
