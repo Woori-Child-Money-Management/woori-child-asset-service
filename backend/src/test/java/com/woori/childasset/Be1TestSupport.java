@@ -27,6 +27,17 @@ final class Be1TestSupport {
         return id;
     }
 
+    /** Seeds an AVAILABLE Mock connection the way the BE1 demo seed does. */
+    UUID connection(UUID user, String institution, String sector, String subjectKey, String... resourceKeys) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO finance_connections (id, user_id, institution_code, sector, subject_key, resource_keys, status)
+                VALUES (?, ?, ?, ?, ?, CAST(? AS JSON), 'AVAILABLE')
+                """, id.toString(), user.toString(), institution, sector, subjectKey,
+                "[" + String.join(",", java.util.Arrays.stream(resourceKeys).map(k -> "\"" + k + "\"").toList()) + "]");
+        return id;
+    }
+
     static String email(UUID id) {
         return "be1-" + id + "@example.test";
     }

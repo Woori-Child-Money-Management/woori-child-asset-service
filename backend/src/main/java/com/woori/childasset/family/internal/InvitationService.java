@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.woori.childasset.family.api.FamilyPermission;
@@ -39,7 +40,7 @@ class InvitationService {
         this.clock = clock;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     InviteResponse invite(UUID actorId, UUID familyId, String inviteeEmail) {
         if (inviteeEmail == null || inviteeEmail.isBlank() || inviteeEmail.length() > 254) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
@@ -70,7 +71,7 @@ class InvitationService {
         return new InviteResponse(invitationId, "PENDING", expiresAt, token);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     AcceptResponse accept(UUID actorId, String token) {
         if (token == null || token.isBlank() || token.length() > 128) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);

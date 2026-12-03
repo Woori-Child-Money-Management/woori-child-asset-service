@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.woori.childasset.family.api.FamilyAccessApi;
@@ -37,7 +38,7 @@ class FamilyService {
         this.clock = clock;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     FamilyDetail create(UUID actorId) {
         var user = families.lockUser(actorId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
         if (!user.active()) {
@@ -59,7 +60,7 @@ class FamilyService {
         return detail(familyId, membership.role(), clock.instant());
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     void leave(UUID actorId, UUID familyId) {
         if (!families.lockFamily(familyId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
