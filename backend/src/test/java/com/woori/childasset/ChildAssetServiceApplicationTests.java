@@ -26,7 +26,7 @@ class ChildAssetServiceApplicationTests {
 	void appliesInitialMigrationsAndValidatesHistory() {
 		assertThat(flyway.info().applied())
 				.extracting(info -> info.getVersion().getVersion())
-				.contains("1", "2");
+				.contains("1", "2", "3");
 
 		assertThat(flyway.info().pending()).isEmpty();
 

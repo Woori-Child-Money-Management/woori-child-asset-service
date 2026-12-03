@@ -224,7 +224,7 @@ A03 실행을 기준으로 한다. 유효한 행만 `items`에 포함하고, 편
 | R01 | `PUT /me/notification-devices/{deviceId}` | `pushToken`, `platform` | `200 {deviceId, registeredAt}`. 토큰은 응답에 포함하지 않음 |
 | R02 | `DELETE /me/notification-devices/{deviceId}` | — | `204`. 본인 단말 비활성화 |
 | R03 | `GET /review-events/{eventId}` | `childId?` | `200 ReviewEventDetail`. 자녀 미지정 시 가족 안내, 지정 시 선택 자녀의 현재 검토 포함. 계산 작업을 생성하지 않음 |
-| R04 | `POST /review-events/{eventId}/calculate` | `childId` | `202 {reviewId,childId,planId,baseRevisionNo,proposalStatus:"PREPARING"}`. 열린 하락 이벤트와 대상 자녀·기준 버전 검증. 이미 완료된 동일 검토는 `200`으로 재사용하는 안을 제안 |
+| R04 | `POST /review-events/{eventId}/calculate` | `childId`, `revisedMonthlyBudgetKrw` (필수. 부모가 입력한 변경 후 월 납입 총액. 0 이상이고 현재 월 납입 합계보다 작은 원 단위 정수) | `202 {reviewId,childId,planId,baseRevisionNo,proposalStatus:"PREPARING"}`. 열린 하락 이벤트와 대상 자녀·기준 버전 검증. 같은 입력 금액으로 이미 완료된 동일 검토는 `200`으로 재사용하는 안을 제안 |
 | R05 | `POST /review-events/{eventId}/reviews/{reviewId}/options/preview` | `baseRevisionNo`, `items[{planItemId,newMonthlyAmountKrw}]` | `200 {optionId, comparison, canConfirm}`. 보호자가 편집한 감액안의 A09 재검증 경로 제안 |
 | R06 | `POST /review-events/{eventId}/apply` | `optionId`, `Idempotency-Key` | `200 {approvalStatus:"PENDING",expiresAt}` 또는 `200 {approvalStatus:"APPLIED",planId,revisionNo,changeId}`. 마지막 승인에서 계획·이력·이벤트 종료를 함께 커밋 |
 | R07 | `POST /review-events/{eventId}/keep` | 빈 객체, `Idempotency-Key` | `200 {eventId,status:"KEPT"}`. 적용과 직렬화, 종료 후 늦은 계산 발행 차단 |
