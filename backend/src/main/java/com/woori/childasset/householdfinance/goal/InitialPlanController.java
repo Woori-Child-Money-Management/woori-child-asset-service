@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,6 +35,8 @@ public class InitialPlanController {
     public static final String PATH = "/api/v1/families/{familyId}/initial-plans";
     public static final String DRAFT_PATH = PATH + "/{compositionRef}";
     public static final String CONFIRM_PATH = DRAFT_PATH + "/confirmations";
+    public static final String ACTIVE_GOAL_PATH = "/api/v1/children/{childId}/goals/active";
+    public static final String GOAL_PATH = "/api/v1/goals/{goalId}";
     private final InitialPlanService service;
     private final ObjectMapper mapper;
 
@@ -75,6 +78,17 @@ public class InitialPlanController {
                 mapper.treeToValue(body, Confirm.class));
         return ResponseEntity.status(result instanceof Applied ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(Map.of("data", result));
+    }
+
+    @GetMapping(ACTIVE_GOAL_PATH)
+    ResponseEntity<?> activeGoal(Principal principal, @PathVariable String childId) {
+        return ResponseEntity.ok(Map.of("data", service.activeGoal(actor(principal), uuid(childId))));
+    }
+
+    @DeleteMapping(GOAL_PATH)
+    ResponseEntity<Void> deactivate(Principal principal, @PathVariable String goalId) {
+        service.deactivate(actor(principal), uuid(goalId));
+        return ResponseEntity.noContent().build();
     }
 
     private static void validateIntegers(JsonNode body) {

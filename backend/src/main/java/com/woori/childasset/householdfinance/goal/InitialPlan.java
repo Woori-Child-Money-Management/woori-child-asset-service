@@ -34,4 +34,8 @@ public final class InitialPlan {
     public record Draft(UUID compositionRef, int draftVersion, String status, Child child, Target goal,
                         LocalDate targetDate, UUID confirmedAnalysisId, String approvalStatus, Instant expiresAt,
                         Budget budget) {}
+    public record GoalSummary(UUID goalId, UUID childId, String goalName, long targetAmountKrw, LocalDate targetDate,
+                              long monthlyBudgetKrw, String status, boolean expired) {}
+    public record GoalDetails(GoalSummary goal, PlanSummary currentPlan) {}
+    public record PlanSummary(UUID planId, int revision, long confirmedMonthlyContributionKrw) {}
 }

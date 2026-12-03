@@ -25,6 +25,7 @@ final class GoalFailure extends RuntimeException {
         REVISION_CONFLICT(HttpStatus.CONFLICT, "작성안 버전이 변경되었습니다."),
         APPROVAL_EXPIRED(HttpStatus.CONFLICT, "보호자 확인이 만료되었습니다. 모임장이 다시 확인해 주세요."),
         PLAN_NOT_CONFIRMABLE(HttpStatus.UNPROCESSABLE_CONTENT, "현재 선택된 미리보기의 확인 조건을 점검해 주세요."),
+        DATA_CONFLICT(HttpStatus.UNPROCESSABLE_CONTENT, "활성 목표의 현재 확정 계획이 누락되었거나 일치하지 않습니다."),
         STALE_CONTEXT(HttpStatus.CONFLICT, "현재 권한이나 분석이 변경되었습니다. 다시 조회해 주세요."),
         UPSTREAM_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "필요한 데이터를 처리할 수 없습니다.");
 

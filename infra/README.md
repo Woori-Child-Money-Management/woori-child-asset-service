@@ -129,3 +129,36 @@ Authorization: Bearer be2-h01-demo
 - 가족 ID 끝자리 `004`에서 H05를 먼저 완료한 뒤 조회하면 `200`과 `data.items: []`가 반환된다.
 - 가족 ID 끝자리 `002`는 접근 가능한 확정 분석이 없는 사례다. 현재 로컬 계약은 `409 NO_ACCESSIBLE_CONFIRMED`와 `details.nextAction: START_ANALYSIS`를 반환한다.
 - `LOCAL_BACKEND_PORT`를 설정했다면 모든 요청에 그 포트를 사용한다.
+
+## Apidog에서 G02~G07 자녀 목표 흐름 확인
+
+IntelliJ의 `runLocalBackend` 설정을 사용한다. G01과 같은 합성 가족을 사용하고 같은 프로세스에서 H05까지 끝낸다. 아래에서 `family`는 `10000000-0000-0000-0000-000000000003`이며 경로에는 `/api/v1`을 붙인다. 새 POST 요청에는 UUID `Idempotency-Key`를 추가한다. 같은 POST 요청의 재시도는 같은 키를 사용한다.
+
+| 단계 | 메서드와 경로 | 확인할 결과 |
+| --- | --- | --- |
+| G02 | `POST /families/{family}/initial-plans` | 아래 JSON으로 `201`. `data.compositionRef`와 `data.draftVersion` 복사 |
+| G03 | `GET /families/{family}/initial-plans/{ref}` | `200`과 기존 작성안, 참고 잔여금액 |
+| G04 | `PATCH /families/{family}/initial-plans/{ref}` | `{"expectedDraftVersion":1,"goal":{"durationMonths":24}}`로 `200`, 버전 2 |
+| 검수용 미리보기 | `GET /families/{family}/initial-plans/{ref}/demo-simulation` | 로컬 BE3 대역의 `data.simulationId`와 `data.draftVersion` 복사 |
+| G05 | `POST /families/{family}/initial-plans/{ref}/confirmations` | 두 번 호출. 첫 모임장 요청 `200 PENDING`, 초대 보호자 요청 `201 APPLIED`. 응답의 `childId`, `goalId` 복사 |
+| G06 | `GET /children/{childId}/goals/active` | `200`, 활성 목표와 최신 확정 계획. 아래 목표의 월 예산 100만 원, 로컬 확정 납입액 94만 원 |
+| G07 | `DELETE /goals/{goalId}` | 모임장 요청 `204`. G06 재호출 시 `data.goal: null`. G01은 같은 자녀를 계속 반환 |
+
+모임장은 `Authorization: Bearer be2-h01-demo`, G05 두 번째 승인자는 `Authorization: Bearer be2-goal-invited-demo`를 사용한다. G05 두 요청은 같은 본문에 각기 다른 멱등 키를 사용한다.
+
+G02 JSON
+
+```json
+{
+  "child": {"displayName": "시연 아이", "birthDate": "2020-05-10"},
+  "goal": {"goalName": "교육비", "targetAmountKrw": 20000000, "durationMonths": 12, "monthlyBudgetKrw": 1000000}
+}
+```
+
+G05 JSON에서 시뮬레이션 ID와 버전을 실제 응답값으로 바꾼다.
+
+```json
+{"simulationId": "<data.simulationId>", "expectedDraftVersion": 2}
+```
+
+가족 끝자리 `004`에서는 H05를 완료한 후 모임장 한 명으로 확정할 수 있다. 저장소는 메모리이므로 로컬 프로세스를 다시 시작하면 H05와 목표 시나리오를 다시 실행한다.

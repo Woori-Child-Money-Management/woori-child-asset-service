@@ -298,7 +298,8 @@ public class LocalBackendApplication {
                         FinanceAnalysisController.CONFIRM_PATH, FinanceAnalysisController.LATEST_CONFIRMED_PATH,
                         LocalFinanceMonthlyController.PATH, ChildController.PATH, InitialPlanController.PATH,
                         InitialPlanController.DRAFT_PATH, InitialPlanController.CONFIRM_PATH,
-                        LocalGoalSimulationController.PATH)
+                        LocalGoalSimulationController.PATH, InitialPlanController.ACTIVE_GOAL_PATH,
+                        InitialPlanController.GOAL_PATH)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -315,6 +316,8 @@ public class LocalBackendApplication {
                         .requestMatchers(HttpMethod.PATCH, InitialPlanController.DRAFT_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, InitialPlanController.CONFIRM_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, LocalGoalSimulationController.PATH).authenticated()
+                        .requestMatchers(HttpMethod.GET, InitialPlanController.ACTIVE_GOAL_PATH).authenticated()
+                        .requestMatchers(HttpMethod.DELETE, InitialPlanController.GOAL_PATH).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();

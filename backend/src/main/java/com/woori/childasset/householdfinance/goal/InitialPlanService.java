@@ -72,7 +72,7 @@ public final class InitialPlanService {
                 var roster = requireAccess(actor, family, false);
                 if (!analysis.analysisId().equals(composition.confirmedAnalysisId())
                         || !approval.leader().equals(roster.leader()) || !roster.guardians().equals(approval.required())
-                        || simulations.find(family, composition).filter(approval.simulation()::equals).isEmpty()) {
+                        || simulations.findSelected(family, composition).filter(approval.simulation()::equals).isEmpty()) {
                     composition = composition.withApproval(null, null);
                 }
             }
@@ -140,7 +140,8 @@ public final class InitialPlanService {
                 return replay.isPresent() ? replay.get().result() : current.applied();
             }
 
-            var simulation = simulations.find(family, current).orElseThrow(() -> new GoalFailure(PLAN_NOT_CONFIRMABLE));
+            var simulation = simulations.findSelected(family, current)
+                    .orElseThrow(() -> new GoalFailure(PLAN_NOT_CONFIRMABLE));
             if (!simulation.simulationId().equals(input.simulationId()) || simulation.draftVersion() != current.version()
                     || simulation.baselineRevision() != 0) {
                 throw new GoalFailure(PLAN_NOT_CONFIRMABLE);
@@ -219,19 +220,48 @@ public final class InitialPlanService {
         }
     }
 
+    public GoalDetails activeGoal(UUID actor, UUID childId) {
+        UUID family = store.familyForChild(childId).orElseThrow(() -> new GoalFailure(NOT_FOUND));
+        requireAccess(actor, family, false);
+        return store.inFamily(family, state -> {
+            var analysis = requireAnalysis(actor, family, false);
+            state.findChild(childId).orElseThrow(() -> new GoalFailure(NOT_FOUND));
+            var active = state.findActiveGoal(childId);
+            GoalDetails result = new GoalDetails(null, null);
+            if (active.isPresent()) {
+                var goal = active.get();
+                var input = goal.input();
+                var plan = requireCurrentPlan(family, input.goalId(), goal.planId());
+                var summary = new GoalSummary(input.goalId(), childId, input.target().goalName(),
+                        input.target().targetAmountKrw(), input.targetDate(), input.target().monthlyBudgetKrw(),
+                        "ACTIVE", LocalDate.now(clock).isAfter(input.targetDate()));
+                result = new GoalDetails(summary, new PlanSummary(plan.planId(), plan.revision(), contributionOf(plan)));
+            }
+            requireCurrentAnalysis(actor, family, analysis.analysisId(), false);
+            return result;
+        });
+    }
+
+    public void deactivate(UUID actor, UUID goalId) {
+        UUID family = store.familyForGoal(goalId).orElseThrow(() -> new GoalFailure(NOT_FOUND));
+        requireAccess(actor, family, Action.DELETE);
+        store.inFamily(family, state -> {
+            var analysis = requireAnalysis(actor, family, false);
+            var goal = state.findGoal(goalId).orElseThrow(() -> new GoalFailure(NOT_FOUND));
+            requireCurrentAnalysis(actor, family, analysis.analysisId(), false);
+            requireAccess(actor, family, Action.DELETE);
+            if (goal.active()) {
+                state.deactivate(goalId, clock.instant());
+            }
+            return null;
+        });
+    }
+
     private Draft draft(UUID family, FamilyState state, Composition composition, ConfirmedAnalysis analysis) {
         long contributions = 0;
         for (var active : state.activeGoals()) {
-            var plan = plans.find(family, active.goalId()).orElseThrow(() -> new GoalFailure(UPSTREAM_UNAVAILABLE));
-            if (!active.planId().equals(plan.planId()) || plan.revision() < 1) {
-                throw new GoalFailure(UPSTREAM_UNAVAILABLE);
-            }
-            for (long amount : plan.itemMonthlyContributionsKrw()) {
-                if (amount < 0) {
-                    throw new GoalFailure(UPSTREAM_UNAVAILABLE);
-                }
-                contributions = Math.addExact(contributions, amount);
-            }
+            contributions = Math.addExact(contributions,
+                    contributionOf(requireCurrentPlan(family, active.goalId(), active.planId())));
         }
         long remaining = Math.subtractExact(analysis.monthlyAvailableKrw(), contributions);
         var budget = new Budget(analysis.analysisMonths(), analysis.confirmedAt(), analysis.monthlyAvailableKrw(),
@@ -245,6 +275,25 @@ public final class InitialPlanService {
         return new Draft(composition.id(), composition.version(), applied == null ? "DRAFT" : "CONFIRMED",
                 child, composition.goal(), composition.targetDate(), composition.confirmedAnalysisId(), approvalStatus,
                 approval == null || applied != null ? null : approval.expiresAt(), budget);
+    }
+
+    private CurrentPlan requireCurrentPlan(UUID family, UUID goal, UUID planId) {
+        var plan = plans.find(family, goal).orElseThrow(() -> new GoalFailure(DATA_CONFLICT));
+        if (!planId.equals(plan.planId()) || plan.revision() < 1 || plan.itemMonthlyContributionsKrw().isEmpty()) {
+            throw new GoalFailure(DATA_CONFLICT);
+        }
+        return plan;
+    }
+
+    private static long contributionOf(CurrentPlan plan) {
+        long result = 0;
+        for (long amount : plan.itemMonthlyContributionsKrw()) {
+            if (amount < 0) {
+                throw new GoalFailure(DATA_CONFLICT);
+            }
+            result = Math.addExact(result, amount);
+        }
+        return result;
     }
 
     static Composition findComposition(FamilyState state, UUID ref) {
@@ -315,7 +364,7 @@ public final class InitialPlanService {
     FamilyAccess requireAccess(UUID actor, UUID family, Action action) {
         var current = access.find(actor, family, action);
         if (current == null || !current.guardians().contains(actor)
-                || (action == Action.EDIT && !actor.equals(current.leader()))) {
+                || ((action == Action.EDIT || action == Action.DELETE) && !actor.equals(current.leader()))) {
             throw new GoalFailure(FORBIDDEN);
         }
         return current;
@@ -327,7 +376,7 @@ public final class InitialPlanService {
         FamilyAccess find(UUID actor, UUID family, Action action);
     }
 
-    public enum Action { READ, EDIT, CONFIRM }
+    public enum Action { READ, EDIT, CONFIRM, DELETE }
 
     public record FamilyAccess(UUID leader, Set<UUID> guardians) {
         public FamilyAccess {

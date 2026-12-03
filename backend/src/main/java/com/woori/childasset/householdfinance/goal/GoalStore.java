@@ -15,6 +15,8 @@ import com.woori.childasset.householdfinance.goal.InitialPlan.Target;
 public interface GoalStore {
     // All reads and writes within an operation see one family-scoped, serialized state.
     <T> T inFamily(UUID familyId, Function<FamilyState, T> operation);
+    Optional<UUID> familyForChild(UUID childId);
+    Optional<UUID> familyForGoal(UUID goalId);
 
     interface FamilyState {
         Optional<Child> findChild(UUID childId);
@@ -23,6 +25,9 @@ public interface GoalStore {
         void saveComposition(Composition composition);
         void saveCreateReplay(UUID actorId, UUID key, CreateReplay replay);
         List<ActiveGoal> activeGoals();
+        Optional<StoredGoal> findGoal(UUID goalId);
+        Optional<StoredGoal> findActiveGoal(UUID childId);
+        void deactivate(UUID goalId, Instant at);
         Optional<ConfirmationReplay> findConfirmationReplay(UUID ref, UUID actorId, UUID key);
         void saveConfirmationReplay(UUID ref, UUID actorId, UUID key, ConfirmationReplay replay);
         // Delegate A06 and persist the official child/goal in this transaction. A06 must revalidate
@@ -43,6 +48,11 @@ public interface GoalStore {
 
     record CreateReplay(Create request, InitialPlan.Draft result) {}
     record ActiveGoal(UUID goalId, UUID childId, UUID planId) {}
+    record StoredGoal(InitialSave input, UUID planId, Instant deactivatedAt) {
+        boolean active() {
+            return deactivatedAt == null;
+        }
+    }
     record Approval(Simulation simulation, Instant expiresAt, UUID leader, Set<UUID> required, Set<UUID> approved) {
         public Approval {
             required = Set.copyOf(required);
@@ -57,7 +67,7 @@ public interface GoalStore {
     @FunctionalInterface
     interface SelectedSimulations {
         // Read the leader's currently selected, confirmable BE3 preview for the exact draft.
-        Optional<Simulation> find(UUID familyId, Composition composition);
+        Optional<Simulation> findSelected(UUID familyId, Composition composition);
     }
 
     record Simulation(UUID simulationId, int draftVersion, int baselineRevision) {}

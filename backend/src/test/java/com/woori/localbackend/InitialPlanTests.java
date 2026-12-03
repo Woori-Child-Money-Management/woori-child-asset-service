@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -28,6 +31,7 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmatio
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Availability;
 import com.woori.childasset.householdfinance.goal.ChildRepository.ChildSummary;
+import com.woori.childasset.householdfinance.goal.GoalStore.CurrentPlans;
 import com.woori.childasset.householdfinance.goal.InitialPlanController;
 import com.woori.childasset.householdfinance.goal.InitialPlanService;
 import com.woori.childasset.householdfinance.goal.InitialPlanService.FamilyAccess;
@@ -57,6 +61,7 @@ class InitialPlanTests {
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final AtomicReference<Instant> now = new AtomicReference<>(CLOCK.instant());
     private final AtomicReference<Set<UUID>> guardians = new AtomicReference<>(Set.of(HOST, INVITED));
+    private final CurrentPlans plans = mock(CurrentPlans.class);
     private MockMvc mvc;
 
     @BeforeEach
@@ -65,8 +70,9 @@ class InitialPlanTests {
                 new ScopeSummary(2, false), 0, 200, -200, CLOCK.instant(), null);
         when(finance.latestConfirmed(HOST, FAMILY)).thenReturn(Optional.of(confirmed));
         when(finance.latestConfirmed(INVITED, FAMILY)).thenReturn(Optional.of(confirmed));
+        when(plans.find(any(), any())).thenAnswer(call -> store.find(call.getArgument(0), call.getArgument(1)));
         var service = new InitialPlanService((actor, family, action) -> FAMILY.equals(family)
-                ? new FamilyAccess(HOST, guardians.get()) : null, finance, store, store, store,
+                ? new FamilyAccess(HOST, guardians.get()) : null, finance, store, plans, store,
                 Clock.tick(new Clock() {
                     @Override public ZoneId getZone() { return CLOCK.getZone(); }
                     @Override public Clock withZone(ZoneId zone) { return Clock.fixed(instant(), zone); }
@@ -205,6 +211,90 @@ class InitialPlanTests {
         failSave.set(false);
         confirm(ref, simulation, INVITED, key).andExpect(status().isCreated());
         assertEquals(2, store.findRegisteredByFamilyId(FAMILY).size());
+    }
+
+    @Test
+    void readsAndDeactivatesGoalsWithoutRemovingChildrenOrCarryingOverPlans() throws Exception {
+        guardians.set(Set.of(HOST));
+        String activeUrl = "/api/v1/children/" + CHILD + "/goals/active";
+        mvc.perform(get(activeUrl).principal(HOST::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.goal").value(org.hamcrest.Matchers.nullValue()));
+        String existing = "{\"existingChildId\":\"" + CHILD + "\",\"goal\":"
+                + mapper.readTree(BODY).get("goal") + "}";
+        UUID ref = createDraft(existing);
+        var applied = confirm(ref, InMemoryGoals.simulationId(ref, 1), HOST, UUID.randomUUID())
+                .andExpect(status().isCreated()).andReturn();
+        var result = mapper.readTree(applied.getResponse().getContentAsString()).get("data");
+        String goalId = result.get("goalId").asString();
+        String oldPlanId = result.get("planId").asString();
+        String deleteUrl = "/api/v1/goals/" + goalId;
+
+        mvc.perform(get(activeUrl).principal(HOST::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.goal.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.goal.monthlyBudgetKrw").value(10000))
+                .andExpect(jsonPath("$.data.currentPlan.confirmedMonthlyContributionKrw").value(9400));
+        now.set(Instant.parse("2026-04-01T00:00:00Z"));
+        mvc.perform(get(activeUrl).principal(HOST::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.goal.expired").value(true))
+                .andExpect(jsonPath("$.data.currentPlan.planId").value(oldPlanId));
+        guardians.set(Set.of(HOST, INVITED));
+        mvc.perform(delete(deleteUrl).principal(INVITED::toString)).andExpect(status().isForbidden());
+        mvc.perform(get(activeUrl).principal(UUID.randomUUID()::toString)).andExpect(status().isForbidden());
+
+        mvc.perform(delete(deleteUrl).principal(HOST::toString)).andExpect(status().isNoContent());
+        mvc.perform(delete(deleteUrl).principal(HOST::toString)).andExpect(status().isNoContent());
+        mvc.perform(get(activeUrl).principal(HOST::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.goal").value(org.hamcrest.Matchers.nullValue()));
+        assertEquals(1, store.findRegisteredByFamilyId(FAMILY).size());
+        var nextRef = createDraft(existing);
+        mvc.perform(get(PATH + "/" + nextRef).principal(HOST::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.budget.householdMonthlyContributionKrw").value(0));
+        guardians.set(Set.of(HOST));
+        confirm(nextRef, InMemoryGoals.simulationId(nextRef, 1), HOST, UUID.randomUUID())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.planId").value(org.hamcrest.Matchers.not(oldPlanId)));
+    }
+
+    @Test
+    void distinguishesMissingPlanFromPlanLookupFailure() throws Exception {
+        guardians.set(Set.of(HOST));
+        UUID ref = createDraft();
+        var applied = confirm(ref, InMemoryGoals.simulationId(ref, 1), HOST, UUID.randomUUID())
+                .andExpect(status().isCreated()).andReturn();
+        var result = mapper.readTree(applied.getResponse().getContentAsString()).get("data");
+        var goal = UUID.fromString(result.get("goalId").asString());
+        String activeUrl = "/api/v1/children/" + result.get("childId").asString() + "/goals/active";
+        when(plans.find(FAMILY, goal)).thenReturn(Optional.empty());
+        mvc.perform(get(activeUrl).principal(HOST::toString)).andExpect(status().is(422))
+                .andExpect(jsonPath("$.code").value("DATA_CONFLICT"));
+        when(plans.find(FAMILY, goal)).thenThrow(new DataAccessResourceFailureException("test lookup error"));
+        mvc.perform(get(activeUrl).principal(HOST::toString)).andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void competingDraftsCannotActivateTwoGoalsForTheSameChild() throws Exception {
+        guardians.set(Set.of(HOST));
+        String existing = "{\"existingChildId\":\"" + CHILD + "\",\"goal\":"
+                + mapper.readTree(BODY).get("goal") + "}";
+        UUID first = createDraft(existing);
+        UUID second = createDraft(existing);
+        var start = new CountDownLatch(1);
+        try (var tasks = Executors.newVirtualThreadPerTaskExecutor()) {
+            var firstStatus = tasks.submit(() -> {
+                start.await();
+                return confirm(first, InMemoryGoals.simulationId(first, 1), HOST, UUID.randomUUID())
+                        .andReturn().getResponse().getStatus();
+            });
+            var secondStatus = tasks.submit(() -> {
+                start.await();
+                return confirm(second, InMemoryGoals.simulationId(second, 1), HOST, UUID.randomUUID())
+                        .andReturn().getResponse().getStatus();
+            });
+            start.countDown();
+            assertEquals(Set.of(201, 409), Set.of(firstStatus.get(5, TimeUnit.SECONDS),
+                    secondStatus.get(5, TimeUnit.SECONDS)));
+        }
+        assertEquals(1, (int) store.inFamily(FAMILY, state -> state.activeGoals().size()));
     }
 
     private UUID createDraft() throws Exception {
