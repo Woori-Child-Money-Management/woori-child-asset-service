@@ -1,0 +1,73 @@
+DEMO_PRODUCT_OPTIONS_V1:
+  common:
+    payment_cycle: MONTHLY
+  flexible:
+    payment_changeable: true
+    payment_suspendable: true
+    additional_payment_allowed: true
+  fixed:
+    payment_changeable: false
+    payment_suspendable: false
+    additional_payment_allowed: false
+  CASH:
+    payment_type: FLEXIBLE
+    min_initial_amount: 1000
+    min_additional_amount: 1000
+    min_monthly_krw: 1000
+    max_monthly_krw: UNLIMITED
+    max_total_krw: UNLIMITED
+    term_months: N/A
+  SAVINGS:
+    min_monthly_krw: 10000
+  fund:
+    payment_type: FLEXIBLE
+    min_initial_amount: 10000
+    min_additional_amount: 1000
+    min_monthly_krw: 10000
+    max_monthly_krw: UNLIMITED
+    max_total_krw: UNLIMITED
+    term_months: N/A
+    installment_available: true
+  INSURANCE:
+    payment_type: MONTHLY
+DEMO_ELIGIBILITY_V1:
+  productCodes:
+    - P010002352
+    - P010000110
+    - BB040
+    - CB334
+    - LOCAL-I01
+    - LOCAL-I02
+  demoSaleAvailable: true
+  minimumAge: 19
+  relationship: SELF
+  insuredAge: 30
+DEMO_INSURANCE_CONDITIONS_V1:
+  approvedQuoteOptions:
+    d2ae3d2b-a1ad-5928-a507-3b52d9cc825d: DEMO_TEST_V1
+    f4bfefb0-385a-5d98-9a16-5c72c5492be1: DEMO_TEST_V1
+  conditions:
+    deposit_protected: true
+    payment_changeable: false
+    payment_suspendable: false
+    additional_payment_allowed: false
+    partial_withdrawal_allowed: false
+    early_termination_allowed: true
+    settlement_days: 0
+    withdrawal_penalty: REFUND_LOSS
+DEMO_FUND_RETURNS_V1:
+  source: SYNTHETIC_DEMO
+  asOf: '2026-12-02'
+  dataMode: DEMO
+  returnBasis: ANNUAL_EFFECTIVE
+  feeIncluded: true
+  taxIncluded: false
+  # Decimal annual returns. For example, 0.03 represents 3%.
+  BOND_FUND:
+    pessimistic: -0.02
+    base: 0.03
+    optimistic: 0.05
+  EQUITY_FUND:
+    pessimistic: -0.15
+    base: 0.06
+    optimistic: 0.15

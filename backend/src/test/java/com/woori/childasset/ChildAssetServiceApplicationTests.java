@@ -21,13 +21,47 @@ class ChildAssetServiceApplicationTests {
 	@Autowired
 	JdbcTemplate jdbcTemplate;
 
+
 	@Test
-	void appliesBaselineMigrationAndValidatesHistory() {
-		assertThat(flyway.info().applied()).extracting(migration -> migration.getVersion().getVersion())
+	void appliesInitialMigrationsAndValidatesHistory() {
+		assertThat(flyway.info().applied())
+				.extracting(info -> info.getVersion().getVersion())
 				.contains("1", "2");
+
 		assertThat(flyway.info().pending()).isEmpty();
+
 		flyway.validate();
 	}
+
+	@Test
+	void createsInitialDomainTables() {
+		var tables = jdbcTemplate.queryForList("""
+        SELECT TABLE_NAME
+        FROM information_schema.TABLES
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_TYPE = 'BASE TABLE'
+          AND TABLE_NAME <> 'flyway_schema_history'
+        """, String.class);
+
+		assertThat(tables)
+				.hasSizeGreaterThanOrEqualTo(51)
+				.contains(
+						"users",
+						"families",
+						"family_members",
+						"children",
+						"finance_consents",
+						"bank_accounts",
+						"bank_transactions",
+						"goals",
+						"products",
+						"plans",
+						"plan_holdings",
+						"banking_operations",
+						"goal_maturity_receipts"
+				);
+	}
+
 
 	@Test
 	void usesMySql84WithInnoDbAndUtf8mb4() {
