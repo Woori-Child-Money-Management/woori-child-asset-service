@@ -66,6 +66,78 @@ public class ProductEvaluationService {
 
     public ProductEvaluationResult evaluate(RecommendationContext context, AllocationResult allocation, Mode mode,
                                             VerifiedFacts facts, ProductForecastCalculator calculator) {
+        return evaluate(context, allocation, mode, facts, calculator, null, true);
+    }
+
+    public enum SavingsMode { FIXED, FLEXIBLE }
+
+    public record SavingsPreference(SavingsMode mode, int termMonths) {}
+
+    public record AdjustmentInput(UUID productId, UUID optionId, AssetClass assetClass,
+                                  EffectiveProductConditions conditions, int contractMonths,
+                                  long monthlyKrw, int paymentMonths) {}
+
+    public record AdjustmentForecast(ProductForecastCalculator.Outcome outcome, ProductSnapshot.RefundQuote refundQuote) {}
+
+    public AdjustmentForecast forecastAdjustment(RecommendationContext context, AllocationResult.RiskAmounts limits,
+                                                 Mode mode, VerifiedFacts facts, AdjustmentInput edited) {
+        try {
+            var product = (mode == Mode.DEMO ? catalog.findForDemoReview(edited.productId())
+                    : catalog.findForActualRecommendation(edited.productId()))
+                    .filter(value -> context.catalog().version().equals(value.catalogVersion())
+                            && edited.assetClass().name().equals(value.assetClass()))
+                    .orElseThrow(() -> new Excluded("PRODUCT_UNAVAILABLE"));
+            var option = product.options().stream().filter(value -> edited.optionId().equals(value.optionId())).findFirst()
+                    .orElseThrow(() -> new Excluded("OPTION_UNAVAILABLE"));
+            var current = resolver.resolve(product, option, mode, context.businessDate());
+            boolean insurance = edited.assetClass() == AssetClass.INSURANCE;
+            boolean fixture = insurance && mode == Mode.DEMO && product.refundQuotes().stream()
+                    .anyMatch(quote -> option.optionId().equals(quote.optionId()) && resolver.permitsFixture(product, quote));
+            require("ACTIVE".equals(product.status()) && ("ACTIVE".equals(option.status()) || fixture), "INACTIVE_OPTION");
+            require(justTrue(current, "sale_available") && (mode == Mode.DEMO || product.sourceVerified()), "SALE_UNAVAILABLE");
+            Integer applicantAge = age(context);
+            verifyEligibility(current, product, option, facts, applicantAge, fixture);
+            var snapshot = edited.conditions();
+            int payments = edited.paymentMonths();
+            require(payments > 0 && payments <= context.target().remainingMonths(), "TERM_EXCEEDS_TARGET");
+            require(allowedAmount(snapshot, edited.monthlyKrw(), payments) == edited.monthlyKrw()
+                    && allowedAmount(current, edited.monthlyKrw(), payments) == edited.monthlyKrw(), "AMOUNT_OUT_OF_RANGE");
+            int months = insurance ? edited.contractMonths() : payments;
+            if (!insurance) {
+                validateEditedTerm(snapshot, months);
+                validateEditedTerm(current, months);
+            }
+            var refund = insurance ? insurance(context, limits, facts, mode, product, option, current,
+                    edited.monthlyKrw(), applicantAge, months, payments) : null;
+            var quote = refund == null ? null : refund.quote();
+            return new AdjustmentForecast(calculator.calculate(new ProductForecastCalculator.Input(option.optionId(),
+                    edited.assetClass(), edited.monthlyKrw(), context.businessDate(), context.target().targetDate(),
+                    months, snapshot, quote)), quote);
+        } catch (Excluded excluded) {
+            return new AdjustmentForecast(new ProductForecastCalculator.Unavailable(excluded.getMessage()), null);
+        }
+    }
+
+    private static void validateEditedTerm(EffectiveProductConditions conditions, int months) {
+        if (conditions.field("term_months").state() == NOT_APPLICABLE) {
+            return;
+        }
+        int fixed = positiveInt(conditions, "term_months");
+        int minimum = conditions.value("min_term_months") == null ? fixed : positiveInt(conditions, "min_term_months");
+        int maximum = conditions.value("max_term_months") == null ? fixed : positiveInt(conditions, "max_term_months");
+        require(months >= minimum && months <= maximum, "TERM_OUT_OF_RANGE");
+    }
+
+    public ProductEvaluationResult evaluateForRecommendation(RecommendationContext context, AllocationResult allocation,
+                                                            Mode mode, VerifiedFacts facts, SavingsPreference savings,
+                                                            boolean includeInsurance) {
+        return evaluate(context, allocation, mode, facts, calculator, java.util.Objects.requireNonNull(savings),
+                includeInsurance);
+    }
+
+    private ProductEvaluationResult evaluate(RecommendationContext context, AllocationResult allocation, Mode mode,
+                                             VerifiedFacts facts, ProductForecastCalculator calculator,
+                                             SavingsPreference savings, boolean includeInsurance) {
         validateAllocation(context, allocation);
         var products = loadProducts(context.catalog().version(), mode);
         var budgets = new EnumMap<AssetClass, Long>(AssetClass.class);
@@ -86,8 +158,9 @@ public class ProductEvaluationService {
                     }
                     for (var option : product.options()) {
                         try {
+                            require(includeInsurance || asset != AssetClass.INSURANCE, "INS_HOUSEHOLD_BUDGET");
                             eligible.add(evaluateOption(context, allocation, facts, mode, calculator,
-                                    asset, product, option, amount));
+                                    asset, product, option, amount, savings));
                         } catch (Excluded excluded) {
                             exclusions.add(new Exclusion(product.productId(), option.optionId(), amount,
                                     excluded.getMessage()));
@@ -145,7 +218,7 @@ public class ProductEvaluationService {
 
     private Evaluated evaluateOption(RecommendationContext ctx, AllocationResult allocation, VerifiedFacts facts,
                                      Mode mode, ProductForecastCalculator calculator, AssetClass asset,
-                                     ProductSnapshot product, Option option, long amount) {
+                                     ProductSnapshot product, Option option, long amount, SavingsPreference savings) {
         var conditions = resolver.resolve(product, option, mode, ctx.businessDate());
         boolean insurance = asset == AssetClass.INSURANCE;
         boolean fixture = insurance && mode == Mode.DEMO && product.refundQuotes().stream()
@@ -161,6 +234,10 @@ public class ProductEvaluationService {
         require(Set.of("FIXED", "FLEXIBLE", "MONTHLY").contains(paymentType), "PAYMENT_TYPE");
         require("MONTHLY".equals(conditions.value("payment_cycle")), "PAYMENT_CYCLE");
         int months = calculationMonths(ctx, asset, conditions);
+        if (asset == AssetClass.SAVINGS && savings != null) {
+            require(savings.mode().name().equals(paymentType) && savings.termMonths() == months,
+                    "SAVINGS_PREFERENCE_MISMATCH");
+        }
         int paymentMonths = insurance ? positiveInt(conditions, "payment_term_months") : months;
         long applicable = allowedAmount(conditions, amount, paymentMonths);
         require(applicable > 0, "AMOUNT_BELOW_MINIMUM");
@@ -172,7 +249,7 @@ public class ProductEvaluationService {
                     && justTrue(conditions, "installment_available"), "FUND_DATA");
             riskGrade = grade;
         }
-        var refund = insurance ? insurance(ctx, allocation, facts, mode, product, option, conditions,
+        var refund = insurance ? insurance(ctx, allocation.riskCapAmountsKrw(), facts, mode, product, option, conditions,
                 applicable, age, months, paymentMonths) : null;
         var stability = stability(conditions, riskGrade, refund);
         var flexibility = flexibility(conditions);
@@ -209,7 +286,7 @@ public class ProductEvaluationService {
             rawReturn = BigDecimal.valueOf(forecast.baseNetKrw()).subtract(BigDecimal.valueOf(forecast.principalKrw()))
                     .divide(BigDecimal.valueOf(forecast.principalKrw()), PRECISION);
         }
-        return new Evaluated(product.productId(), option.optionId(), applicable,
+        return new Evaluated(product.productId(), option.optionId(), product.productCode(), option.optionCode(), applicable,
                 new ComparisonGroup(asset, paymentType, months, riskGrade, insuranceGroup), stability,
                 flexibility, liquidity, rawReturn, conditions, refund, forecast);
     }
@@ -280,7 +357,7 @@ public class ProductEvaluationService {
         };
     }
 
-    private InsuranceRefundEvaluation insurance(RecommendationContext ctx, AllocationResult allocation,
+    private InsuranceRefundEvaluation insurance(RecommendationContext ctx, AllocationResult.RiskAmounts limits,
                                                 VerifiedFacts facts, Mode mode, ProductSnapshot product, Option option,
                                                 EffectiveProductConditions c, long amount, Integer age,
                                                 int term, int payments) {
@@ -302,7 +379,7 @@ public class ProductEvaluationService {
         } catch (ArithmeticException overflow) {
             throw new Excluded("INS_CASHFLOW");
         }
-        require(amount <= householdCapacity && amount <= allocation.riskCapAmountsKrw().insuranceKrw(), "INS_CASHFLOW");
+        require(amount <= householdCapacity && amount <= limits.insuranceKrw(), "INS_CASHFLOW");
         require(age != null, "INS_ELIGIBILITY");
 
         for (var quote : product.refundQuotes()) {
@@ -427,7 +504,8 @@ public class ProductEvaluationService {
                 var scores = new Scores(item.stability(), item.flexibility(), r, item.liquidity(),
                         weighted(item.stability(), item.flexibility(), r, item.liquidity(), preference));
                 var refund = item.refund() == null ? null : item.refund().quote();
-                ranked.add(new Candidate(item.productId(), item.optionId(), retained, item.amount(),
+                ranked.add(new Candidate(item.productId(), item.optionId(), item.productCode(), item.optionCode(),
+                        retained, item.amount(),
                         retained - item.amount(), item.group(), scores, refund == null ? BudgetCheck.NOT_APPLICABLE
                                 : BudgetCheck.RECHECK_ACTUAL_COMBINATION, refund == null ? FutureCashflow.NOT_APPLICABLE : futureCashflow,
                         item.conditions(), refund, item.forecast()));
@@ -531,7 +609,8 @@ public class ProductEvaluationService {
         }
     }
 
-    private record Evaluated(UUID productId, UUID optionId, long amount, ComparisonGroup group, BigDecimal stability,
+    private record Evaluated(UUID productId, UUID optionId, String productCode, String optionCode,
+                             long amount, ComparisonGroup group, BigDecimal stability,
                              BigDecimal flexibility, BigDecimal liquidity, BigDecimal rawReturn,
                              EffectiveProductConditions conditions, InsuranceRefundEvaluation refund, Forecast forecast) {}
 

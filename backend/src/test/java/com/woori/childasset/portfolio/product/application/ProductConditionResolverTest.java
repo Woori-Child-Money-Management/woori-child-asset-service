@@ -80,6 +80,45 @@ class ProductConditionResolverTest {
         assertThat(resolver.permitsFixture(product, approved)).isFalse();
     }
 
+    @Test
+    void appliesNewDefaultsOnlyToApprovedDemoOptionPairs() {
+        var withdrawal = Map.of("status", "KNOWN", "raw", "published early-termination rule");
+        UUID approvedId = UUID.fromString("f2bfce18-96a1-5ef5-bf30-d3e6d58172fc");
+        var approved = savings("P010000110", "S02-12", approvedId, withdrawal);
+        var otherOption = savings("P010000110", "S02-24", UUID.randomUUID(), withdrawal);
+        var otherProduct = savings("OTHER", "S02-12", approvedId, withdrawal);
+        var otherId = savings("P010000110", "S02-12", UUID.randomUUID(), withdrawal);
+
+        var demo = resolver.resolve(approved, approved.options().getFirst(), DEMO, TODAY);
+        assertThat(demo.field("payment_cycle")).isEqualTo(new EffectiveProductConditions.Condition(DEMO_ASSUMPTION, "MONTHLY"));
+        assertThat(demo.value("min_monthly_krw")).isEqualTo(10_000);
+        assertThat(demo.value("settlement_days")).isEqualTo(0);
+        assertThat(demo.value("early_termination_rate_rule")).isEqualTo(Map.of("penalty", true));
+        assertThat(demo.value("max_monthly_krw")).isEqualTo(500_000L);
+
+        var strict = resolver.resolve(approved, approved.options().getFirst(), STRICT, TODAY);
+        assertThat(strict.value("payment_cycle")).isEqualTo("수시");
+        assertThat(strict.value("early_termination_rate_rule")).isEqualTo(withdrawal);
+        assertThat(strict.field("settlement_days").state()).isEqualTo(UNKNOWN);
+        assertThat(strict.assumptions()).isEmpty();
+        for (var product : List.of(otherOption, otherProduct, otherId)) {
+            var resolved = resolver.resolve(product, product.options().getFirst(), DEMO, TODAY);
+            assertThat(resolved.value("payment_cycle")).isEqualTo("수시");
+            assertThat(resolved.field("settlement_days").state()).isEqualTo(UNKNOWN);
+            assertThat(resolved.field("min_monthly_krw").state()).isEqualTo(UNKNOWN);
+        }
+        assertThat(approved.options().getFirst().rules()).containsEntry("paymentCycle", "수시");
+    }
+
+    private ProductSnapshot savings(String productCode, String optionCode, UUID optionId,
+                                    Map<String, String> withdrawalRule) {
+        var option = new ProductSnapshot.Option(optionId, optionCode, "ACTIVE", "FLEXIBLE", 12L, null,
+                null, 500_000L, 6_000_000L, null, Map.of("paymentCycle", "수시"), Map.of(), Map.of());
+        return new ProductSnapshot(UUID.randomUUID(), productCode, "demo", "demo", "SAVINGS", "SAVINGS", "ACTIVE",
+                null, false, TODAY, null, "catalog-v1", null, Map.of(),
+                Map.of("earlyTerminationRateRule", withdrawalRule), List.of(option), List.of());
+    }
+
     private ProductSnapshot.RefundQuote fixture(UUID optionId) {
         return new ProductSnapshot.RefundQuote(UUID.randomUUID(), optionId, "fixture", "DEMO_TEST_V1", TODAY,
                 100_000L, 30L, 60L, 120L, TODAY, TODAY.plusMonths(120), Map.of("fixtureOnly", true), List.of(),

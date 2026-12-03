@@ -43,6 +43,10 @@ tasks.named('test') {
     }
 }
 
+tasks.named('bootRun') {
+    environment 'SPRING_PROFILES_ACTIVE', System.getenv('SPRING_PROFILES_ACTIVE') ?: 'local'
+}
+
 tasks.register('integrationTest', Test) {
     description = 'Runs MySQL integration tests using Docker and Testcontainers.'
     group = 'verification'
@@ -60,4 +64,28 @@ tasks.named('check') {
 
 tasks.named('bootJar') {
     archiveFileName = 'app.jar'
+}
+
+tasks.register('runMockMyData', JavaExec) {
+    group = 'application'
+    description = 'Runs the independent Mock MyData HTTP server.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.woori.mockmydata.MockMyDataServer'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
+tasks.register('runLocalBackend', JavaExec) {
+    group = 'application'
+    description = 'Runs the service backend locally with test access and storage.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.woori.localbackend.LocalBackendApplication'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
+tasks.register('runLocalRecommendation', JavaExec) {
+    group = 'application'
+    description = 'Runs the F08 recommendation demo against local MySQL.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.woori.localbackend.LocalRecommendationApplication'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }

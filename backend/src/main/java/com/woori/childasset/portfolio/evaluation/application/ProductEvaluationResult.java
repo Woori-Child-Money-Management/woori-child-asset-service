@@ -39,7 +39,8 @@ public record ProductEvaluationResult(Status status, PolicyVersion policy, long 
     public record Scores(BigDecimal stability, @Nullable BigDecimal flexibility, BigDecimal returnScore,
                          BigDecimal liquidity, BigDecimal wsm) {}
 
-    public record Candidate(UUID productId, UUID optionId, long allocationKrw, long applicableMonthlyKrw,
+    public record Candidate(UUID productId, UUID optionId, String productCode, String optionCode,
+                            long allocationKrw, long applicableMonthlyKrw,
                             long remainderKrw, ComparisonGroup group, Scores scores, BudgetCheck budgetCheck,
                             FutureCashflow futureCashflow,
                             EffectiveProductConditions conditions,
