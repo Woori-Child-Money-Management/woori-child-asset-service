@@ -83,6 +83,18 @@ class ConsentRepository {
                 .list();
     }
 
+    Map<UUID, String> displayNames(List<UUID> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, String> names = new java.util.HashMap<>();
+        jdbc.sql("SELECT id, display_name FROM users WHERE id IN (:users)")
+                .param("users", userIds.stream().map(UUID::toString).toList())
+                .query((rs, n) -> names.put(UUID.fromString(rs.getString(1)), rs.getString(2)))
+                .list();
+        return names;
+    }
+
     // ---- consents
 
     List<ConsentRow> consentsOf(UUID familyId, UUID userId) {
