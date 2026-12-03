@@ -7,6 +7,7 @@ import com.woori.childasset.portfolio.product.application.EffectiveProductCondit
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
@@ -68,6 +69,7 @@ public class ProductConditionResolver {
             assume(fields, assumptions, "sale_available", ELIGIBILITY, true);
         }
         if (designated) {
+            applyApprovedOptionConditions(product, option, defaults, fields, assumptions);
             var eligibility = policies.policy(ELIGIBILITY);
             assume(fields, assumptions, "demo_minimum_age", ELIGIBILITY, eligibility.get("minimumAge"));
             assume(fields, assumptions, "demo_relationship", ELIGIBILITY, eligibility.get("relationship"));
@@ -78,6 +80,34 @@ public class ProductConditionResolver {
 
         var returns = fund ? resolveReturns(product, option, mode, businessDate, assumptions) : null;
         return new EffectiveProductConditions(fields, returns, assumptions);
+    }
+
+    private void applyApprovedOptionConditions(ProductSnapshot product, ProductSnapshot.Option option,
+                                                Map<String, Object> defaults, Map<String, Condition> fields,
+                                                Map<String, AppliedAssumption> assumptions) {
+        var productOptions = map(policyMap(OPTIONS, "approvedOptionConditions").get(product.productCode()));
+        var configured = map(productOptions.get(option.optionCode()));
+        if (!option.optionId().toString().equals(configured.get("optionId"))) {
+            return;
+        }
+        if (configured.get("reuse") instanceof List<?> keys) {
+            for (Object key : keys) {
+                String field = key.toString();
+                assumeIfUnknown(fields, assumptions, field, defaults.get(field));
+            }
+        }
+        map(configured.get("whenUnknown")).forEach((key, value) ->
+                assumeIfUnknown(fields, assumptions, key.toString(), value));
+        map(configured.get("override")).forEach((key, value) ->
+                assume(fields, assumptions, key.toString(), OPTIONS, value));
+    }
+
+    private static void assumeIfUnknown(Map<String, Condition> fields, Map<String, AppliedAssumption> assumptions,
+                                        String key, Object value) {
+        var current = fields.get(key);
+        if (current == null || current.state() == UNKNOWN) {
+            assume(fields, assumptions, key, OPTIONS, value);
+        }
     }
 
     public boolean permitsFixture(ProductSnapshot product, ProductSnapshot.RefundQuote quote) {
