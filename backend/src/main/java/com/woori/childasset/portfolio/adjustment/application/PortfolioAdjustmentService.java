@@ -86,7 +86,7 @@ public class PortfolioAdjustmentService {
             throw new RecommendationException(UPSTREAM_UNAVAILABLE);
         }
         requireEdit(source, actorId, goalId, candidate);
-        var current = source.load(actorId, goalId, run.monthlyBudgetKrw());
+        var current = source.load(actorId, goalId);
         if (current == null || current.context() == null || current.verifiedFacts() == null) {
             throw new RecommendationException(UPSTREAM_UNAVAILABLE);
         }

@@ -67,7 +67,7 @@ class InitialPlanTests {
     @BeforeEach
     void setUp() {
         var confirmed = new ConfirmedAnalysis(ANALYSIS, FAMILY, "CONFIRMED", Availability.NORMAL, List.of(),
-                new ScopeSummary(2, false), 0, 200, -200, CLOCK.instant(), null);
+                new ScopeSummary(2, false), 20_000, 600, 19_400, CLOCK.instant(), null);
         when(finance.latestConfirmed(HOST, FAMILY)).thenReturn(Optional.of(confirmed));
         when(finance.latestConfirmed(INVITED, FAMILY)).thenReturn(Optional.of(confirmed));
         when(plans.find(any(), any())).thenAnswer(call -> store.find(call.getArgument(0), call.getArgument(1)));
@@ -89,8 +89,8 @@ class InitialPlanTests {
                 .andExpect(jsonPath("$.data.child.displayName").value("시연"))
                 .andExpect(jsonPath("$.data.goal.goalName").value("교육비"))
                 .andExpect(jsonPath("$.data.targetDate").value("2026-02-28"))
-                .andExpect(jsonPath("$.data.budget.remainingKrw").value(-200))
-                .andExpect(jsonPath("$.data.budget.overBudget").value(true)).andReturn();
+                .andExpect(jsonPath("$.data.budget.remainingKrw").value(19400))
+                .andExpect(jsonPath("$.data.budget.overBudget").value(false)).andReturn();
         var ref = mapper.readTree(created.getResponse().getContentAsString()).at("/data/compositionRef").asString();
         var url = PATH + "/" + ref;
         mvc.perform(get(url).principal(INVITED::toString)).andExpect(status().isOk());
@@ -126,6 +126,30 @@ class InitialPlanTests {
         mvc.perform(post(PATH).principal(HOST::toString).contentType("application/json")
                 .header("Idempotency-Key", UUID.randomUUID()).content(BODY)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("NO_ACCESSIBLE_CONFIRMED"));
+    }
+
+    @Test
+    void limitsDraftBudgetToRemainingAmountAfterConfirmedContributions() throws Exception {
+        guardians.set(Set.of(HOST));
+        UUID first = createDraft();
+        confirm(first, InMemoryGoals.simulationId(first, 1), HOST, UUID.randomUUID()).andExpect(status().isCreated());
+        mvc.perform(post(PATH).principal(HOST::toString).contentType("application/json")
+                        .header("Idempotency-Key", UUID.randomUUID())
+                        .content(BODY.replace("\"monthlyBudgetKrw\":10000", "\"monthlyBudgetKrw\":10001")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("BUDGET_EXCEEDED"))
+                .andExpect(jsonPath("$.details.remainingKrw").value(10000));
+
+        UUID second = createDraft();
+        String url = PATH + "/" + second;
+        mvc.perform(patch(url).principal(HOST::toString).contentType("application/json")
+                        .content("{\"expectedDraftVersion\":1,\"goal\":{\"monthlyBudgetKrw\":10001}}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("BUDGET_EXCEEDED"))
+                .andExpect(jsonPath("$.details.remainingKrw").value(10000));
+        mvc.perform(get(url).principal(HOST::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.goal.monthlyBudgetKrw").value(10000))
+                .andExpect(jsonPath("$.data.draftVersion").value(1));
     }
 
     @Test

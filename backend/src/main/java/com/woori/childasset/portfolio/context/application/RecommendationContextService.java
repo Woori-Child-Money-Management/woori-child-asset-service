@@ -112,7 +112,7 @@ public class RecommendationContextService {
                 || budget.sourceVersion() == null || budget.sourceVersion().isBlank()) {
             return BudgetComparison.UNAVAILABLE;
         }
-        // A03 decides whether an excess is reported or blocks recommendation after the team contract is settled.
+        // This comparison uses the pre-contribution amount; A03 validates the remainder separately.
         return target.monthlyBudgetKrw() > budget.availableKrw()
                 ? BudgetComparison.EXCEEDS_AVAILABLE : BudgetComparison.WITHIN_AVAILABLE;
     }

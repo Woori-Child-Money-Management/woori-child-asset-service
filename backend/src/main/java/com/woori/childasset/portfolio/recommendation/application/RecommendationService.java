@@ -8,6 +8,7 @@ import com.woori.childasset.portfolio.combination.application.PortfolioCombinati
 import com.woori.childasset.portfolio.combination.application.PortfolioCombinationResult;
 import com.woori.childasset.portfolio.combination.application.PortfolioCombinationResult.ExclusionReason;
 import com.woori.childasset.portfolio.context.application.ContextException;
+import com.woori.childasset.portfolio.context.application.RecommendationContext;
 import com.woori.childasset.portfolio.context.application.RecommendationContextService;
 import com.woori.childasset.portfolio.evaluation.application.PortfolioEvaluationEngine;
 import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationService;
@@ -66,14 +67,18 @@ public class RecommendationService {
             throw ContextException.invalid("mode");
         }
         var source = source();
-        var supplied = source.load(actorId, goalId, monthlyBudgetKrw);
+        var supplied = source.load(actorId, goalId);
         if (supplied == null || supplied.context() == null || supplied.verifiedFacts() == null) {
             throw new RecommendationException(UPSTREAM_UNAVAILABLE);
         }
         var context = contexts.create(actorId, supplied.context());
-        if (!goalId.equals(context.target().goalId()) || monthlyBudgetKrw != context.target().monthlyBudgetKrw()) {
+        if (!goalId.equals(context.target().goalId())) {
             throw new RecommendationException(DATA_CONFLICT);
         }
+        if (monthlyBudgetKrw != context.target().monthlyBudgetKrw()) {
+            throw new RecommendationException(STALE_CONTEXT);
+        }
+        validateMonthlyBudget(context);
         var allocation = allocations.allocate(context);
         var evaluated = products.evaluateForRecommendation(context, allocation, mode, supplied.verifiedFacts(), savings, true);
         var generated = combinations.generate(allocation, evaluated, context.budgetComparison(),
@@ -130,6 +135,23 @@ public class RecommendationService {
             throw new RecommendationException(UPSTREAM_UNAVAILABLE);
         }
         return source;
+    }
+
+    private static void validateMonthlyBudget(RecommendationContext context) {
+        var budget = context.householdBudget();
+        if (context.budgetComparison() == RecommendationContext.BudgetComparison.UNAVAILABLE
+                || budget == null || budget.otherConfirmedPaymentsKrw() == null || budget.otherConfirmedPaymentsKrw() < 0) {
+            throw new RecommendationException(UPSTREAM_UNAVAILABLE);
+        }
+        long remaining;
+        try {
+            remaining = Math.subtractExact(budget.availableKrw(), budget.otherConfirmedPaymentsKrw());
+        } catch (ArithmeticException overflow) {
+            throw new RecommendationException(DATA_CONFLICT);
+        }
+        if (context.target().monthlyBudgetKrw() > remaining) {
+            throw RecommendationException.budgetExceeded(remaining);
+        }
     }
 
     private static boolean requiresInsuranceFallback(PortfolioCombinationResult result) {

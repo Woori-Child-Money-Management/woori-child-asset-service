@@ -129,7 +129,7 @@ public class InitialPlanController {
 
     @ExceptionHandler(GoalFailure.class)
     static ResponseEntity<?> failure(GoalFailure failure) {
-        return error(failure.code());
+        return failure.details().isEmpty() ? error(failure.code()) : error(failure.code(), failure.details());
     }
 
     @ExceptionHandler(AnalysisFailure.class)
@@ -153,7 +153,12 @@ public class InitialPlanController {
     }
 
     private static ResponseEntity<?> error(Code code) {
-        var details = code == Code.NO_ACCESSIBLE_CONFIRMED ? Map.of("nextAction", "START_ANALYSIS") : Map.of();
+        Map<String, String> details = code == Code.NO_ACCESSIBLE_CONFIRMED
+                ? Map.of("nextAction", "START_ANALYSIS") : Map.of();
+        return error(code, details);
+    }
+
+    private static ResponseEntity<?> error(Code code, Map<String, ?> details) {
         return ResponseEntity.status(code.status).body(Map.of("code", code.name(), "message", code.message,
                 "details", details, "traceId", UUID.randomUUID().toString()));
     }
