@@ -12,7 +12,9 @@ import static com.woori.childasset.portfolio.context.application.ProfileInput.Pr
 import static com.woori.childasset.portfolio.product.application.EffectiveProductConditions.Mode.DEMO;
 import static com.woori.childasset.portfolio.product.application.EffectiveProductConditions.Mode.STRICT;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.woori.childasset.global.config.LocalDemoDataInitializer;
 import com.woori.childasset.portfolio.allocation.application.AssetAllocationService;
 import com.woori.childasset.portfolio.combination.application.PortfolioCombinationEngine;
 import com.woori.childasset.portfolio.context.application.InvestmentProfileService;
@@ -36,13 +38,7 @@ import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationSe
 import com.woori.childasset.portfolio.product.application.ProductCatalogQuery;
 import com.woori.childasset.portfolio.product.application.ProductConditionResolver;
 import com.woori.childasset.portfolio.product.application.ProductSnapshot;
-import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -50,24 +46,21 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = "spring.application.name=demo-recommendation-integration")
 @Import(TestcontainersConfiguration.class)
 @Tag("integration")
-@EnabledIfEnvironmentVariable(named = "DEMO_CATALOG_SQL_DIR", matches = ".+")
+@ActiveProfiles("local")
 class DemoRecommendationCatalogIntegrationTests {
     private static final LocalDate DEMO_DATE = LocalDate.of(2026, 12, 2);
     private static final String CATALOG_VERSION = "catalog-20261201";
@@ -76,7 +69,7 @@ class DemoRecommendationCatalogIntegrationTests {
             "P010002352", "D01-OPEN", "P010000110", "S02-12", "BB040", "F01-OPEN", "CB334", "F09-OPEN");
 
     @Autowired
-    private DataSource dataSource;
+    private LocalDemoDataInitializer demoData;
     @Autowired
     private JdbcTemplate jdbc;
     @Autowired
@@ -100,23 +93,12 @@ class DemoRecommendationCatalogIntegrationTests {
 
     @Test
     void loadsSqlAndYamlAndBuildsInsuranceCombinationsOnlyForMatchingQuotes() throws Exception {
-        String testDatabase = jdbc.queryForObject("SELECT DATABASE()", String.class);
-        assertThat(testDatabase).isIn("woori_child_asset_test", "woori_child_asset_demo_it");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM products", Integer.class)).isZero();
-        Path catalogScripts = Path.of(System.getenv("DEMO_CATALOG_SQL_DIR"));
-        Path setup = Path.of("../infra/database/demo/10-demo-recommendation-setup.sql");
-
-        try (Connection connection = dataSource.getConnection()) {
-            for (String script : List.of("07-product-catalog.sql", "08-product-catalog-local-id-optional.sql",
-                    "09-insurance-refund-demo.sql")) {
-                runScript(connection, catalogScripts.resolve(script), testDatabase);
-            }
-            runScript(connection, setup, testDatabase);
-            assertThat(setupReady(connection)).isTrue();
-            runScript(connection, setup, testDatabase);
-            assertThat(setupReady(connection)).isTrue();
-        }
-        assertPolicyConflictIsPreserved(setup, testDatabase);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM products", Integer.class)).isEqualTo(14);
+        assertThat(localGoalCount()).isOne();
+        demoData.run(new DefaultApplicationArguments());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM products", Integer.class)).isEqualTo(14);
+        assertThat(localGoalCount()).isOne();
+        assertPolicyConflictIsPreserved();
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_policy_versions", Integer.class)).isOne();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM insurance_refund_quotes", Integer.class)).isEqualTo(2);
@@ -200,20 +182,12 @@ class DemoRecommendationCatalogIntegrationTests {
                 .extracting(Candidate::applicableMonthlyKrw).containsExactly(450_000L);
     }
 
-    private static void runScript(Connection connection, Path path, String testDatabase) throws IOException {
-        String script = Files.readString(path).replace("USE `woori_child_asset`;", "USE `" + testDatabase + "`;");
-        var resource = new ByteArrayResource(script.getBytes(StandardCharsets.UTF_8), path.toString());
-        ScriptUtils.executeSqlScript(connection, new EncodedResource(resource, StandardCharsets.UTF_8));
+    private Integer localGoalCount() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM goals WHERE id = ?", Integer.class,
+                "c8130800-0e76-4cc9-8be3-000000000004");
     }
 
-    private static boolean setupReady(Connection connection) throws SQLException {
-        try (var statement = connection.createStatement();
-             var result = statement.executeQuery("SELECT @demo_setup_ready")) {
-            return result.next() && result.getBoolean(1);
-        }
-    }
-
-    private void assertPolicyConflictIsPreserved(Path setup, String testDatabase) throws Exception {
+    private void assertPolicyConflictIsPreserved() {
         String originalHash = jdbc.queryForObject("""
                 SELECT config_hash FROM recommendation_policy_versions WHERE version_code = ?
                 """, String.class, POLICY_VERSION);
@@ -221,9 +195,10 @@ class DemoRecommendationCatalogIntegrationTests {
         assertThat(originalHash).isNotEqualTo(conflictingHash);
         jdbc.update("UPDATE recommendation_policy_versions SET config_hash = ? WHERE version_code = ?",
                 conflictingHash, POLICY_VERSION);
-        try (Connection connection = dataSource.getConnection()) {
-            runScript(connection, setup, testDatabase);
-            assertThat(setupReady(connection)).isFalse();
+        try {
+            assertThatThrownBy(() -> demoData.run(new DefaultApplicationArguments()))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("recommendation policy conflict");
             assertThat(jdbc.queryForObject("""
                     SELECT config_hash FROM recommendation_policy_versions WHERE version_code = ?
                     """, String.class, POLICY_VERSION)).isEqualTo(conflictingHash);

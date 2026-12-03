@@ -42,6 +42,10 @@ tasks.named('test') {
     }
 }
 
+tasks.named('bootRun') {
+    environment 'SPRING_PROFILES_ACTIVE', System.getenv('SPRING_PROFILES_ACTIVE') ?: 'local'
+}
+
 tasks.register('integrationTest', Test) {
     description = 'Runs MySQL integration tests using Docker and Testcontainers.'
     group = 'verification'

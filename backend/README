@@ -22,6 +22,7 @@ docker compose up -d --wait mysql
 
 IntelliJ에서 `backend`를 Gradle 프로젝트로 열고 Project SDK와 Gradle JVM을 21로 설정합니다.
 실행 구성의 환경변수에 `.env`의 `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` 값을 넣습니다.
+IntelliJ에서 애플리케이션을 직접 실행할 때는 `SPRING_PROFILES_ACTIVE=local`도 설정합니다.
 Spring Boot와 Gradle은 루트 `.env` 파일을 자동으로 읽지 않습니다.
 PowerShell에서 실행할 경우 환경변수를 직접 설정할 수도 있습니다.
 
@@ -37,6 +38,12 @@ Set-Location backend
 
 `GET http://127.0.0.1:8080/api/health`는 `{"status":"UP"}`를 반환합니다.
 이 경로는 애플리케이션 생존 확인용이며 DB 상태를 실시간 확인하지는 않습니다.
+
+로컬 `bootRun`과 Compose의 `app` 서비스는 기본적으로 `local` 프로필을 사용합니다. Flyway 스키마 적용 후
+`src/main/resources/db/demo`의 07, 08, 09, 10, 20번 SQL을 순서대로 실행해 추천 시연 데이터를 준비합니다.
+재시작 시 동일한 시연 데이터를 중복 추가하지 않습니다. 모의 목표 ID는 `c8130800-0e76-4cc9-8be3-000000000004`입니다.
+보험 환급표 시연의 계산 기준일은 `2026-12-02`입니다. 데모 적재 없이 실행하려면 `SPRING_PROFILES_ACTIVE=default`를 설정합니다.
+테이블을 수동으로 생성해 Flyway 이력이 없는 로컬 DB는 별도의 빈 로컬 스키마로 연결하면 스키마와 시연 데이터를 함께 준비할 수 있습니다.
 
 ## 컨테이너로 실행
 
