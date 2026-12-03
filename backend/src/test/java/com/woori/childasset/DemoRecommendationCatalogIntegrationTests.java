@@ -13,6 +13,13 @@ import static com.woori.childasset.portfolio.product.application.EffectiveProduc
 import static com.woori.childasset.portfolio.product.application.EffectiveProductConditions.Mode.STRICT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.woori.childasset.global.config.LocalDemoDataInitializer;
 import com.woori.childasset.portfolio.allocation.application.AssetAllocationService;
@@ -35,9 +42,16 @@ import com.woori.childasset.portfolio.evaluation.application.PortfolioEvaluation
 import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationResult;
 import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationResult.Candidate;
 import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationService;
+import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationService.SavingsMode;
+import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationService.SavingsPreference;
 import com.woori.childasset.portfolio.product.application.ProductCatalogQuery;
 import com.woori.childasset.portfolio.product.application.ProductConditionResolver;
 import com.woori.childasset.portfolio.product.application.ProductSnapshot;
+import com.woori.childasset.portfolio.recommendation.application.RecommendationSource;
+import com.woori.childasset.portfolio.recommendation.application.RecommendationService;
+import com.woori.childasset.portfolio.recommendation.application.RecommendationResult.Status;
+import java.time.Clock;
+import java.time.Instant;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -51,9 +65,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -61,10 +79,18 @@ import tools.jackson.databind.ObjectMapper;
 @Import(TestcontainersConfiguration.class)
 @Tag("integration")
 @ActiveProfiles("local")
+@AutoConfigureMockMvc(addFilters = false)
 class DemoRecommendationCatalogIntegrationTests {
     private static final LocalDate DEMO_DATE = LocalDate.of(2026, 12, 2);
     private static final String CATALOG_VERSION = "catalog-20261201";
     private static final String POLICY_VERSION = "f08-demo-v5.2-v1";
+    private static final String RUN_PATH = "/api/v1/goals/{goalId}/recommendations";
+    private static final String READ_PATH = "/api/v1/recommendations/{runId}";
+    private static final UUID DEMO_ACTOR = UUID.fromString("c8130800-0e76-4cc9-8be3-000000000001");
+    private static final UUID DEMO_FAMILY = UUID.fromString("c8130800-0e76-4cc9-8be3-000000000002");
+    private static final UUID DEMO_GOAL = UUID.fromString("c8130800-0e76-4cc9-8be3-000000000004");
+    private static final UUID DEMO_ANALYSIS = UUID.fromString("c8130800-0e76-4cc9-8be3-000000000005");
+    private static final Instant NOW = Instant.parse("2026-12-02T00:00:00Z");
     private static final Map<String, String> APPROVED_OPTIONS = Map.of(
             "P010002352", "D01-OPEN", "P010000110", "S02-12", "BB040", "F01-OPEN", "CB334", "F09-OPEN");
 
@@ -90,6 +116,125 @@ class DemoRecommendationCatalogIntegrationTests {
     private PortfolioCombinationEngine combinations;
     @Autowired
     private PortfolioEvaluationEngine portfolioEvaluation;
+    @Autowired
+    private RecommendationService recommendations;
+    @Autowired
+    private MockMvc mvc;
+    @MockitoBean
+    private RecommendationSource recommendationSource;
+    @MockitoBean
+    private Clock recommendationClock;
+
+    @Test
+    void storesRecommendationAndReturnsItsSnapshotAfterPermissionAndExpiryChecks() throws Exception {
+        allowDemoRecommendation();
+        var response = mvc.perform(post(RUN_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyBudgetKrw\":1000000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.goalId").value(DEMO_GOAL.toString()))
+                .andExpect(jsonPath("$.data.status").value("COMPLETE"))
+                .andExpect(jsonPath("$.data.topPortfolios[0].candidateId").exists())
+                .andReturn();
+        var data = json.readTree(response.getResponse().getContentAsByteArray()).path("data");
+        String runId = data.path("runId").asText();
+        String candidate = data.path("topPortfolios").get(0).path("candidateId").asText();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates WHERE run_id = ?",
+                Integer.class, runId)).isEqualTo(data.path("topPortfolios").size());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidate_items WHERE candidate_id = ?",
+                Integer.class, candidate)).isPositive();
+
+        mvc.perform(get(READ_PATH, runId).principal(DEMO_ACTOR::toString))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.topPortfolios[0].candidateId").value(candidate))
+                .andExpect(jsonPath("$.data.expired").value(false));
+        mvc.perform(get(READ_PATH, runId).principal(UUID.randomUUID()::toString))
+                .andExpect(status().isForbidden());
+        when(recommendationClock.instant()).thenReturn(NOW.plusSeconds(86_400));
+        mvc.perform(get(READ_PATH, runId).principal(DEMO_ACTOR::toString))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.topPortfolios[0].candidateId").value(candidate))
+                .andExpect(jsonPath("$.data.topPortfolios[0].canApply").value(false))
+                .andExpect(jsonPath("$.data.expired").value(true));
+        when(recommendationSource.canRead(DEMO_ACTOR, DEMO_FAMILY, DEMO_GOAL, DEMO_ANALYSIS)).thenReturn(false);
+        mvc.perform(get(READ_PATH, runId).principal(DEMO_ACTOR::toString))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rollsBackRunAndCandidatesWhenItemStorageFails() throws Exception {
+        allowDemoRecommendation();
+        var rowsBefore = jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_runs", Long.class);
+        var candidatesBefore = jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates", Long.class);
+        jdbc.execute("""
+                CREATE TRIGGER f08_test_item_insert_failure BEFORE INSERT ON recommendation_candidate_items
+                FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Test item storage failure'
+                """);
+        try {
+            mvc.perform(post(RUN_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyBudgetKrw\":1000000}"))
+                    .andExpect(status().isServiceUnavailable());
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_runs", Long.class)).isEqualTo(rowsBefore);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_candidates", Long.class))
+                    .isEqualTo(candidatesBefore);
+        } finally {
+            jdbc.execute("DROP TRIGGER f08_test_item_insert_failure");
+        }
+    }
+
+    private void allowDemoRecommendation() {
+        allowDemoRecommendation(1_500_000L);
+    }
+
+    @Test
+    void warnsAboutHouseholdOverageAndKeepsNonInsuranceRecommendation() throws Exception {
+        allowDemoRecommendation(900_000L);
+        mvc.perform(post(RUN_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyBudgetKrw\":1000000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.warnings[0]").value("HOUSEHOLD_BUDGET_EXCEEDED"))
+                .andExpect(jsonPath("$.data.excludedCounts.INSURANCE_HOUSEHOLD_BUDGET_EXCEEDED").exists())
+                .andExpect(jsonPath("$.data.allocation.INSURANCE").value(0))
+                .andExpect(jsonPath("$.data.topPortfolios[0]").exists());
+    }
+
+    @Test
+    void reportsNoCandidatesAndRejectsNonIntegralBudget() throws Exception {
+        allowDemoRecommendation();
+        var result = recommendations.run(DEMO_ACTOR, DEMO_GOAL, 1_000_000,
+                new SavingsPreference(SavingsMode.FLEXIBLE, 12), STRICT);
+        assertThat(result.status()).isEqualTo(Status.NO_ELIGIBLE_PRODUCTS);
+        assertThat(result.topPortfolios()).isEmpty();
+        mvc.perform(post(RUN_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyBudgetKrw\":1.5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.field").value("monthlyBudgetKrw"));
+    }
+
+    private void allowDemoRecommendation(long householdAvailableKrw) {
+        var month = YearMonth.from(DEMO_DATE).minusMonths(1);
+        var policy = UUID.fromString(jdbc.queryForObject(
+                "SELECT id FROM recommendation_policy_versions WHERE version_code = ?", String.class, POLICY_VERSION));
+        var eligible = catalog.findActualRecommendationPage(0, 100).stream()
+                .filter(product -> APPROVED_OPTIONS.containsKey(product.productCode()))
+                .map(product -> option(product, APPROVED_OPTIONS.get(product.productCode())).optionId())
+                .collect(Collectors.toSet());
+        when(recommendationClock.instant()).thenReturn(NOW);
+        when(recommendationSource.load(eq(DEMO_ACTOR), eq(DEMO_GOAL), anyLong())).thenAnswer(call -> {
+            long budget = call.getArgument(2);
+            return new RecommendationSource.RequestContext(new Inputs(
+                    new FamilyAccess(DEMO_ACTOR, DEMO_FAMILY, true, true, true,
+                            new ApplicantFacts(DEMO_DATE.minusYears(30), List.of())),
+                    new ConfirmedAnalysis(DEMO_ANALYSIS, DEMO_FAMILY, true, true, month),
+                    new Target(DEMO_FAMILY, null, DEMO_GOAL, DEMO_DATE.plusYears(15).plusDays(1),
+                            180, 180_000_000L, budget),
+                    DEMO_DATE, policy, new CatalogReference(CATALOG_VERSION, DEMO_DATE),
+                    new HouseholdBudget(householdAvailableKrw, month, BudgetBasis.BEFORE_SERVICE_PAYMENTS,
+                            "local-demo", 0L, 0L), null),
+                    new ProductEvaluationService.VerifiedFacts(eligible, Set.of(),
+                            ProductEvaluationResult.FutureCashflow.UNAVAILABLE));
+        });
+        when(recommendationSource.canRead(DEMO_ACTOR, DEMO_FAMILY, DEMO_GOAL, DEMO_ANALYSIS)).thenReturn(true);
+    }
 
     @Test
     void loadsSqlAndYamlAndBuildsInsuranceCombinationsOnlyForMatchingQuotes() throws Exception {
