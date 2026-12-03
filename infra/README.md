@@ -162,3 +162,24 @@ G05 JSON에서 시뮬레이션 ID와 버전을 실제 응답값으로 바꾼다.
 ```
 
 가족 끝자리 `004`에서는 H05를 완료한 후 모임장 한 명으로 확정할 수 있다. 저장소는 메모리이므로 로컬 프로세스를 다시 시작하면 H05와 목표 시나리오를 다시 실행한다.
+
+## Apidog에서 D01·D02 포트폴리오 대시보드 확인
+
+IntelliJ에서 `runLocalBackend`를 켠다. 아래 예시의 `8080`은 `LOCAL_BACKEND_PORT`에 지정한 값으로 바꿀 수 있다. 앞 절의 가족 ID 끝자리 `003`에서 H05를 완료한 뒤 G02~G05를 따라 새 자녀와 목표 월 예산 100만 원을 확정한다. D01·D02는 요청 본문과 멱등 키가 필요 없다.
+
+```http
+GET http://127.0.0.1:8080/api/v1/families/10000000-0000-0000-0000-000000000003/dashboard
+Authorization: Bearer be2-h01-demo
+```
+
+- D01의 `data.children`에서 G05의 `childId`를 찾는다. 해당 자녀 카드의 설정 월 예산은 `1000000`, 확정 월 납입액은 `940000`이다. 그 가족에 활성 목표가 하나면 `householdMonthlyContributionKrw`도 `940000`이다.
+- `remainingKrw`는 분석의 월 가용금액에서 확정 월 납입 합계를 뺀 값이다. 음수이면 `overBudget: true`이며, 로컬 BE4 대역에서 활성 이벤트는 `null`이다.
+
+```http
+GET http://127.0.0.1:8080/api/v1/families/10000000-0000-0000-0000-000000000003/dashboard/children/{childId}
+Authorization: Bearer be2-h01-demo
+```
+
+- D02 URL의 `{childId}`를 D01에서 찾은 값으로 바꾼다. 카드와 상세에서 `planId`, `revision`, `confirmedMonthlyContributionKrw`, `forecast`가 같은지 본다. 시연 상품의 월 납입액과 비중은 각각 `600000`원·`63.8`%, `340000`원·`36.2`%다.
+- G05 첫 승인 직후에는 신규 자녀가 D01에 없고, 목표 확정 후 나타난다. G07 후에는 자녀 카드가 유지되고 D02가 `goal: null`, `items: []`를 반환한다.
+- 가족 ID 끝자리 `002`의 D01은 `409 NO_ACCESSIBLE_CONFIRMED`다. 접근 가능한 다른 가족의 자녀 ID를 상세에 넣으면 `404 NOT_FOUND`다.

@@ -87,10 +87,13 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
             long target = input.target().targetAmountKrw();
             LocalDate date = input.targetDate();
             var forecast = new BaseForecast(target, date, target - 2_000, 2_000L);
-            var item = new Product(UUID.fromString("50000000-0000-0000-0000-000000000001"), "시연 정기적금",
-                    "SAVINGS", "시연은행", plan.totalMonthlyContributionKrw(), input.target().durationMonths(),
+            var regular = new Product(UUID.fromString("50000000-0000-0000-0000-000000000001"), "시연 정기적금",
+                    "SAVINGS", "시연은행", plan.itemMonthlyContributionsKrw().get(0), input.target().durationMonths(),
                     "시연용 월 적립 상품", "시연 우대조건");
-            return new Portfolio(goalId, plan.planId(), plan.revision(), List.of(item), forecast);
+            var flexible = new Product(UUID.fromString("50000000-0000-0000-0000-000000000002"), "시연 자유적금",
+                    "SAVINGS", "시연은행", plan.itemMonthlyContributionsKrw().get(1), input.target().durationMonths(),
+                    "시연용 자유 적립 상품", null);
+            return new Portfolio(goalId, plan.planId(), plan.revision(), List.of(regular, flexible), forecast);
         });
     }
 
@@ -190,7 +193,8 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
         @Override
         public CurrentPlan saveInitial(InitialSave save) {
             long contribution = save.target().monthlyBudgetKrw() * 94 / 100;
-            var plan = new CurrentPlan(UUID.randomUUID(), 1, List.of(contribution));
+            long regular = save.target().monthlyBudgetKrw() * 60 / 100;
+            var plan = new CurrentPlan(UUID.randomUUID(), 1, List.of(regular, contribution - regular));
             children.putIfAbsent(save.child().childId(), save.child());
             initial.put(save.goalId(), new StoredGoal(save, plan.planId(), null));
             plans.put(save.goalId(), plan);

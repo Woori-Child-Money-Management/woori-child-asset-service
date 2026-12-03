@@ -1,5 +1,6 @@
 package com.woori.childasset.householdfinance.dashboard;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -28,6 +29,23 @@ public final class Dashboard {
 
     public record ChildPlanCard(UUID childId, String displayName, GoalSummary goal, UUID planId,
                                 Integer revision, Long confirmedMonthlyContributionKrw, Forecast forecast) {}
+
+    public record ChildPlanDetail(UUID childId, String displayName, GoalSummary goal, UUID planId,
+                                  Integer revision, Long confirmedMonthlyContributionKrw, Forecast forecast,
+                                  List<PlanItem> items) {
+        ChildPlanDetail(ChildPlanCard card, List<PlanItem> items) {
+            this(card.childId(), card.displayName(), card.goal(), card.planId(), card.revision(),
+                    card.confirmedMonthlyContributionKrw(), card.forecast(), items);
+        }
+
+        public ChildPlanDetail {
+            items = List.copyOf(items);
+        }
+    }
+
+    public record PlanItem(UUID productId, String productName, String assetClass, String providerName,
+                           long monthlyAmountKrw, BigDecimal allocationPercent, Integer termMonths,
+                           String description, String preferentialTerms) {}
 
     public record Forecast(long targetAmountKrw, LocalDate targetDate, Long expectedAmountKrw, Long shortfallKrw,
                            AchievementStatus achievementStatus) {}

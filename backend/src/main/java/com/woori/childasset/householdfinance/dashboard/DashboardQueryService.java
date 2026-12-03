@@ -1,5 +1,7 @@
 package com.woori.childasset.householdfinance.dashboard;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -11,9 +13,11 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmatio
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService;
 import com.woori.childasset.householdfinance.dashboard.Dashboard.AchievementStatus;
 import com.woori.childasset.householdfinance.dashboard.Dashboard.ChildPlanCard;
+import com.woori.childasset.householdfinance.dashboard.Dashboard.ChildPlanDetail;
 import com.woori.childasset.householdfinance.dashboard.Dashboard.FinanceSummary;
 import com.woori.childasset.householdfinance.dashboard.Dashboard.Forecast;
 import com.woori.childasset.householdfinance.dashboard.Dashboard.Household;
+import com.woori.childasset.householdfinance.dashboard.Dashboard.PlanItem;
 import com.woori.childasset.householdfinance.dashboard.Dashboard.ReviewEvent;
 import com.woori.childasset.householdfinance.goal.GoalStore;
 import com.woori.childasset.householdfinance.goal.GoalStore.CurrentPlan;
@@ -60,6 +64,28 @@ public final class DashboardQueryService {
         });
     }
 
+    public ChildPlanDetail child(UUID actor, UUID family, UUID childId) {
+        var analysis = authorizedAnalysis(actor, family);
+        return goals.inFamily(family, state -> {
+            var child = state.findChild(childId)
+                    .orElseThrow(() -> new DashboardFailure(DashboardFailure.Code.NOT_FOUND));
+            var current = planFor(family, child, state.findActiveGoal(childId));
+            var card = current.card();
+            var items = current.items().stream().map(item -> toPlanItem(item, card.confirmedMonthlyContributionKrw()))
+                    .toList();
+            requireCurrentAnalysis(actor, family, analysis);
+            return new ChildPlanDetail(card, items);
+        });
+    }
+
+    private static PlanItem toPlanItem(Product item, long total) {
+        BigDecimal percent = total == 0 ? BigDecimal.ZERO.setScale(1)
+                : BigDecimal.valueOf(item.monthlyAmountKrw()).movePointRight(2)
+                        .divide(BigDecimal.valueOf(total), 1, RoundingMode.HALF_UP);
+        return new PlanItem(item.productId(), item.productName(), item.assetClass(), item.providerName(),
+                item.monthlyAmountKrw(), percent, item.termMonths(), item.description(), item.preferentialTerms());
+    }
+
     private ConfirmedAnalysis authorizedAnalysis(UUID actor, UUID family) {
         if (!access.canRead(actor, family)) {
             throw new DashboardFailure(DashboardFailure.Code.FORBIDDEN);
@@ -86,7 +112,7 @@ public final class DashboardQueryService {
         }
         var plan = portfolios.findCurrent(family, input.goalId()).orElseThrow(DashboardQueryService::dataConflict);
         if (!input.goalId().equals(plan.goalId()) || !goal.planId().equals(plan.planId()) || plan.revision() < 1
-                || plan.forecast() == null) {
+                || plan.forecast() == null || plan.items().stream().anyMatch(Product::missingRequiredFields)) {
             throw dataConflict();
         }
         var summary = new GoalSummary(input.goalId(), child.childId(), input.target().goalName(),
@@ -148,7 +174,12 @@ public final class DashboardQueryService {
     }
 
     public record Product(UUID productId, String productName, String assetClass, String providerName,
-                          long monthlyAmountKrw, Integer termMonths, String description, String preferentialTerms) {}
+                          long monthlyAmountKrw, Integer termMonths, String description, String preferentialTerms) {
+        private boolean missingRequiredFields() {
+            return productId == null || productName == null || productName.isBlank() || assetClass == null
+                    || assetClass.isBlank() || providerName == null || providerName.isBlank();
+        }
+    }
 
     public record BaseForecast(long targetAmountKrw, LocalDate targetDate, Long expectedAmountKrw, Long shortfallKrw) {}
 

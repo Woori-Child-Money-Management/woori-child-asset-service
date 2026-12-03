@@ -6,6 +6,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -37,12 +38,15 @@ import com.woori.childasset.householdfinance.dashboard.DashboardQueryService.Acc
 import com.woori.childasset.householdfinance.dashboard.DashboardQueryService.BaseForecast;
 import com.woori.childasset.householdfinance.dashboard.DashboardQueryService.CurrentPortfolios;
 import com.woori.childasset.householdfinance.dashboard.DashboardQueryService.Portfolio;
+import com.woori.childasset.householdfinance.dashboard.DashboardQueryService.Product;
 import com.woori.childasset.householdfinance.dashboard.DashboardQueryService.ReviewEvents;
 import com.woori.childasset.householdfinance.goal.ChildRepository.ChildSummary;
 import com.woori.childasset.householdfinance.goal.GoalStore.InitialSave;
 import com.woori.childasset.householdfinance.goal.GoalStore.Simulation;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Child;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Target;
+
+import tools.jackson.databind.json.JsonMapper;
 
 class DashboardTests {
     private static final UUID ACTOR = UUID.randomUUID();
@@ -53,6 +57,7 @@ class DashboardTests {
     private static final UUID ANALYSIS = UUID.randomUUID();
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-04-01T00:00:00Z"), ZoneId.of("Asia/Seoul"));
     private static final String PATH = "/api/v1/families/" + FAMILY + "/dashboard";
+    private static final String DETAIL = PATH + "/children/" + CHILD;
 
     private final FinanceAnalysisService finance = mock(FinanceAnalysisService.class);
     private final Access access = mock(Access.class);
@@ -149,6 +154,64 @@ class DashboardTests {
         mvc.perform(get(PATH).principal(ACTOR::toString)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.children[0].forecast.shortfallKrw").value(nullValue()))
                 .andExpect(jsonPath("$.data.children[0].forecast.achievementStatus").value("UNAVAILABLE"));
+    }
+
+    @Test
+    void returnsTheSamePlanVersionAndForecastInTheCardAndDetail() throws Exception {
+        saveGoal();
+        var mapper = JsonMapper.builder().build();
+        var household = mvc.perform(get(PATH).principal(ACTOR::toString)).andExpect(status().isOk()).andReturn();
+        var detail = mvc.perform(get(DETAIL).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.items[0].monthlyAmountKrw").value(600_000))
+                .andExpect(jsonPath("$.data.items[0].allocationPercent").value(63.8))
+                .andExpect(jsonPath("$.data.items[0].termMonths").value(120))
+                .andExpect(jsonPath("$.data.items[0].description").value("시연용 월 적립 상품"))
+                .andExpect(jsonPath("$.data.items[0].preferentialTerms").value("시연 우대조건"))
+                .andExpect(jsonPath("$.data.items[1].monthlyAmountKrw").value(340_000))
+                .andExpect(jsonPath("$.data.items[1].allocationPercent").value(36.2))
+                .andExpect(jsonPath("$.data.financeSummary").doesNotExist()).andReturn();
+        var card = mapper.readTree(household.getResponse().getContentAsString()).at("/data/children/0");
+        var detailBody = mapper.readTree(detail.getResponse().getContentAsString()).get("data");
+        for (String field : List.of("childId", "goal", "planId", "revision", "confirmedMonthlyContributionKrw", "forecast")) {
+            assertEquals(card.get(field), detailBody.get(field), field);
+        }
+    }
+
+    @Test
+    void hidesChildrenOutsideTheRequestedFamilyAndReturnsEmptyItemsForUnsetGoal() throws Exception {
+        mvc.perform(get(DETAIL).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.goal").value(nullValue()))
+                .andExpect(jsonPath("$.data.items").isEmpty());
+        when(access.canRead(ACTOR, OTHER_FAMILY)).thenReturn(true);
+        allowAnalysis(OTHER_FAMILY);
+        mvc.perform(get("/api/v1/families/" + OTHER_FAMILY + "/dashboard/children/" + CHILD)
+                .principal(ACTOR::toString)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        when(access.canRead(ACTOR, FAMILY)).thenReturn(true, false);
+        mvc.perform(get(DETAIL).principal(ACTOR::toString)).andExpect(status().isForbidden());
+        verifyNoInteractions(portfolios, events);
+    }
+
+    @Test
+    void reflectsTheNewCommittedRevisionAndHandlesZeroContribution() throws Exception {
+        saveGoal();
+        var original = goals.findCurrentPortfolio(FAMILY, GOAL).orElseThrow();
+        var firstProduct = original.items().getFirst();
+        var suspended = new Product(firstProduct.productId(), firstProduct.productName(), firstProduct.assetClass(),
+                firstProduct.providerName(), 0, firstProduct.termMonths(), firstProduct.description(),
+                firstProduct.preferentialTerms());
+        mvc.perform(get(DETAIL).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revision").value(1));
+
+        var changed = new Portfolio(GOAL, original.planId(), 2, List.of(suspended), original.forecast());
+        doReturn(Optional.of(changed)).when(portfolios).findCurrent(FAMILY, GOAL);
+        mvc.perform(get(PATH).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.children[0].revision").value(2))
+                .andExpect(jsonPath("$.data.householdMonthlyContributionKrw").value(0));
+        mvc.perform(get(DETAIL).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revision").value(2))
+                .andExpect(jsonPath("$.data.items[0].allocationPercent").value(0.0));
     }
 
     private static Portfolio withForecast(Portfolio plan, Long expected, Long shortfall) {

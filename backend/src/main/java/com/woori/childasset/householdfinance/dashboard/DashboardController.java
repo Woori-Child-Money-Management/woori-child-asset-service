@@ -21,6 +21,7 @@ import com.woori.childasset.householdfinance.dashboard.DashboardFailure.Code;
 @ConditionalOnProperty(name = "household-finance.dashboard.enabled", havingValue = "true")
 public class DashboardController {
     public static final String PATH = "/api/v1/families/{familyId}/dashboard";
+    public static final String DETAIL_PATH = PATH + "/children/{childId}";
     private final DashboardQueryService service;
 
     public DashboardController(DashboardQueryService service) {
@@ -30,6 +31,12 @@ public class DashboardController {
     @GetMapping(PATH)
     ResponseEntity<?> household(Principal principal, @PathVariable String familyId) {
         return ResponseEntity.ok(Map.of("data", service.household(actor(principal), uuid(familyId, Code.INVALID_INPUT))));
+    }
+
+    @GetMapping(DETAIL_PATH)
+    ResponseEntity<?> child(Principal principal, @PathVariable String familyId, @PathVariable String childId) {
+        return ResponseEntity.ok(Map.of("data", service.child(actor(principal), uuid(familyId, Code.INVALID_INPUT),
+                uuid(childId, Code.INVALID_INPUT))));
     }
 
     private static UUID actor(Principal principal) {
@@ -59,6 +66,7 @@ public class DashboardController {
             case INVALID_INPUT -> error(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "요청 식별자를 확인해 주세요.", Map.of());
             case UNAUTHENTICATED -> error(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "보호자 인증이 필요합니다.", Map.of());
             case FORBIDDEN -> forbidden();
+            case NOT_FOUND -> error(HttpStatus.NOT_FOUND, "NOT_FOUND", "이 가족의 등록 자녀를 찾을 수 없습니다.", Map.of());
             case NO_ACCESSIBLE_CONFIRMED -> error(HttpStatus.CONFLICT, "NO_ACCESSIBLE_CONFIRMED",
                     "접근 가능한 확정 재무 분석이 필요합니다.", Map.of("nextAction", NextAction.START_ANALYSIS));
             case STALE_CONTEXT -> staleContext();
