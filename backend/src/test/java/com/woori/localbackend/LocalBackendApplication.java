@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +51,9 @@ import com.woori.childasset.householdfinance.collection.CollectionAccess.Grant;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Sector;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService;
 import com.woori.childasset.householdfinance.collection.MockMyDataClient;
+import com.woori.childasset.householdfinance.goal.ChildController;
+import com.woori.childasset.householdfinance.goal.ChildRepository.ChildSummary;
+import com.woori.childasset.householdfinance.goal.ChildService;
 
 @TestConfiguration(proxyBeanMethods = false)
 @Import(LocalFinanceMonthlyController.class)
@@ -62,6 +66,7 @@ public class LocalBackendApplication {
     public static final UUID FAMILY = UUID.fromString("10000000-0000-0000-0000-000000000001");
     public static final UUID NO_CONSENT_FAMILY = UUID.fromString("10000000-0000-0000-0000-000000000002");
     public static final UUID TRANSFER_FAMILY = UUID.fromString("10000000-0000-0000-0000-000000000003");
+    private static final UUID NO_CHILDREN_FAMILY = UUID.fromString("10000000-0000-0000-0000-000000000004");
     public static final String TOKEN = "be2-h01-demo";
     private static final UUID ACTOR = UUID.fromString("20000000-0000-0000-0000-000000000001");
     private static final Duration DRAFT_TTL = Duration.ofMinutes(30);
@@ -75,6 +80,8 @@ public class LocalBackendApplication {
             new Grant(SUBJECT_A, "MOCK_BANK", Sector.BANK, Set.of("DEMO-BANK-0")),
             new Grant(SUBJECT_B, "MOCK_BANK", Sector.BANK, Set.of("DEMO-BANK-1")),
             new Grant(SUBJECT_A, "MOCK_CARD", Sector.CARD, Set.of("DEMO-CARD")));
+    private static final ChildSummary REGISTERED_CHILD = new ChildSummary(
+            UUID.fromString("40000000-0000-0000-0000-000000000001"), "시연 자녀", LocalDate.of(2020, 5, 10));
 
     public static void main(String[] args) {
         String port = System.getenv().getOrDefault("LOCAL_BACKEND_PORT", "8080");
@@ -82,7 +89,7 @@ public class LocalBackendApplication {
                 .with(LocalBackendApplication.class)
                 .run("--server.address=127.0.0.1", "--server.port=" + port,
                         "--spring.autoconfigure.exclude=" + DATABASE_EXCLUSIONS,
-                        "--household-finance.analysis.enabled=true");
+                        "--household-finance.analysis.enabled=true", "--household-finance.goal.enabled=true");
     }
 
     @Bean
@@ -98,7 +105,7 @@ public class LocalBackendApplication {
                 if (!ACTOR.equals(actor)) {
                     throw new AnalysisFailure(FailureCode.FORBIDDEN);
                 }
-                if (TRANSFER_FAMILY.equals(family)) {
+                if (usesTransferFixture(family)) {
                     return TRANSFER_ACCESS;
                 }
                 if (FAMILY.equals(family) || NO_CONSENT_FAMILY.equals(family)) {
@@ -110,7 +117,7 @@ public class LocalBackendApplication {
             @Override
             public Set<Grant> requireTransactionRead(UUID actor, UUID family) {
                 requireDraftRead(actor, family);
-                if (TRANSFER_FAMILY.equals(family)) {
+                if (usesTransferFixture(family)) {
                     return LocalTransferFixture.GRANTS;
                 }
                 return FAMILY.equals(family) ? Set.copyOf(GRANTS) : Set.of();
@@ -134,6 +141,18 @@ public class LocalBackendApplication {
     }
 
     @Bean
+    ChildService childService(Access access, FinanceAnalysisService finance) {
+        return new ChildService((actor, family) -> {
+            access.requireDraftRead(actor, family);
+            return true;
+        }, finance, family -> TRANSFER_FAMILY.equals(family) ? List.of(REGISTERED_CHILD) : List.of());
+    }
+
+    private static boolean usesTransferFixture(UUID family) {
+        return TRANSFER_FAMILY.equals(family) || NO_CHILDREN_FAMILY.equals(family);
+    }
+
+    @Bean
     InMemoryConfirmations localConfirmations() {
         return new InMemoryConfirmations();
     }
@@ -142,7 +161,7 @@ public class LocalBackendApplication {
     FinanceMonthlyQueryService financeMonthlyQueryService(InMemoryConfirmations store,
             @Value("${mock.analysis.instant:2026-04-01T01:00:00Z}") Instant instant) {
         return new FinanceMonthlyQueryService(store,
-                (family, scopeKey) -> FAMILY.equals(family) || TRANSFER_FAMILY.equals(family),
+                (family, scopeKey) -> FAMILY.equals(family) || usesTransferFixture(family),
                 Clock.fixed(instant, ZoneId.of("Asia/Seoul")));
     }
 
@@ -154,7 +173,7 @@ public class LocalBackendApplication {
         var collector = new FinanceCollectionService((actor, family, from, to) ->
                 FAMILY.equals(family) && ACTOR.equals(actor) ? GRANTS : List.of(), new MockMyDataClient(mockServer), clock);
         var wallClock = Clock.systemUTC();
-        return new FinanceAnalysisService((actor, family) -> TRANSFER_FAMILY.equals(family)
+        return new FinanceAnalysisService((actor, family) -> usesTransferFixture(family)
                 ? LocalTransferFixture.collect(family, clock) : collector.collect(actor, family),
                 access, inMemoryDrafts(wallClock), store, wallClock);
     }
@@ -248,7 +267,7 @@ public class LocalBackendApplication {
         return http.securityMatcher(FinanceAnalysisController.PATH, FinanceAnalysisController.DRAFT_PATH,
                         FinanceAnalysisController.TRANSACTIONS_PATH, FinanceAnalysisController.TRANSFER_RELEASE_PATH,
                         FinanceAnalysisController.CONFIRM_PATH, FinanceAnalysisController.LATEST_CONFIRMED_PATH,
-                        LocalFinanceMonthlyController.PATH)
+                        LocalFinanceMonthlyController.PATH, ChildController.PATH)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -259,6 +278,7 @@ public class LocalBackendApplication {
                         .requestMatchers(HttpMethod.POST, FinanceAnalysisController.CONFIRM_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, FinanceAnalysisController.LATEST_CONFIRMED_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, LocalFinanceMonthlyController.PATH).authenticated()
+                        .requestMatchers(HttpMethod.GET, ChildController.PATH).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();

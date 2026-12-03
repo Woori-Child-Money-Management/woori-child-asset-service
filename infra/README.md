@@ -115,3 +115,17 @@ Authorization: Bearer be2-h01-demo
 - 월별 값은 12월 `MISSING`, 1월과 2월 `CONFIRMED` 0원, 3월 `CONFIRMED` 80,000원, 시연 기준으로 진행 중인 4월은 `UNCONFIRMED`다.
 - 같은 가족에서 새 H01로 시작해 이번에는 90,000원 입금을 포함한 H05를 확정하고 다시 조회한다. 동일 `scopeKey`와 최초 기준은 유지되고 3월 확정값 한 건이 90,000원으로 바뀐다.
 - `scopeKey`를 생략하면 최초 기준의 범위를 조회한다. 별도 범위를 입력하면 그 범위의 월별 값만 조회한다.
+
+## Apidog에서 G01 자녀 목록 조회 확인
+
+같은 `runLocalBackend`에서 먼저 가족 ID 끝자리가 `003`인 가족의 H05를 완료한다. H01에서 새 초안을 만든 뒤 기본 테스트 데이터의 내부이체를 그대로 제외하려면 H05 요청에 `{"expectedDraftVersion":1,"decisions":[]}`를 사용할 수 있다.
+
+```http
+GET http://127.0.0.1:8080/api/v1/families/10000000-0000-0000-0000-000000000003/children
+Authorization: Bearer be2-h01-demo
+```
+
+- `200` 응답에서 `data.items`의 `시연 자녀`와 생년월일 `2020-05-10`을 확인한다.
+- 가족 ID 끝자리 `004`에서 H05를 먼저 완료한 뒤 조회하면 `200`과 `data.items: []`가 반환된다.
+- 가족 ID 끝자리 `002`는 접근 가능한 확정 분석이 없는 사례다. 현재 로컬 계약은 `409 NO_ACCESSIBLE_CONFIRMED`와 `details.nextAction: START_ANALYSIS`를 반환한다.
+- `LOCAL_BACKEND_PORT`를 설정했다면 모든 요청에 그 포트를 사용한다.
