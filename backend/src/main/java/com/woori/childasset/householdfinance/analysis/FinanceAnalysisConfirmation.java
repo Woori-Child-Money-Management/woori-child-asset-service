@@ -22,6 +22,7 @@ import com.woori.childasset.householdfinance.analysis.AnalysisDraft.ScopeSummary
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.AnalysisFailure;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.FailureCode;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.RequestKey;
+import com.woori.childasset.householdfinance.analysis.FinanceMonthlyQueryService.Publication;
 import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.SourceRef;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Grant;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Availability;
@@ -67,7 +68,7 @@ public final class FinanceAnalysisConfirmation {
     public record AppliedDecision(SourceRef source, YearMonth month, Category category, boolean included,
                                   long appliedAmountKrw, String reasonCode) {}
     public record Stored(ConfirmedAnalysis analysis, boolean initialBaseline, UUID confirmedBy, String scopeVersion,
-                         Set<Grant> scope, List<AppliedDecision> decisions) {}
+                         Set<Grant> scope, List<AppliedDecision> decisions, Publication monthlyValues) {}
 
     public record Replay(Intent intent, Stored stored) {
         Stored requireSameIntent(Intent requested) {
@@ -88,7 +89,8 @@ public final class FinanceAnalysisConfirmation {
         // Apply the sharing filter before selecting the most recent confirmed analysis in the family.
         Optional<Stored> newestMatching(UUID familyId, Predicate<Stored> allowed);
 
-        // Serialize writes for the family and persist the result, decisions, baseline flag and replay together.
+        // Serialize writes for the family. Persist the result, decisions and replay together with the initial baseline
+        // and monthly values, upserting each month by family, scope key and month.
         Stored confirm(RequestKey key, Intent intent, Function<SaveContext, Stored> transaction);
     }
 
@@ -176,7 +178,9 @@ public final class FinanceAnalysisConfirmation {
         var analysis = new ConfirmedAnalysis(draft.analysisId(), draft.familyId(), "CONFIRMED", draft.availabilityCode(),
                 draft.analysisMonths(), draft.scopeSummary(), calculated.income(), calculated.expenses(),
                 calculated.available(), now, comparison);
-        return new Stored(analysis, previous == null, actorId, scopeVersion, scope, calculated.decisions());
+        boolean first = previous == null;
+        var monthly = FinanceMonthlyQueryService.prepare(analysis, scopeVersion, scope, calculated.decisions(), first);
+        return new Stored(analysis, first, actorId, scopeVersion, scope, calculated.decisions(), monthly);
     }
 
     private static Comparison compare(AnalysisDraft current, Calculated values, String scopeVersion, Set<Grant> scope,

@@ -29,6 +29,7 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Acc
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.AccessSnapshot;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.AnalysisFailure;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.FailureCode;
+import com.woori.childasset.householdfinance.analysis.FinanceMonthlyQueryService;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Grant;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Sector;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService;
@@ -513,6 +514,68 @@ class FinanceAnalysisStartTests {
         assertThat(List.of(confirmedStore.find(FAMILY, UUID.fromString(firstId)).orElseThrow().initialBaseline(),
                 confirmedStore.find(FAMILY, UUID.fromString(secondId)).orElseThrow().initialBaseline()))
                 .containsExactlyInAnyOrder(true, false);
+    }
+
+    @Test
+    void publishesCommittedMonthsAndCorrectsTheMonthWithoutReplacingTheInitialBaseline() throws Exception {
+        var businessClock = Clock.fixed(now.get(), ZoneOffset.UTC);
+        var monthly = new FinanceMonthlyQueryService(confirmedStore, (family, scope) -> true, businessClock);
+        var from = JAN.minusMonths(1);
+        var to = MAR.plusMonths(1);
+        var draft = startTransferDraft();
+        String originalId = draft.get("analysisId").asString();
+        var before = monthly.read(FAMILY, null, from, to);
+        assertThat(before.baseline()).isNull();
+        assertThat(before.months()).extracting(FinanceMonthlyQueryService.MonthValue::status).containsExactly(
+                FinanceMonthlyQueryService.Status.MISSING, FinanceMonthlyQueryService.Status.MISSING,
+                FinanceMonthlyQueryService.Status.MISSING, FinanceMonthlyQueryService.Status.MISSING,
+                FinanceMonthlyQueryService.Status.UNCONFIRMED);
+
+        confirmReleasedIncome(draft, 80_000);
+        var first = monthly.read(FAMILY, null, from, to);
+        assertThat(first.baseline().analysisId()).hasToString(originalId);
+        assertThat(first.baseline().referenceMonth()).isEqualTo(MAR);
+        assertThat(first.baseline().availableKrw()).isEqualTo(26_667);
+        assertThat(first.scopeKey()).matches("[0-9a-f]{64}");
+        assertThat(first.months()).extracting(FinanceMonthlyQueryService.MonthValue::availableKrw)
+                .containsExactly(null, 0L, 0L, 80_000L, null);
+
+        now.updateAndGet(instant -> instant.plusSeconds(1));
+        var created = mvc.perform(request(UUID.randomUUID(), "{}")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        var correction = json.readTree(created).get("data");
+        confirmReleasedIncome(correction, 90_000);
+        var updated = monthly.read(FAMILY, first.scopeKey(), MAR, MAR);
+        assertThat(updated.baseline()).isEqualTo(first.baseline());
+        assertThat(updated.months()).singleElement().satisfies(row -> {
+            assertThat(row.month()).isEqualTo(MAR);
+            assertThat(row.availableKrw()).isEqualTo(90_000L);
+            assertThat(row.calculationVersion()).isEqualTo(first.baseline().calculationVersion());
+            assertThat(row.confirmedAt()).isAfter(first.months().get(3).confirmedAt());
+        });
+
+        String otherScope = "f".repeat(64);
+        assertThat(monthly.read(FAMILY, otherScope, MAR, MAR).months())
+                .singleElement().satisfies(row -> assertThat(row.status()).isEqualTo(FinanceMonthlyQueryService.Status.MISSING));
+        var revoked = new FinanceMonthlyQueryService(confirmedStore, (family, scope) -> otherScope.equals(scope), businessClock);
+        assertThat(revoked.read(FAMILY, otherScope, MAR, MAR).baseline()).isNull();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> revoked.read(FAMILY, first.scopeKey(), MAR, MAR))
+                .isInstanceOfSatisfying(AnalysisFailure.class, failure -> assertThat(failure.code()).isEqualTo(FailureCode.FORBIDDEN));
+    }
+
+    private void confirmReleasedIncome(JsonNode draft, int amount) throws Exception {
+        String id = draft.get("analysisId").asString();
+        String transfer = draft.get("reviewGroups").valueStream()
+                .filter(group -> group.get("totalKrw").asInt() == amount)
+                .map(group -> group.get("transferId").asString()).findFirst().orElseThrow();
+        var revised = release(releasePath(id, transfer), 1, 200).get("data");
+        String groupId = revised.get("reviewGroups").valueStream()
+                .filter(group -> "INCOME".equals(group.get("category").asString())
+                        && "INTERNAL_TRANSFER_RELEASED".equals(group.get("reasonCodes").get(0).asString()))
+                .map(group -> group.get("groupId").asString()).findFirst().orElseThrow();
+        String body = "{\"expectedDraftVersion\":2,\"decisions\":[{\"groupId\":\"" + groupId
+                + "\",\"action\":\"INCLUDE\"}],\"excludeRemainingReviewRequired\":true}";
+        mvc.perform(confirmRequest(id, UUID.randomUUID(), body)).andExpect(status().isOk());
     }
 
     private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder confirmRequest(

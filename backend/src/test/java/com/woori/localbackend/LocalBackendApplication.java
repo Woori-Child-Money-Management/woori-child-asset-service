@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
@@ -44,12 +45,14 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Fai
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Outcome;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.RequestKey;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.StoredDraft;
+import com.woori.childasset.householdfinance.analysis.FinanceMonthlyQueryService;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Grant;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Sector;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService;
 import com.woori.childasset.householdfinance.collection.MockMyDataClient;
 
 @TestConfiguration(proxyBeanMethods = false)
+@Import(LocalFinanceMonthlyController.class)
 public class LocalBackendApplication {
     private static final String DATABASE_EXCLUSIONS = String.join(",",
             "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
@@ -83,13 +86,8 @@ public class LocalBackendApplication {
     }
 
     @Bean
-    FinanceAnalysisService financeAnalysisService(
-            @Value("${mock.mydata.base-url:http://127.0.0.1:8081}") URI mockServer,
-            @Value("${mock.analysis.instant:2026-04-01T01:00:00Z}") Instant instant) {
-        var clock = Clock.fixed(instant, ZoneId.of("Asia/Seoul"));
-        var collector = new FinanceCollectionService((actor, family, from, to) ->
-                FAMILY.equals(family) && ACTOR.equals(actor) ? GRANTS : List.of(), new MockMyDataClient(mockServer), clock);
-        var access = new Access() {
+    Access financeAccess() {
+        return new Access() {
             @Override
             public AccessSnapshot requireStart(UUID actor, UUID family) {
                 return requireDraftRead(actor, family);
@@ -133,10 +131,32 @@ public class LocalBackendApplication {
                 return requireTransactionRead(actor, family);
             }
         };
+    }
+
+    @Bean
+    InMemoryConfirmations localConfirmations() {
+        return new InMemoryConfirmations();
+    }
+
+    @Bean
+    FinanceMonthlyQueryService financeMonthlyQueryService(InMemoryConfirmations store,
+            @Value("${mock.analysis.instant:2026-04-01T01:00:00Z}") Instant instant) {
+        return new FinanceMonthlyQueryService(store,
+                (family, scopeKey) -> FAMILY.equals(family) || TRANSFER_FAMILY.equals(family),
+                Clock.fixed(instant, ZoneId.of("Asia/Seoul")));
+    }
+
+    @Bean
+    FinanceAnalysisService financeAnalysisService(Access access, InMemoryConfirmations store,
+            @Value("${mock.mydata.base-url:http://127.0.0.1:8081}") URI mockServer,
+            @Value("${mock.analysis.instant:2026-04-01T01:00:00Z}") Instant instant) {
+        var clock = Clock.fixed(instant, ZoneId.of("Asia/Seoul"));
+        var collector = new FinanceCollectionService((actor, family, from, to) ->
+                FAMILY.equals(family) && ACTOR.equals(actor) ? GRANTS : List.of(), new MockMyDataClient(mockServer), clock);
         var wallClock = Clock.systemUTC();
         return new FinanceAnalysisService((actor, family) -> TRANSFER_FAMILY.equals(family)
                 ? LocalTransferFixture.collect(family, clock) : collector.collect(actor, family),
-                access, inMemoryDrafts(wallClock), new InMemoryConfirmations(), wallClock);
+                access, inMemoryDrafts(wallClock), store, wallClock);
     }
 
     static DraftStore inMemoryDrafts(Clock clock) {
@@ -227,7 +247,8 @@ public class LocalBackendApplication {
     SecurityFilterChain demoSecurity(HttpSecurity http) throws Exception {
         return http.securityMatcher(FinanceAnalysisController.PATH, FinanceAnalysisController.DRAFT_PATH,
                         FinanceAnalysisController.TRANSACTIONS_PATH, FinanceAnalysisController.TRANSFER_RELEASE_PATH,
-                        FinanceAnalysisController.CONFIRM_PATH, FinanceAnalysisController.LATEST_CONFIRMED_PATH)
+                        FinanceAnalysisController.CONFIRM_PATH, FinanceAnalysisController.LATEST_CONFIRMED_PATH,
+                        LocalFinanceMonthlyController.PATH)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -237,6 +258,7 @@ public class LocalBackendApplication {
                         .requestMatchers(HttpMethod.POST, FinanceAnalysisController.TRANSFER_RELEASE_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, FinanceAnalysisController.CONFIRM_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, FinanceAnalysisController.LATEST_CONFIRMED_PATH).authenticated()
+                        .requestMatchers(HttpMethod.GET, LocalFinanceMonthlyController.PATH).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();

@@ -99,3 +99,19 @@ Authorization: Bearer be2-h01-demo
 ```
 
 `200` 응답에서 `data.availability=AVAILABLE`, `data.analysis.status=CONFIRMED`, H05와 같은 분석 ID와 가용금액을 확인한다. 확정본이 없는 가족 `10000000-0000-0000-0000-000000000002`로 조회하면 `200`, `NO_ACCESSIBLE_CONFIRMED`, `analysis: null`, `nextAction: START_ANALYSIS`가 반환된다.
+
+## Apidog에서 BE4용 최초 기준과 월별 확정값 확인
+
+BE4 모듈은 `FinanceMonthlyQueryService`의 Java 조회 인터페이스를 사용한다. 아래 HTTP 경로는 `runLocalBackend`에서 동일 조회를 확인하는 로컬 전용 경로다.
+
+같은 로컬 백엔드에서 가족 `10000000-0000-0000-0000-000000000003`으로 H01, H04, H05를 실행한다. 초기 상태에서 H05에 80,000원 입금을 포함한 뒤 아래 GET 요청을 보낸다.
+
+```http
+GET http://127.0.0.1:8080/local/be4/families/10000000-0000-0000-0000-000000000003/finance-monthly-values?from=2025-12&to=2026-04
+Authorization: Bearer be2-h01-demo
+```
+
+- `baseline`은 기준월 `2026-03`, 가용금액 `26667`을 반환한다.
+- 월별 값은 12월 `MISSING`, 1월과 2월 `CONFIRMED` 0원, 3월 `CONFIRMED` 80,000원, 시연 기준으로 진행 중인 4월은 `UNCONFIRMED`다.
+- 같은 가족에서 새 H01로 시작해 이번에는 90,000원 입금을 포함한 H05를 확정하고 다시 조회한다. 동일 `scopeKey`와 최초 기준은 유지되고 3월 확정값 한 건이 90,000원으로 바뀐다.
+- `scopeKey`를 생략하면 최초 기준의 범위를 조회한다. 별도 범위를 입력하면 그 범위의 월별 값만 조회한다.
