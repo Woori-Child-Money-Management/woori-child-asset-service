@@ -66,6 +66,23 @@ public class ProductEvaluationService {
 
     public ProductEvaluationResult evaluate(RecommendationContext context, AllocationResult allocation, Mode mode,
                                             VerifiedFacts facts, ProductForecastCalculator calculator) {
+        return evaluate(context, allocation, mode, facts, calculator, null, true);
+    }
+
+    public enum SavingsMode { FIXED, FLEXIBLE }
+
+    public record SavingsPreference(SavingsMode mode, int termMonths) {}
+
+    public ProductEvaluationResult evaluateForRecommendation(RecommendationContext context, AllocationResult allocation,
+                                                            Mode mode, VerifiedFacts facts, SavingsPreference savings,
+                                                            boolean includeInsurance) {
+        return evaluate(context, allocation, mode, facts, calculator, java.util.Objects.requireNonNull(savings),
+                includeInsurance);
+    }
+
+    private ProductEvaluationResult evaluate(RecommendationContext context, AllocationResult allocation, Mode mode,
+                                             VerifiedFacts facts, ProductForecastCalculator calculator,
+                                             SavingsPreference savings, boolean includeInsurance) {
         validateAllocation(context, allocation);
         var products = loadProducts(context.catalog().version(), mode);
         var budgets = new EnumMap<AssetClass, Long>(AssetClass.class);
@@ -86,8 +103,9 @@ public class ProductEvaluationService {
                     }
                     for (var option : product.options()) {
                         try {
+                            require(includeInsurance || asset != AssetClass.INSURANCE, "INS_HOUSEHOLD_BUDGET");
                             eligible.add(evaluateOption(context, allocation, facts, mode, calculator,
-                                    asset, product, option, amount));
+                                    asset, product, option, amount, savings));
                         } catch (Excluded excluded) {
                             exclusions.add(new Exclusion(product.productId(), option.optionId(), amount,
                                     excluded.getMessage()));
@@ -145,7 +163,7 @@ public class ProductEvaluationService {
 
     private Evaluated evaluateOption(RecommendationContext ctx, AllocationResult allocation, VerifiedFacts facts,
                                      Mode mode, ProductForecastCalculator calculator, AssetClass asset,
-                                     ProductSnapshot product, Option option, long amount) {
+                                     ProductSnapshot product, Option option, long amount, SavingsPreference savings) {
         var conditions = resolver.resolve(product, option, mode, ctx.businessDate());
         boolean insurance = asset == AssetClass.INSURANCE;
         boolean fixture = insurance && mode == Mode.DEMO && product.refundQuotes().stream()
@@ -161,6 +179,10 @@ public class ProductEvaluationService {
         require(Set.of("FIXED", "FLEXIBLE", "MONTHLY").contains(paymentType), "PAYMENT_TYPE");
         require("MONTHLY".equals(conditions.value("payment_cycle")), "PAYMENT_CYCLE");
         int months = calculationMonths(ctx, asset, conditions);
+        if (asset == AssetClass.SAVINGS && savings != null) {
+            require(savings.mode().name().equals(paymentType) && savings.termMonths() == months,
+                    "SAVINGS_PREFERENCE_MISMATCH");
+        }
         int paymentMonths = insurance ? positiveInt(conditions, "payment_term_months") : months;
         long applicable = allowedAmount(conditions, amount, paymentMonths);
         require(applicable > 0, "AMOUNT_BELOW_MINIMUM");

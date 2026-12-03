@@ -195,6 +195,11 @@ D01의 자녀 계획 예시에서 설정 월 예산과 확정 월 납입액은 �
 
 BE3 DTO의 필드·타입·필수성은 [부록 A](#부록-a-be3-원본-dto-필드-사전)를 사용한다. A08·A09는 BE3 PDF의 P1이고, 공통 시연에서는 BE4 감액 경로의 선행 계약이다. A10~A13은 우리 서비스 서버의 P2 모의 상품 실행 연동 계약이다. 이를 지원할 금융모의서버의 상품 실행 API는 후속 설계에서 정의한다.
 
+F08 시연 구현에서 A03의 `savingsMode`와 `savingsTermMonths`는 적금 옵션에 적용한다. 추천 결과의
+`allocation`과 후보의 `items[].assetClass`에는 v5.2의 `INSURANCE`가 포함될 수 있다. 가구 예산 초과는
+`HOUSEHOLD_BUDGET_EXCEEDED` 경고로 표시하며 보험의 납입 여력은 별도로 검증한다. 추천 결과는 24시간
+동안 유효하다. 만료 후에도 A04 조회가 가능하며 `expired=true`와 후보의 `canApply=false`를 반환한다.
+
 ## 6. BE4 이벤트·감액·확인·이력
 
 | ID | Method / URI | 요청 | 성공 응답과 조건 |

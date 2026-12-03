@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -176,6 +177,12 @@ public class PortfolioEvaluationEngine {
             return new TieGroup(portfolio.scores().weightedScore(),
                     portfolio.amounts().pessimisticKrw(), portfolio.amounts().baseKrw());
         }
+    }
+
+    public static Map<String, Integer> scoringWeights(PreferenceType preference, boolean flexibilityApplicable) {
+        var weights = Weights.forPreference(preference);
+        return Map.of("G", weights.goal(), "S", weights.stability(),
+                "F", flexibilityApplicable ? weights.flexibility() : 0, "L", weights.liquidity());
     }
 
     private record Weights(int goal, int stability, int flexibility, int liquidity) {
