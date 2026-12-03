@@ -72,3 +72,18 @@ Content-Type: application/json
 ```
 
 `200` 응답에서 같은 `analysisId`, `draftVersion=2`, `REVIEW_SELECTIONS_RESET` 경고를 확인한다. 해제한 입출금의 새 그룹은 `REVIEW_REQUIRED`이며, 응답의 새 `groupId`를 사용해 상세를 조회한다. 같은 요청을 그대로 다시 보내면 `409 REVISION_CONFLICT`가 반환된다.
+
+## Apidog에서 H05 재무 분석 확정 확인
+
+H04 시연 가족 `10000000-0000-0000-0000-000000000003`에서 새 H01 초안을 만들고, 이체 한 쌍을 해제한다. H04 응답의 `analysisId`와 `category=INCOME`, `reasonCodes`에 `INTERNAL_TRANSFER_RELEASED`가 있는 그룹의 새 `groupId`를 복사한다.
+
+```http
+POST http://127.0.0.1:8080/api/v1/families/10000000-0000-0000-0000-000000000003/finance-analyses/{analysisId}/confirm
+Authorization: Bearer be2-h01-demo
+Content-Type: application/json
+Idempotency-Key: 50000000-0000-0000-0000-000000000001
+
+{"expectedDraftVersion":2,"decisions":[{"groupId":"{groupId}","action":"INCLUDE"}],"excludeRemainingReviewRequired":true}
+```
+
+`200`과 `data.status=CONFIRMED`를 확인한다. 선택한 입금이 80,000원이면 평균 소득과 가용금액은 각각 26,667원, 90,000원이면 각각 30,000원이며 고정지출은 0원이다. 같은 멱등 키와 본문을 다시 보내면 같은 확정본을 돌려준다. H02를 같은 ID로 조회해도 `CONFIRMED`가 나온다. 로컬 확정본과 선택 내역은 메모리 대역에 저장되며 백엔드 재시작 시 초기화된다.

@@ -1,5 +1,7 @@
 package com.woori.childasset.householdfinance.analysis;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -15,6 +17,10 @@ import java.util.stream.Collectors;
 
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.DecisionMode;
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.ScopeSummary;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmation.ConfirmedAnalysis;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmation.Intent;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmation.Store;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmation.Stored;
 import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.Entry;
 import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.SourceRef;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Grant;
@@ -28,16 +34,20 @@ public final class FinanceAnalysisService {
     private final Access access;
     private final DraftStore store;
     private final ConfirmedLookup confirmed;
+    private final Store confirmations;
+    private final Clock clock;
     private final TransactionPreprocessor preprocessor = new TransactionPreprocessor();
     private final TransactionClassifier classifier = new TransactionClassifier();
     private final ReviewTransactionReader transactionReader = new ReviewTransactionReader();
 
     public FinanceAnalysisService(BiFunction<UUID, UUID, Result> collect, Access access, DraftStore store,
-                                  ConfirmedLookup confirmed) {
+                                  ConfirmedLookup confirmed, Store confirmations, Clock clock) {
         this.collect = collect;
         this.access = access;
         this.store = store;
         this.confirmed = confirmed;
+        this.confirmations = confirmations;
+        this.clock = clock;
     }
 
     public Outcome start(UUID actorId, UUID familyId, UUID idempotencyKey, boolean emptyBody) {
@@ -78,6 +88,61 @@ public final class FinanceAnalysisService {
         return draft.restrictLabels(current.visibleLabelSubjects());
     }
 
+    public Optional<ConfirmedAnalysis> readConfirmed(UUID actorId, UUID familyId, UUID analysisId) {
+        var current = access.requireDraftRead(actorId, familyId);
+        return confirmations.find(familyId, analysisId).map(stored -> {
+            requireScopeVersion(stored.scopeVersion(), current.version());
+            requireSameDraftAccess(actorId, familyId, current);
+            return stored.analysis();
+        });
+    }
+
+    public ConfirmedAnalysis confirm(UUID actorId, UUID familyId, UUID idempotencyKey, Intent intent) {
+        var current = access.requireConfirm(actorId, familyId);
+        var key = new RequestKey(actorId, familyId, idempotencyKey);
+        var priorReplay = confirmations.findReplay(key);
+        if (priorReplay.isPresent()) {
+            var saved = priorReplay.get().requireSameIntent(intent);
+            requireConfirmationAccess(actorId, familyId, current, saved.scopeVersion());
+            return saved.analysis();
+        }
+        var details = Set.copyOf(access.requireTransactionRead(actorId, familyId));
+        return store.withCurrent(familyId, intent.analysisId(), stored ->
+                confirmations.confirm(key, intent, state -> {
+                    if (state.replay() != null) {
+                        var saved = state.replay().requireSameIntent(intent);
+                        requireConfirmationAccess(actorId, familyId, current, saved.scopeVersion());
+                        return saved;
+                    }
+                    if (state.alreadyConfirmed()) {
+                        throw new AnalysisFailure(FailureCode.REVISION_CONFLICT);
+                    }
+                    requireScope(stored, current.version());
+                    var draft = stored.analysis();
+                    if (draft.draftVersion() != intent.expectedDraftVersion()) {
+                        throw new AnalysisFailure(FailureCode.REVISION_CONFLICT);
+                    }
+                    var calculation = FinanceAnalysisConfirmation.calculate(draft, intent, details);
+                    var completed = FinanceAnalysisConfirmation.complete(draft, calculation, actorId, current.version(),
+                            clock.instant(), state.previous());
+                    requireConfirmationAccess(actorId, familyId, current, stored.scopeVersion());
+                    if (!details.equals(access.requireTransactionRead(actorId, familyId))) {
+                        throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
+                    }
+                    if (!clock.instant().isBefore(stored.expiresAt())) {
+                        throw new AnalysisFailure(FailureCode.DRAFT_EXPIRED);
+                    }
+                    return completed;
+                })).analysis();
+    }
+
+    private void requireConfirmationAccess(UUID actorId, UUID familyId, AccessSnapshot expected, String scopeVersion) {
+        requireScopeVersion(scopeVersion, expected.version());
+        if (!expected.equals(access.requireConfirm(actorId, familyId))) {
+            throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
+        }
+    }
+
     public ReviewTransactionPage readReviewTransactions(UUID actorId, UUID familyId, UUID analysisId, UUID groupId,
                                                         UUID cursor, int limit) {
         if (limit < 1 || limit > 100) {
@@ -109,6 +174,7 @@ public final class FinanceAnalysisService {
         var allowed = Set.copyOf(access.requireTransactionRead(actorId, familyId));
         var updated = store.update(familyId, analysisId, stored -> {
             requireScope(stored, current.version());
+            requireUnconfirmed(familyId, analysisId);
             var draft = stored.analysis();
             if (draft.draftVersion() != expectedVersion) {
                 throw new AnalysisFailure(FailureCode.REVISION_CONFLICT);
@@ -150,13 +216,14 @@ public final class FinanceAnalysisService {
                 && transferId.equals(entry.mark().transferId());
     }
 
-    private static boolean covers(Grant grant, SourceRef source) {
+    static boolean covers(Grant grant, SourceRef source) {
         var sector = source.source() == TransactionPreprocessor.Source.BANK ? Sector.BANK : Sector.CARD;
         return grant.sector() == sector && grant.subjectKey().equals(source.subject())
                 && grant.institutionCode().equals(source.institution()) && grant.allowedKeys().contains(source.resource());
     }
 
     private AnalysisDraft findDraft(UUID familyId, UUID analysisId, String currentScopeVersion) {
+        requireUnconfirmed(familyId, analysisId);
         var stored = store.find(familyId, analysisId)
                 .orElseThrow(() -> new AnalysisFailure(FailureCode.NOT_FOUND));
         requireScope(stored, currentScopeVersion);
@@ -164,9 +231,18 @@ public final class FinanceAnalysisService {
     }
 
     private static void requireScope(StoredDraft stored, String currentScopeVersion) {
-        // The family scope version covers collection consent and the original analysis scope.
-        if (!stored.scopeVersion().equals(currentScopeVersion)) {
+        requireScopeVersion(stored.scopeVersion(), currentScopeVersion);
+    }
+
+    private static void requireScopeVersion(String storedScopeVersion, String currentScopeVersion) {
+        if (!storedScopeVersion.equals(currentScopeVersion)) {
             throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
+        }
+    }
+
+    private void requireUnconfirmed(UUID familyId, UUID analysisId) {
+        if (confirmations.find(familyId, analysisId).isPresent()) {
+            throw new AnalysisFailure(FailureCode.REVISION_CONFLICT);
         }
     }
 
@@ -192,6 +268,8 @@ public final class FinanceAnalysisService {
         Set<Grant> requireTransactionRead(UUID actorId, UUID familyId);
 
         AccessSnapshot requireTransferRelease(UUID actorId, UUID familyId);
+
+        AccessSnapshot requireConfirm(UUID actorId, UUID familyId);
     }
 
     // Version the family's collection consent and scope. Viewer-specific sharing permissions are separate.
@@ -215,9 +293,12 @@ public final class FinanceAnalysisService {
 
         // Apply the mutation to the current, unexpired draft atomically.
         AnalysisDraft update(UUID familyId, UUID analysisId, Function<StoredDraft, AnalysisDraft> change);
+
+        // Hold the draft lock while the confirmation transaction checks the latest version and commits.
+        Stored withCurrent(UUID familyId, UUID analysisId, Function<StoredDraft, Stored> operation);
     }
 
-    public record StoredDraft(AnalysisDraft analysis, String scopeVersion) {}
+    public record StoredDraft(AnalysisDraft analysis, String scopeVersion, Instant expiresAt) {}
 
     public record ReviewTransaction(UUID itemId, String sourceType, YearMonth attributionMonth,
                                     LocalDate transactionDate, String label, Long amountKrw, List<String> reasonCodes) {}
@@ -236,7 +317,7 @@ public final class FinanceAnalysisService {
     public enum NextAction { REQUEST_CONSENT, RETRY_ANALYSIS, USE_LATEST_CONFIRMED }
     public enum FailureCode {
         FORBIDDEN, UPSTREAM_UNAVAILABLE, STALE_CONTEXT, IDEMPOTENCY_CONFLICT, INVALID_INPUT, NOT_FOUND,
-        DRAFT_EXPIRED, REVISION_CONFLICT
+        DRAFT_EXPIRED, REVISION_CONFLICT, REVIEW_INCOMPLETE, DATA_CONFLICT
     }
 
     public static final class AnalysisFailure extends RuntimeException {

@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -31,6 +32,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 import com.woori.childasset.ChildAssetServiceApplication;
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmation.Stored;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisController;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Access;
@@ -119,10 +121,17 @@ public class LocalBackendApplication {
             public AccessSnapshot requireTransferRelease(UUID actor, UUID family) {
                 return requireDraftRead(actor, family);
             }
+
+            @Override
+            public AccessSnapshot requireConfirm(UUID actor, UUID family) {
+                return requireDraftRead(actor, family);
+            }
         };
+        var wallClock = Clock.systemUTC();
         return new FinanceAnalysisService((actor, family) -> TRANSFER_FAMILY.equals(family)
                 ? LocalTransferFixture.collect(family, clock) : collector.collect(actor, family),
-                access, inMemoryDrafts(Clock.systemUTC()), (actor, family) -> Optional.empty());
+                access, inMemoryDrafts(wallClock), (actor, family) -> Optional.empty(), new InMemoryConfirmations(),
+                wallClock);
     }
 
     static DraftStore inMemoryDrafts(Clock clock) {
@@ -165,7 +174,8 @@ public class LocalBackendApplication {
                     return Optional.empty();
                 }
                 requireFresh(replay);
-                return Optional.of(new StoredDraft(((Draft) replay.result()).analysis(), replay.access().version()));
+                return Optional.of(new StoredDraft(((Draft) replay.result()).analysis(), replay.access().version(),
+                        replay.expiresAt()));
             }
 
             @Override
@@ -175,12 +185,28 @@ public class LocalBackendApplication {
                         throw new AnalysisFailure(FailureCode.NOT_FOUND);
                     }
                     requireFresh(current);
-                    var stored = new StoredDraft(((Draft) current.result()).analysis(), current.access().version());
+                    var stored = new StoredDraft(((Draft) current.result()).analysis(), current.access().version(),
+                            current.expiresAt());
                     var edited = change.apply(stored);
                     requireFresh(current);
                     return new Replay(current.access(), new Draft(edited), current.expiresAt());
                 });
                 return ((Draft) replay.result()).analysis();
+            }
+
+            @Override
+            public Stored withCurrent(UUID familyId, UUID analysisId, Function<StoredDraft, Stored> operation) {
+                var result = new AtomicReference<Stored>();
+                drafts.compute(new DraftKey(familyId, analysisId), (ignored, current) -> {
+                    if (current == null) {
+                        throw new AnalysisFailure(FailureCode.NOT_FOUND);
+                    }
+                    requireFresh(current);
+                    result.set(operation.apply(new StoredDraft(((Draft) current.result()).analysis(),
+                            current.access().version(), current.expiresAt())));
+                    return current;
+                });
+                return result.get();
             }
 
             private void requireFresh(Replay replay) {
@@ -195,7 +221,8 @@ public class LocalBackendApplication {
     @Order(0)
     SecurityFilterChain demoSecurity(HttpSecurity http) throws Exception {
         return http.securityMatcher(FinanceAnalysisController.PATH, FinanceAnalysisController.DRAFT_PATH,
-                        FinanceAnalysisController.TRANSACTIONS_PATH, FinanceAnalysisController.TRANSFER_RELEASE_PATH)
+                        FinanceAnalysisController.TRANSACTIONS_PATH, FinanceAnalysisController.TRANSFER_RELEASE_PATH,
+                        FinanceAnalysisController.CONFIRM_PATH)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -203,6 +230,7 @@ public class LocalBackendApplication {
                         .requestMatchers(HttpMethod.GET, FinanceAnalysisController.DRAFT_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, FinanceAnalysisController.TRANSACTIONS_PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, FinanceAnalysisController.TRANSFER_RELEASE_PATH).authenticated()
+                        .requestMatchers(HttpMethod.POST, FinanceAnalysisController.CONFIRM_PATH).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();

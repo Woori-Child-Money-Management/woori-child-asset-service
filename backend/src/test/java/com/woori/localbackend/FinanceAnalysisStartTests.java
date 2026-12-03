@@ -68,6 +68,8 @@ class FinanceAnalysisStartTests {
     private final AtomicReference<UUID> latest = new AtomicReference<>();
     private final AtomicReference<Set<Grant>> detailAccess = new AtomicReference<>(Set.of(BANK_DETAIL, CARD_DETAIL));
     private final AtomicBoolean mayRelease = new AtomicBoolean(true);
+    private final AtomicBoolean mayConfirm = new AtomicBoolean(true);
+    private final InMemoryConfirmations confirmedStore = new InMemoryConfirmations();
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-04-01T01:00:00Z"));
     private final JsonMapper json = JsonMapper.builder().build();
     private MockMvc mvc;
@@ -103,9 +105,17 @@ class FinanceAnalysisStartTests {
                 }
                 return requireDraftRead(actor, family);
             }
+
+            @Override
+            public AccessSnapshot requireConfirm(UUID actor, UUID family) {
+                if (!mayConfirm.get()) {
+                    throw new AnalysisFailure(FailureCode.FORBIDDEN);
+                }
+                return requireDraftRead(actor, family);
+            }
         };
         var service = new FinanceAnalysisService(collection::collect, permissions, LocalBackendApplication.inMemoryDrafts(clock),
-                (actor, family) -> Optional.ofNullable(latest.get()));
+                (actor, family) -> Optional.ofNullable(latest.get()), confirmedStore, clock);
         mvc = MockMvcBuilders.standaloneSetup(new FinanceAnalysisController(service)).build();
     }
 
@@ -360,7 +370,96 @@ class FinanceAnalysisStartTests {
                 .andExpect(jsonPath("$.data.draftVersion").value(2));
     }
 
+    @Test
+    void confirmsActualSelectionsAndReadsTheSameResultAfterDraftExpiry() throws Exception {
+        var draft = startTransferDraft();
+        String id = draft.get("analysisId").asString();
+        var revised = release(releasePath(id, transferIds(draft).getFirst()), 1, 200).get("data");
+        var income = revised.get("reviewGroups").valueStream()
+                .filter(group -> "INCOME".equals(group.get("category").asString())
+                        && "REVIEW_REQUIRED".equals(group.get("classification").asString())).findFirst().orElseThrow();
+        long expected = (income.get("totalKrw").asLong() + 1) / 3;
+        String body = "{\"expectedDraftVersion\":2,\"decisions\":[{\"groupId\":\""
+                + income.get("groupId").asString() + "\",\"action\":\"INCLUDE\"}],\"excludeRemainingReviewRequired\":true}";
+        UUID key = UUID.randomUUID();
+        String saved = mvc.perform(confirmRequest(id, key, body)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.data.monthlyAvgIncomeKrw").value(expected))
+                .andExpect(jsonPath("$.data.monthlyAvgFixedExpenseKrw").value(0))
+                .andExpect(jsonPath("$.data.monthlyAvailableKrw").value(expected))
+                .andExpect(jsonPath("$.data.comparison").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        var stored = confirmedStore.find(FAMILY, UUID.fromString(id)).orElseThrow();
+        assertThat(stored.initialBaseline()).isTrue();
+        assertThat(stored.decisions()).hasSize(4);
+        assertThat(stored.decisions().stream().filter(decision -> decision.included()).count()).isEqualTo(1);
+        mvc.perform(get(PATH + "/" + id).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CONFIRMED"));
+        release(releasePath(id, transferIds(revised).getFirst()), 2, 409);
+        mvc.perform(confirmRequest(id, UUID.randomUUID(), body)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REVISION_CONFLICT"));
+        mvc.perform(confirmRequest(id, key, body.replace("true", "false"))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
+
+        now.updateAndGet(instant -> instant.plus(Duration.ofMinutes(30)));
+        mvc.perform(confirmRequest(id, key, body)).andExpect(status().isOk())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()).isEqualTo(saved));
+        mayConfirm.set(false);
+        mvc.perform(confirmRequest(id, key, body)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void blocksUnreviewedTransactionsLockedChoicesAndStaleVersionsWithoutSaving() throws Exception {
+        var draft = startTransferDraft();
+        String id = draft.get("analysisId").asString();
+        var revised = release(releasePath(id, transferIds(draft).getFirst()), 1, 200).get("data");
+        String empty = "{\"expectedDraftVersion\":2,\"decisions\":[]}";
+        UUID key = UUID.randomUUID();
+        mvc.perform(confirmRequest(id, key, empty)).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("REVIEW_INCOMPLETE"));
+        mvc.perform(confirmRequest(id, key, empty.replace(":2", ":1"))).andExpect(status().isConflict());
+        var locked = revised.get("reviewGroups").valueStream()
+                .filter(group -> "RELEASE_TRANSFER".equals(group.get("decisionMode").asString())).findFirst().orElseThrow();
+        var invalid = "{\"expectedDraftVersion\":2,\"decisions\":[{\"groupId\":\""
+                + locked.get("groupId").asString() + "\",\"action\":\"INCLUDE\"}]}";
+        mvc.perform(confirmRequest(id, key, invalid)).andExpect(status().isBadRequest());
+        assertThat(confirmedStore.find(FAMILY, UUID.fromString(id))).isEmpty();
+        mvc.perform(get(PATH + "/" + id).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("DRAFT"));
+    }
+
+    @Test
+    void concurrentConfirmationsCreateOnlyOneFamilyBaseline() throws Exception {
+        detailAccess.set(LocalTransferFixture.GRANTS);
+        when(collection.collect(ACTOR, FAMILY)).thenAnswer(ignored ->
+                LocalTransferFixture.collect(FAMILY, Clock.fixed(now.get(), ZoneOffset.UTC)));
+        var first = createDraft();
+        var secondResponse = mvc.perform(request(UUID.randomUUID(), "{}")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String firstId = first.get("analysisId").asString();
+        String secondId = json.readTree(secondResponse).get("data").get("analysisId").asString();
+        String body = "{\"expectedDraftVersion\":1,\"decisions\":[]}";
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var a = executor.submit(() -> mvc.perform(confirmRequest(firstId, UUID.randomUUID(), body))
+                    .andReturn().getResponse().getStatus());
+            var b = executor.submit(() -> mvc.perform(confirmRequest(secondId, UUID.randomUUID(), body))
+                    .andReturn().getResponse().getStatus());
+            assertThat(List.of(a.get(), b.get())).containsExactly(200, 200);
+        }
+        assertThat(List.of(confirmedStore.find(FAMILY, UUID.fromString(firstId)).orElseThrow().initialBaseline(),
+                confirmedStore.find(FAMILY, UUID.fromString(secondId)).orElseThrow().initialBaseline()))
+                .containsExactlyInAnyOrder(true, false);
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder confirmRequest(
+            String id, UUID key, String body) {
+        return post(PATH + "/" + id + "/confirm").principal(ACTOR::toString)
+                .header("Idempotency-Key", key.toString()).contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
     private JsonNode startTransferDraft() throws Exception {
+        access.set(new AccessSnapshot("v1", 2, false,
+                Set.of(LocalTransferFixture.LEFT.subjectKey(), LocalTransferFixture.RIGHT.subjectKey()), Map.of()));
         detailAccess.set(LocalTransferFixture.GRANTS);
         when(collection.collect(ACTOR, FAMILY)).thenReturn(
                 LocalTransferFixture.collect(FAMILY, Clock.fixed(now.get(), ZoneOffset.UTC)));
