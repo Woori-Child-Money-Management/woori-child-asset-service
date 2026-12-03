@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Button,
@@ -9,10 +9,12 @@ import {
   SignupHeader,
   SignupProgress,
 } from "./components";
-import { duration, initialState, loadState, money, STORAGE_KEY, type Screen, type State } from "./model";
+import { duration, initialState, loadState, money, STORAGE_KEY, type Parent, type Screen, type State } from "./model";
 import { applyDraftPatch, createSavedPlan, validPortfolio } from "./planning";
 import { createDemoState } from "./demo";
-import { mockApi, type AnalysisMode } from "./services";
+import { be1Enabled, mockApi, type AnalysisMode, type Be1Snapshot } from "./services";
+import { be1StatePatch } from "./be1-state";
+import Be1Onboarding from "./Be1Onboarding";
 import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import Home from "./Home";
@@ -130,13 +132,22 @@ export default function App() {
   const [storageFailed, setStorageFailed] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
+  const [connectionReturn, setConnectionReturn] = useState<Screen>("family");
   const savingRef = useRef(false),
     requestId = useRef(0);
   const navigation = useRef<Screen[]>([]);
-  const connectionReturn = useRef<Screen>("family");
   const screen = s.screen;
   const update = (patch: Partial<State>, affectsPlan = false) =>
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
+  const syncBe1 = useCallback((actor: Parent, snapshot: Be1Snapshot) => {
+    setS((previous) => {
+      if (previous.parent !== actor || previous.be1FamilyId !== snapshot.family.familyId) return previous;
+      const patch = be1StatePatch(previous, actor, snapshot);
+      return patch.be1FamilyId ? applyDraftPatch(previous, patch, true) : previous;
+    });
+  }, []);
+  const useLiveBe1 = be1Enabled();
+  const isBe1Screen = useLiveBe1 && ["invite", "connect", "family"].includes(screen);
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
     const view: State = patch ? { ...s, ...patch } : s;
@@ -152,13 +163,16 @@ export default function App() {
       next = "household-analysis";
       notify("가구 재무 분석을 먼저 확정해 주세요.");
     }
-    if (["connect", "invite"].includes(next) && !["connect", "invite"].includes(screen))
-      connectionReturn.current = screen === "assets" ? "assets" : "family";
+    let returnTo = connectionReturn;
+    if (["connect", "invite"].includes(next) && !["connect", "invite"].includes(screen)) {
+      returnTo = screen === "assets" ? "assets" : "family";
+      setConnectionReturn(returnTo);
+    }
     // Finish connection/invitation subflows at their hub without keeping them in back history.
     const returnIndex = navigation.current.lastIndexOf(next);
     if (
       ["connect", "invite"].includes(screen) &&
-      next === connectionReturn.current &&
+      next === returnTo &&
       returnIndex >= 0
     )
       navigation.current = navigation.current.slice(0, returnIndex);
@@ -181,7 +195,7 @@ export default function App() {
       "child-count": "household-analysis",
       child: s.registrationCompleted ? "home" : "child-count",
       assets: "home",
-      connect: s.registrationCompleted ? connectionReturn.current : "invite",
+      connect: s.registrationCompleted ? connectionReturn : "invite",
       family: "home",
       invite: s.registrationCompleted ? "family" : "start",
       "survey-intro": "goal",
@@ -390,8 +404,12 @@ export default function App() {
   };
   if (screen === "splash") {
     // 09 도입 페이지: 사이트 첫 장면이에요. 버튼을 눌러야 다음으로 넘어가요.
-    const startPlan = () => go(s.registrationCompleted ? "home" : "start");
+    const startPlan = () => go(s.registrationCompleted ? "home" : useLiveBe1 && s.be1FamilyId ? "family" : "start");
     const joinByInvite = () => {
+      if (useLiveBe1) {
+        go("invite", { parent: "B" });
+        return;
+      }
       const code = new URLSearchParams(window.location.search).get("invite");
       if (code === s.invitation.code && s.invitation.status !== "none") go("invite");
       else notify("시연용: 배우자가 보낸 초대 링크로 들어오면 참여할 수 있어요.");
@@ -521,13 +539,14 @@ export default function App() {
           screen,
         ) && <ReplanFlow {...props} save={saveReplan} saving={saving} />}
         {["start", "assets"].includes(screen) && <Registration {...props} />}
-        {onboardingScreens.includes(screen) && !["home", "start"].includes(screen) && (
+        {isBe1Screen && <Be1Onboarding {...props} syncBe1={syncBe1} connectionReturn={connectionReturn} />}
+        {!isBe1Screen && onboardingScreens.includes(screen) && !["home", "start"].includes(screen) && (
           <Onboarding
             {...props}
             analyze={beginAnalysis}
             mode={mode}
             setMode={setMode}
-            connectionReturn={connectionReturn.current}
+            connectionReturn={connectionReturn}
           />
         )}
         {planScreens.includes(screen) && (

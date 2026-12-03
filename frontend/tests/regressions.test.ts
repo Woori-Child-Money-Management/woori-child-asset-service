@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createDemoState } from "../src/demo";
+import { be1ConsentState, be1StatePatch } from "../src/be1-state";
 import { ownFinancialUpdate, type State } from "../src/model";
+import { be1GuardianId, type Be1Snapshot } from "../src/services";
 import { canAnalyzeParent } from "../src/plan-household";
 import {
   createDecreaseDraft,
@@ -21,6 +23,36 @@ function scenario() {
   state.replanDraft = createDecreaseDraft(state.savedPlan!, state.surplusEvent);
   return state;
 }
+
+test("BE1 refresh uses active consents and only the current sharing recipient", () => {
+  const state = { ...createDemoState("existing"), be1FamilyId: "other-family" };
+  const snapshot: Be1Snapshot = {
+    family: {
+      familyId: "server-family",
+      myRole: "OWNER",
+      pendingInvitation: null,
+      members: [
+        { guardianId: be1GuardianId("A"), displayName: "보호자 A", role: "OWNER", membershipStatus: "ACTIVE" },
+        { guardianId: be1GuardianId("B"), displayName: "보호자 B", role: "INVITED_GUARDIAN", membershipStatus: "ACTIVE" },
+      ],
+    },
+    connections: [{ connectionId: "connection", institutionCode: "MOCK_BANK", institutionName: "모의은행",
+      sector: "BANK", dataTypes: ["BANK_TRANSACTIONS"], status: "CONNECTED" }],
+    consents: [
+      { consentId: "connection", consentType: "MYDATA_CONNECTION", status: "ACTIVE", scope: {} },
+      { consentId: "analysis", consentType: "ANALYSIS", status: "REVOKED", scope: {} },
+      { consentId: "wrong-share", consentType: "FAMILY_SHARE", status: "ACTIVE",
+        scope: { recipientGuardianId: "previous-guardian", level: "DETAIL" } },
+    ],
+  };
+  assert.equal(be1ConsentState("A", snapshot).shareLevel, "NONE");
+  const patch = be1StatePatch(state, "A", snapshot);
+  assert.equal(patch.be1FamilyId, "server-family");
+  assert.equal(patch.invitation?.status, "accepted");
+  assert.deepEqual(patch.family?.A, { connected: true, analysis: false, share: false, shareDetails: false });
+  assert.equal(patch.family?.B.connected, false);
+  assert.deepEqual(be1StatePatch({ ...state, ...patch }, "A", snapshot), {});
+});
 const signal = (baseline: number, amounts: number[]): SurplusEvent => ({
   id: "test-event",
   baseline,

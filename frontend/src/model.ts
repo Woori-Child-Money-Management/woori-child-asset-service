@@ -150,6 +150,8 @@ export const products: Product[] = [
   },
 ];
 export type State = {
+  /** 식별자만 복원하고 현재 가족·동의 상태는 BE1에서 다시 읽어요. */
+  be1FamilyId?: string;
   surplusEvent?: SurplusEvent;
   replanDraft?: ReplanDraft;
   seenSurplusEvents?: string[];
