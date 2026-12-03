@@ -2,6 +2,7 @@ package com.woori.childasset.global.config;
 
 import java.nio.charset.StandardCharsets;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -17,29 +18,33 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 @Profile("local")
 public class LocalDemoDataInitializer implements ApplicationRunner {
-    private final JdbcTemplate jdbc;
-    private final TransactionTemplate transaction;
+    private final ObjectProvider<DataSource> dataSources;
 
-    public LocalDemoDataInitializer(DataSource dataSource) {
-        jdbc = new JdbcTemplate(dataSource);
-        transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+    public LocalDemoDataInitializer(ObjectProvider<DataSource> dataSources) {
+        this.dataSources = dataSources;
     }
 
     @Override
     public void run(ApplicationArguments args) {
+        var dataSource = dataSources.getIfAvailable();
+        if (dataSource == null) {
+            return;
+        }
+        var jdbc = new JdbcTemplate(dataSource);
+        var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         transaction.executeWithoutResult(status -> {
-            execute("07-product-catalog.sql");
-            execute("08-product-catalog-local-id-optional.sql");
-            execute("09-insurance-refund-demo.sql");
-            execute("10-demo-recommendation-setup.sql");
+            execute(jdbc, "07-product-catalog.sql");
+            execute(jdbc, "08-product-catalog-local-id-optional.sql");
+            execute(jdbc, "09-insurance-refund-demo.sql");
+            execute(jdbc, "10-demo-recommendation-setup.sql");
             if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT @demo_setup_ready", Boolean.class))) {
                 throw new IllegalStateException("Local demo catalog, insurance fixtures, or recommendation policy conflict");
             }
-            execute("20-f08-local-goal.sql");
+            execute(jdbc, "20-f08-local-goal.sql");
         });
     }
 
-    private void execute(String filename) {
+    private void execute(JdbcTemplate jdbc, String filename) {
         var resource = new EncodedResource(new ClassPathResource("db/demo/" + filename), StandardCharsets.UTF_8);
         jdbc.execute((ConnectionCallback<Void>) connection -> {
             ScriptUtils.executeSqlScript(connection, resource);
