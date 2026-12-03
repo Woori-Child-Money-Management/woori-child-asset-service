@@ -11,7 +11,7 @@ const validBirth = (birth: string) => {
 };
 
 /** Registration step 3 · 자녀 등록 — name and birthday for every child. */
-export default function ChildInformation({ s, update, go, footer, notify, fail }: FlowProps) {
+export default function ChildInformation({ s, update, go, footer, notify, fail, liveGoal }: FlowProps & { liveGoal?: boolean }) {
   const children: Child[] = s.children.length
     ? s.children
     : [{ id: "child-1", name: s.child.name, birth: s.child.birth }];
@@ -96,12 +96,12 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
       <div className="child-privacy preview-hidden">
         <Icon name="shield" size={18} />
         <p>
-          이 브라우저에만 저장해요.
+          {liveGoal ? "목표 작성안을 저장할 때 시연용 자녀 정보도 함께 전송해요." : "이 브라우저에만 저장해요."}
           <br />
           주민등록번호나 인증서 정보는 필요하지 않아요.
         </p>
       </div>
-      {footer(s.registrationCompleted ? "저장하고 홈으로" : "등록 마치기", () => {
+      {footer(liveGoal ? "목표 설정으로" : s.registrationCompleted ? "저장하고 홈으로" : "등록 마치기", () => {
         if (children.some((c) => !c.name.trim() || !validBirth(c.birth))) {
           fail(
             single
@@ -111,13 +111,18 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
           return;
         }
         const saved = children.map((c) => ({ ...c, name: c.name.trim() }));
-        update({
+        const patch = {
           children: saved,
           childCount: saved.length,
           // Planning screens still work on one child; the first child is the default.
           child: { name: saved[0].name, birth: saved[0].birth, saved: true },
           registrationCompleted: true,
-        });
+        };
+        if (liveGoal) {
+          go("goal", patch);
+          return;
+        }
+        update(patch);
         go("home");
         notify(
           s.registrationCompleted ? "자녀 정보를 저장했어요." : "가족 등록을 마쳤어요. 환영해요!",

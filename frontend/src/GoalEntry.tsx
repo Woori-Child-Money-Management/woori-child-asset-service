@@ -18,7 +18,8 @@ export default function GoalEntry({
   fail,
   footer,
   proceed,
-}: FlowProps & { proceed: () => void }) {
+  liveGoal,
+}: FlowProps & { proceed: () => void; liveGoal?: { saving: boolean; saved: boolean; available: number } }) {
   const goal = s.goal;
   const options = s.planOptions;
   const setOptions = (patch: Partial<State["planOptions"]>) =>
@@ -29,9 +30,9 @@ export default function GoalEntry({
   const design = currentDesign(s);
   const budget = budgetValue(design.budgetInput);
   const basis = analysisBasis(s);
-  const committed = committedMonthly(s);
-  const available = availableMonthly(s);
-  const others = plansOf(s).filter((p) => p.childId && p.childId !== target?.id);
+  const committed = liveGoal ? Math.max(0, basis.surplus - liveGoal.available) : committedMonthly(s);
+  const available = liveGoal?.available ?? availableMonthly(s);
+  const others = liveGoal ? [] : plansOf(s).filter((p) => p.childId && p.childId !== target?.id);
   const needed =
     !options.periodUndecided && goal.months > 0 ? Math.ceil(goal.amount / goal.months) : 0;
   const exceeds = budget > 0 && budget > available;
@@ -130,7 +131,7 @@ export default function GoalEntry({
             type="number"
             inputMode="numeric"
             min={1}
-            max={600}
+            max={liveGoal ? 360 : 600}
             suffix={goal.months > 0 ? `개월 · ${duration(goal.months)}` : "개월"}
             value={goal.months || ""}
             onChange={(e) => update({ goal: { ...goal, months: Number(e.target.value) } }, true)}
@@ -152,13 +153,13 @@ export default function GoalEntry({
               {months / 12}년
             </button>
           ))}
-          <button
+          {!liveGoal && <button
             type="button"
             className={options.periodUndecided ? "active" : ""}
             onClick={() => setOptions({ periodUndecided: !options.periodUndecided })}
           >
             아직 정하지 않았어요
-          </button>
+          </button>}
         </div>
         {options.periodUndecided && (
           <p className="goal-hint">
@@ -253,7 +254,8 @@ export default function GoalEntry({
           </p>
         )}
       </section>
-      {exceeds && (
+      {exceeds && liveGoal && <Notice warning>설정 월예산은 이번 목표에 쓸 수 있는 금액 이하여야 해요.</Notice>}
+      {exceeds && !liveGoal && (
         <Notice warning>
           월 납입액이 이번 목표에 쓸 수 있는 금액보다 {wonAmount(budget - Math.max(0, available))}{" "}
           많아요. 계속하기 전에 매월 부담할 금액을 직접 확인해 주세요.
@@ -269,8 +271,9 @@ export default function GoalEntry({
           </label>
         </Notice>
       )}
+      {liveGoal?.saved && <Notice>목표 작성안을 저장했어요. 상품 추천과 계획 확정은 다음 연동 단계예요.</Notice>}
       {footer(
-        s.survey.completed ? "다음 · 선호도 확인" : "다음 · 선호도 수집",
+        liveGoal ? (liveGoal.saving ? "저장 중…" : "목표 작성안 저장") : s.survey.completed ? "다음 · 선호도 확인" : "다음 · 선호도 수집",
         () => {
           if (
             !goal.name.trim() ||
@@ -285,8 +288,8 @@ export default function GoalEntry({
           }
           proceed();
         },
-        false,
-        "신규 납입 기준이에요. 서비스 이용 전에 모아둔 자금은 더하지 않아요. 다음 단계에서 우리 가족의 선호도와 투자유형을 확인해요.",
+        liveGoal ? liveGoal.saving || liveGoal.saved || exceeds || budget < 10_000 : false,
+        liveGoal ? "확정된 월 여유액을 기준으로 작성안을 저장해요." : "신규 납입 기준이에요. 서비스 이용 전에 모아둔 자금은 더하지 않아요. 다음 단계에서 우리 가족의 선호도와 투자유형을 확인해요.",
       )}
     </>
   );

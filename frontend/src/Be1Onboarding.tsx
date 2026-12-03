@@ -3,6 +3,7 @@ import { be1ConsentState } from "./be1-state";
 import { ConsentGroup, ConsentRow, Notice, Switcher } from "./components";
 import { initialState, otherParent, type Screen, type State } from "./model";
 import { be1Api, Be1ApiError, type Be1Snapshot, type ShareLevel } from "./services";
+import { be2Enabled } from "./be2-api";
 import type { FlowProps } from "./Registration";
 
 type Props = FlowProps & {
@@ -266,7 +267,7 @@ export default function Be1Onboarding({ s, update, go, footer, fail, notify, con
         <button type="button" className="invite-later" onClick={() => go("invite")}>가족 초대 확인</button>
         {ready && footer(s.confirmedAnalysis && connectionReturn !== "family" ? "하던 작업으로 돌아가기" : "가구 재무 분석으로",
           () => go(s.confirmedAnalysis && connectionReturn !== "family" ? connectionReturn : "household-analysis"),
-          false, "가구 재무 분석 이후에는 시연용 계산을 사용해요.")}
+          false, be2Enabled() ? "동의한 시연용 금융정보를 분석해요." : "가구 재무 분석 이후에는 시연용 계산을 사용해요.")}
       </>
     );
   }

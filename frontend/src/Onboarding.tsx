@@ -47,6 +47,7 @@ type Props = {
   mode: AnalysisMode;
   setMode: (m: AnalysisMode) => void;
   connectionReturn: Screen;
+  liveGoal?: { saving: boolean; saved: boolean; available: number };
 };
 export default function Onboarding({
   s,
@@ -59,6 +60,7 @@ export default function Onboarding({
   mode,
   setMode,
   connectionReturn,
+  liveGoal,
 }: Props) {
   const [shareFallback, setShareFallback] = useState(false);
   const [connecting, setConnecting] = useState(false);
@@ -150,7 +152,7 @@ export default function Onboarding({
     return <ChildCount s={s} update={update} go={go} footer={footer} notify={notify} fail={fail} />;
   if (s.screen === "child")
     return (
-      <ChildInformation s={s} update={update} go={go} footer={footer} notify={notify} fail={fail} />
+      <ChildInformation s={s} update={update} go={go} footer={footer} notify={notify} fail={fail} liveGoal={!!liveGoal} />
     );
   if (s.screen === "family")
     return (
@@ -437,6 +439,7 @@ export default function Onboarding({
         notify={notify}
         fail={fail}
         proceed={analyze}
+        liveGoal={liveGoal}
       />
     );
   return null;

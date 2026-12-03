@@ -15,6 +15,8 @@ import { createDemoState } from "./demo";
 import { be1Enabled, mockApi, type AnalysisMode, type Be1Snapshot } from "./services";
 import { be1StatePatch } from "./be1-state";
 import Be1Onboarding from "./Be1Onboarding";
+import Be2HouseholdAnalysis from "./Be2HouseholdAnalysis";
+import { be2Api, be2Enabled, type Be2Analysis, type Be2GoalDraft } from "./be2-api";
 import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import Home from "./Home";
@@ -30,7 +32,7 @@ import {
   targetChildId,
   upsertPlan,
 } from "./household-plans";
-import { budgetIssue } from "./plan-calculations";
+import { budgetIssue, budgetValue, currentDesign } from "./plan-calculations";
 import SurveyFlow, { surveyScreens } from "./SurveyFlow";
 
 const titles: Record<Screen, string> = {
@@ -133,6 +135,10 @@ export default function App() {
   const [demoOpen, setDemoOpen] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
   const [connectionReturn, setConnectionReturn] = useState<Screen>("family");
+  const [be2AnalysisId, setBe2AnalysisId] = useState<{ scope: string; id: string }>();
+  const [goalSaving, setGoalSaving] = useState(false);
+  const [goalDrafts, setGoalDrafts] = useState<Record<string, { result: Be2GoalDraft; signature: string }>>({});
+  const goalAttempt = useRef<{ signature: string; key: string } | undefined>(undefined);
   const savingRef = useRef(false),
     requestId = useRef(0);
   const navigation = useRef<Screen[]>([]);
@@ -147,9 +153,11 @@ export default function App() {
     });
   }, []);
   const useLiveBe1 = be1Enabled();
+  const useLiveBe2 = be2Enabled() && !!s.be1FamilyId;
+  const be2Scope = `${s.be1FamilyId}:${s.parent}`;
   const isBe1Screen = useLiveBe1 && ["invite", "connect", "family"].includes(screen);
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
-  const go = (requested: Screen, patch?: Partial<State>) => {
+  const go = (requested: Screen, patch?: Partial<State>, freshBe2 = false) => {
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
@@ -159,7 +167,7 @@ export default function App() {
     if (gated && !canAnalyzeParent(view, view.parent)) {
       next = view.registrationCompleted ? "family" : "connect";
       notify("마이데이터 연결과 분석 동의를 먼저 해주세요.");
-    } else if (gated && !analysisConfirmed(view)) {
+    } else if (gated && (!analysisConfirmed(view) || (useLiveBe2 && !freshBe2 && be2AnalysisId?.scope !== be2Scope))) {
       next = "household-analysis";
       notify("가구 재무 분석을 먼저 확정해 주세요.");
     }
@@ -331,6 +339,69 @@ export default function App() {
     // 추천 전 고객 선호도 수집: 가족당 한 번, 이미 했으면 결과를 확인하고 재사용해요.
     go(s.survey.completed ? "survey-result" : "survey-intro");
   };
+  function continueFromBe2(analysis: Be2Analysis) {
+    setBe2AnalysisId({ scope: be2Scope, id: analysis.analysisId });
+    go(s.registrationCompleted ? "goal" : "child-count", { confirmedAnalysis: {
+      status: "CONFIRMED",
+      confirmedAt: analysis.confirmedAt,
+      version: (s.confirmedAnalysis?.version ?? 0) + 1,
+      included: [s.parent],
+      assets: 0,
+      income: analysis.monthlyAvgIncomeKrw,
+      expenses: analysis.monthlyAvgFixedExpenseKrw,
+      surplus: analysis.monthlyAvailableKrw,
+    } }, true);
+  }
+  const goalChild = s.children.find((child) => child.id === targetChildId(s));
+  const goalDraftKey = `${be2Scope}:${goalChild?.id}`;
+  const goalInput = {
+    child: { displayName: goalChild?.name ?? "", birthDate: goalChild?.birth ?? "" },
+    goal: {
+      goalName: s.goal.name.trim(),
+      targetAmountKrw: s.goal.amount,
+      durationMonths: s.goal.months,
+      monthlyBudgetKrw: budgetValue(currentDesign(s).budgetInput),
+    },
+  };
+  const goalSignature = JSON.stringify(goalInput);
+  const currentGoalDraft = goalDrafts[goalDraftKey];
+  const savedBe2Goal = currentGoalDraft?.signature === goalSignature
+    && currentGoalDraft?.result.confirmedAnalysisId === be2AnalysisId?.id;
+  async function saveBe2Goal() {
+    if (goalSaving || !s.be1FamilyId || !goalChild) return;
+    if (be2AnalysisId?.scope !== be2Scope || !s.confirmedAnalysis) {
+      go("household-analysis");
+      return;
+    }
+    const target = goalInput.goal;
+    const limit = Math.min(s.confirmedAnalysis.surplus, currentGoalDraft?.result.budget.remainingKrw ?? Infinity);
+    if (!Number.isSafeInteger(target.monthlyBudgetKrw) || target.monthlyBudgetKrw < 10_000
+        || target.monthlyBudgetKrw > limit || target.monthlyBudgetKrw > 100_000_000) {
+      setError(`설정 월예산은 1만 원 이상이고 이번 목표에 쓸 수 있는 금액(${money(Math.max(0, limit))}) 이하여야 해요.`);
+      return;
+    }
+    if ([...target.goalName].length > 30 || target.targetAmountKrw < 10_000
+        || target.targetAmountKrw > 1_000_000_000 || target.durationMonths > 360) {
+      setError("목표 이름은 30자 이하, 목표금액은 1만~10억 원, 목표기간은 1~360개월로 입력해 주세요.");
+      return;
+    }
+    setGoalSaving(true);
+    setError("");
+    try {
+      const signature = JSON.stringify([goalDraftKey, goalSignature, be2AnalysisId.id]);
+      if (goalAttempt.current?.signature !== signature) {
+        goalAttempt.current = { signature, key: crypto.randomUUID() };
+      }
+      const result = currentGoalDraft
+        ? await be2Api.editGoal(s.parent, s.be1FamilyId, currentGoalDraft.result, goalInput)
+        : await be2Api.createGoal(s.parent, s.be1FamilyId, goalInput, goalAttempt.current.key);
+      setGoalDrafts((previous) => ({ ...previous, [goalDraftKey]: { result, signature: goalSignature } }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "목표 작성안을 저장하지 못했어요.");
+    } finally {
+      setGoalSaving(false);
+    }
+  }
   const save = async () => {
     if (savingRef.current || !s.draftPortfolio) return;
     if (!validPortfolio(s, s.draftPortfolio)) {
@@ -534,7 +605,9 @@ export default function App() {
         )}
         {screen === "home" && <Home {...props} />}
         {(surveyScreens as readonly Screen[]).includes(screen) && <SurveyFlow {...props} />}
-        {screen === "household-analysis" && <HouseholdAnalysis {...props} />}
+        {screen === "household-analysis" && (useLiveBe2 && s.be1FamilyId
+          ? <Be2HouseholdAnalysis key={be2Scope} family={s.be1FamilyId} actor={s.parent} onContinue={continueFromBe2} />
+          : <HouseholdAnalysis {...props} />)}
         {["surplus-proposal", "replan-compare", "replan-products", "replan-complete"].includes(
           screen,
         ) && <ReplanFlow {...props} save={saveReplan} saving={saving} />}
@@ -543,7 +616,12 @@ export default function App() {
         {!isBe1Screen && onboardingScreens.includes(screen) && !["home", "start"].includes(screen) && (
           <Onboarding
             {...props}
-            analyze={beginAnalysis}
+            analyze={useLiveBe2 ? () => void saveBe2Goal() : beginAnalysis}
+            liveGoal={useLiveBe2 ? {
+              saving: goalSaving,
+              saved: !!savedBe2Goal,
+              available: Math.min(s.confirmedAnalysis?.surplus ?? 0, currentGoalDraft?.result.budget.remainingKrw ?? Infinity),
+            } : undefined}
             mode={mode}
             setMode={setMode}
             connectionReturn={connectionReturn}

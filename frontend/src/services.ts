@@ -80,14 +80,18 @@ export class Be1ApiError extends Error {
   }
 }
 
-async function request<T>(parent: Parent, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function request<T>(
+  parent: Parent, path: string, body?: unknown, signal?: AbortSignal,
+  write?: { method: "POST" | "PATCH"; key?: string },
+): Promise<T> {
   if (!be1Enabled()) throw new Be1ApiError("LOCAL_ONLY", "로컬 BE1 연동 환경에서 실행해 주세요.");
   const headers = new Headers({ "X-Demo-Guardian-Id": guardians[parent].id });
   if (body !== undefined) headers.set("Content-Type", "application/json");
+  if (write?.key) headers.set("Idempotency-Key", write.key);
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
-      method: body === undefined ? "GET" : "POST",
+      method: write?.method ?? (body === undefined ? "GET" : "POST"),
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,

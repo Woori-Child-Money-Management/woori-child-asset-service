@@ -23,6 +23,10 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
     private final Map<UUID, State> families = new HashMap<>();
     private final Consumer<InitialSave> afterInitialWrite;
 
+    InMemoryGoals() {
+        this.afterInitialWrite = ignored -> {};
+    }
+
     InMemoryGoals(UUID seedFamily, ChildSummary seedChild) {
         this(seedFamily, seedChild, ignored -> {});
     }
