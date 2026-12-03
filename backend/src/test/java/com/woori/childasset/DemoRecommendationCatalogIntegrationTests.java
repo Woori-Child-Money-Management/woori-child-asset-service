@@ -53,6 +53,7 @@ import com.woori.childasset.portfolio.product.application.ProductSnapshot;
 import com.woori.childasset.portfolio.recommendation.application.RecommendationSource;
 import com.woori.childasset.portfolio.recommendation.application.RecommendationService;
 import com.woori.childasset.portfolio.recommendation.application.RecommendationResult.Status;
+import com.woori.childasset.portfolio.recommendation.application.RecommendationResult;
 import java.time.Clock;
 import java.time.Instant;
 import java.math.BigDecimal;
@@ -91,6 +92,7 @@ class DemoRecommendationCatalogIntegrationTests {
     private static final String POLICY_VERSION = "f08-demo-v5.2-v1";
     private static final String RUN_PATH = "/api/v1/goals/{goalId}/recommendations";
     private static final String READ_PATH = "/api/v1/recommendations/{runId}";
+    private static final String SIMULATE_PATH = "/api/v1/goals/{goalId}/simulations";
     private static final UUID DEMO_ACTOR = UUID.fromString("c8130800-0e76-4cc9-8be3-000000000001");
     private static final UUID DEMO_FAMILY = UUID.fromString("c8130800-0e76-4cc9-8be3-000000000002");
     private static final UUID DEMO_GOAL = UUID.fromString("c8130800-0e76-4cc9-8be3-000000000004");
@@ -216,6 +218,106 @@ class DemoRecommendationCatalogIntegrationTests {
                 .andExpect(jsonPath("$.details.field").value("monthlyBudgetKrw"));
     }
 
+    @Test
+    void previewsAndStoresAllFiveItemsFromOneOfTheTopThreeRecommendations() throws Exception {
+        allowDemoRecommendation();
+        var run = recommendations.run(DEMO_ACTOR, DEMO_GOAL, 1_000_000, new SavingsPreference(SavingsMode.FLEXIBLE, 12), DEMO);
+        assertThat(run.topPortfolios()).hasSizeLessThanOrEqualTo(3);
+        var candidate = run.topPortfolios().getFirst();
+        assertThat(candidate.items()).hasSize(5);
+        var body = json.createObjectNode().put("runId", run.runId().toString())
+                .put("sourceCandidateId", candidate.candidateId().toString()).put("monthlyBudgetKrw", 1_000_000)
+                .put("clientRevision", 7);
+        var rows = body.putArray("items");
+        for (var item : candidate.items()) {
+            var row = draftRow(item, item.monthlyAmountKrw());
+            if (item.assetClass() == CASH) {
+                row.put("monthlyAmountKrw", item.monthlyAmountKrw() - 10_000);
+                row.put("paymentMonths", item.paymentMonths() - 1);
+            }
+            rows.add(row);
+        }
+        var result = mvc.perform(post(SIMULATE_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("VALID"))
+                .andExpect(jsonPath("$.data.canConfirm").value(true))
+                .andExpect(jsonPath("$.data.items.length()").value(5))
+                .andExpect(jsonPath("$.data.validAllocatedKrw").value(990000))
+                .andExpect(jsonPath("$.data.unallocatedKrw").value(10000))
+                .andExpect(jsonPath("$.data.clientRevision").value(7))
+                .andReturn();
+        var simulationId = json.readTree(result.getResponse().getContentAsByteArray())
+                .path("data").path("simulationId").asText();
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM plan_simulations WHERE id = ? AND candidate_id = ? AND run_id = ?
+                AND status = 'VALID' AND can_confirm = 1 AND allocated_krw = 990000
+                """, Integer.class, simulationId, candidate.candidateId().toString(), run.runId().toString())).isOne();
+
+        rows.add(draftRow(candidate.items().getFirst(), 1));
+        mvc.perform(post(SIMULATE_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.field").value("items"));
+    }
+
+    @Test
+    void storesInvalidPreviewWithoutAnExpectedAmountAndBlocksCallersWithoutEditPermission() throws Exception {
+        allowDemoRecommendation();
+        var run = recommendations.run(DEMO_ACTOR, DEMO_GOAL, 1_000_000, new SavingsPreference(SavingsMode.FLEXIBLE, 12), DEMO);
+        var candidate = run.topPortfolios().getFirst();
+        var body = json.createObjectNode().put("runId", run.runId().toString())
+                .put("sourceCandidateId", candidate.candidateId().toString()).put("monthlyBudgetKrw", 1_000_000);
+        var rows = body.putArray("items");
+        for (var item : candidate.items()) {
+            long edited = item.assetClass() == CASH ? item.monthlyAmountKrw() + 20_000 : item.monthlyAmountKrw();
+            var row = draftRow(item, edited);
+            if (item.assetClass() == INSURANCE) {
+                row.put("paymentMonths", item.paymentMonths() - 1);
+            }
+            rows.add(row);
+        }
+        var response = mvc.perform(post(SIMULATE_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("INVALID"))
+                .andExpect(jsonPath("$.data.canConfirm").value(false))
+                .andExpect(jsonPath("$.data.isPartialPreview").value(true))
+                .andExpect(jsonPath("$.data.overBudgetKrw").value(20000))
+                .andReturn();
+        var payload = json.readTree(response.getResponse().getContentAsByteArray()).path("data");
+        assertThat(payload.path("expectedAmountKrw").isNull()).isTrue();
+        assertThat(payload.path("previewExpectedAmountKrw").asLong()).isPositive();
+        assertThat(payload.path("violations").toString()).contains("BUDGET_EXCEEDED", "INS_REFUND");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM plan_simulations WHERE id = ? AND expected_amount_krw IS NULL",
+                Integer.class, payload.path("simulationId").asText())).isOne();
+
+        when(recommendationSource.canEdit(DEMO_ACTOR, DEMO_FAMILY, DEMO_GOAL, DEMO_ANALYSIS)).thenReturn(false);
+        mvc.perform(post(SIMULATE_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isForbidden());
+
+        when(recommendationSource.canEdit(DEMO_ACTOR, DEMO_FAMILY, DEMO_GOAL, DEMO_ANALYSIS)).thenReturn(true);
+        rows.removeAll();
+        rows.add(draftRow(candidate.items().getFirst(), 10_000).put("optionCode", "OPTION-OUTSIDE-CANDIDATE"));
+        mvc.perform(post(SIMULATE_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("INVALID"))
+                .andExpect(jsonPath("$.data.violations[0].code").value("OPTION_OUTSIDE_CANDIDATE"));
+
+        when(recommendationClock.instant()).thenReturn(NOW.plusSeconds(86_400));
+        mvc.perform(post(SIMULATE_PATH, DEMO_GOAL).principal(DEMO_ACTOR::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_CONTEXT"));
+    }
+
+    private tools.jackson.databind.node.ObjectNode draftRow(RecommendationResult.ForecastItem item, long amount) {
+        return json.createObjectNode().put("productId", item.productId().toString()).put("optionCode", item.optionCode())
+                .put("monthlyAmountKrw", amount).put("paymentMonths", item.paymentMonths());
+    }
+
     private void allowDemoRecommendation(long householdAvailableKrw) {
         var month = YearMonth.from(DEMO_DATE).minusMonths(1);
         var policy = UUID.fromString(jdbc.queryForObject(
@@ -240,6 +342,7 @@ class DemoRecommendationCatalogIntegrationTests {
                             ProductEvaluationResult.FutureCashflow.UNAVAILABLE));
         });
         when(recommendationSource.canRead(DEMO_ACTOR, DEMO_FAMILY, DEMO_GOAL, DEMO_ANALYSIS)).thenReturn(true);
+        when(recommendationSource.canEdit(DEMO_ACTOR, DEMO_FAMILY, DEMO_GOAL, DEMO_ANALYSIS)).thenReturn(true);
     }
 
     @Test

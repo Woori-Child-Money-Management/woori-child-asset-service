@@ -11,5 +11,10 @@ public interface RecommendationSource {
     /** Checks current membership, consent, sharing and access to the specified goal and analysis. */
     boolean canRead(UUID actorId, UUID familyId, UUID goalId, UUID confirmedAnalysisId);
 
+    /** A05 additionally requires authority to edit the family's portfolio. */
+    default boolean canEdit(UUID actorId, UUID familyId, UUID goalId, UUID confirmedAnalysisId) {
+        return false;
+    }
+
     record RequestContext(Inputs context, VerifiedFacts verifiedFacts) {}
 }

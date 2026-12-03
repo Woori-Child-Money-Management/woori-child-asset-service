@@ -73,6 +73,61 @@ public class ProductEvaluationService {
 
     public record SavingsPreference(SavingsMode mode, int termMonths) {}
 
+    public record AdjustmentInput(UUID productId, UUID optionId, AssetClass assetClass,
+                                  EffectiveProductConditions conditions, int contractMonths,
+                                  long monthlyKrw, int paymentMonths) {}
+
+    public record AdjustmentForecast(ProductForecastCalculator.Outcome outcome, ProductSnapshot.RefundQuote refundQuote) {}
+
+    public AdjustmentForecast forecastAdjustment(RecommendationContext context, AllocationResult.RiskAmounts limits,
+                                                 Mode mode, VerifiedFacts facts, AdjustmentInput edited) {
+        try {
+            var product = (mode == Mode.DEMO ? catalog.findForDemoReview(edited.productId())
+                    : catalog.findForActualRecommendation(edited.productId()))
+                    .filter(value -> context.catalog().version().equals(value.catalogVersion())
+                            && edited.assetClass().name().equals(value.assetClass()))
+                    .orElseThrow(() -> new Excluded("PRODUCT_UNAVAILABLE"));
+            var option = product.options().stream().filter(value -> edited.optionId().equals(value.optionId())).findFirst()
+                    .orElseThrow(() -> new Excluded("OPTION_UNAVAILABLE"));
+            var current = resolver.resolve(product, option, mode, context.businessDate());
+            boolean insurance = edited.assetClass() == AssetClass.INSURANCE;
+            boolean fixture = insurance && mode == Mode.DEMO && product.refundQuotes().stream()
+                    .anyMatch(quote -> option.optionId().equals(quote.optionId()) && resolver.permitsFixture(product, quote));
+            require("ACTIVE".equals(product.status()) && ("ACTIVE".equals(option.status()) || fixture), "INACTIVE_OPTION");
+            require(justTrue(current, "sale_available") && (mode == Mode.DEMO || product.sourceVerified()), "SALE_UNAVAILABLE");
+            Integer applicantAge = age(context);
+            verifyEligibility(current, product, option, facts, applicantAge, fixture);
+            var snapshot = edited.conditions();
+            int payments = edited.paymentMonths();
+            require(payments > 0 && payments <= context.target().remainingMonths(), "TERM_EXCEEDS_TARGET");
+            require(allowedAmount(snapshot, edited.monthlyKrw(), payments) == edited.monthlyKrw()
+                    && allowedAmount(current, edited.monthlyKrw(), payments) == edited.monthlyKrw(), "AMOUNT_OUT_OF_RANGE");
+            int months = insurance ? edited.contractMonths() : payments;
+            if (!insurance) {
+                validateEditedTerm(snapshot, months);
+                validateEditedTerm(current, months);
+            }
+            var refund = insurance ? insurance(context, limits, facts, mode, product, option, current,
+                    edited.monthlyKrw(), applicantAge, months, payments) : null;
+            var quote = refund == null ? null : refund.quote();
+            return new AdjustmentForecast(calculator.calculate(new ProductForecastCalculator.Input(option.optionId(),
+                    edited.assetClass(), edited.monthlyKrw(), context.businessDate(), context.target().targetDate(),
+                    months, snapshot, quote)), quote);
+        } catch (Excluded excluded) {
+            return new AdjustmentForecast(new ProductForecastCalculator.Unavailable(excluded.getMessage()), null);
+        }
+    }
+
+    private static void validateEditedTerm(EffectiveProductConditions conditions, int months) {
+        if (conditions.field("term_months").state() == NOT_APPLICABLE) {
+            return;
+        }
+        int fixed = positiveInt(conditions, "term_months");
+        int minimum = conditions.value("min_term_months") == null ? fixed : positiveInt(conditions, "min_term_months");
+        int maximum = conditions.value("max_term_months") == null ? fixed : positiveInt(conditions, "max_term_months");
+        require(months >= minimum && months <= maximum, "TERM_OUT_OF_RANGE");
+    }
+
     public ProductEvaluationResult evaluateForRecommendation(RecommendationContext context, AllocationResult allocation,
                                                             Mode mode, VerifiedFacts facts, SavingsPreference savings,
                                                             boolean includeInsurance) {
@@ -194,7 +249,7 @@ public class ProductEvaluationService {
                     && justTrue(conditions, "installment_available"), "FUND_DATA");
             riskGrade = grade;
         }
-        var refund = insurance ? insurance(ctx, allocation, facts, mode, product, option, conditions,
+        var refund = insurance ? insurance(ctx, allocation.riskCapAmountsKrw(), facts, mode, product, option, conditions,
                 applicable, age, months, paymentMonths) : null;
         var stability = stability(conditions, riskGrade, refund);
         var flexibility = flexibility(conditions);
@@ -302,7 +357,7 @@ public class ProductEvaluationService {
         };
     }
 
-    private InsuranceRefundEvaluation insurance(RecommendationContext ctx, AllocationResult allocation,
+    private InsuranceRefundEvaluation insurance(RecommendationContext ctx, AllocationResult.RiskAmounts limits,
                                                 VerifiedFacts facts, Mode mode, ProductSnapshot product, Option option,
                                                 EffectiveProductConditions c, long amount, Integer age,
                                                 int term, int payments) {
@@ -324,7 +379,7 @@ public class ProductEvaluationService {
         } catch (ArithmeticException overflow) {
             throw new Excluded("INS_CASHFLOW");
         }
-        require(amount <= householdCapacity && amount <= allocation.riskCapAmountsKrw().insuranceKrw(), "INS_CASHFLOW");
+        require(amount <= householdCapacity && amount <= limits.insuranceKrw(), "INS_CASHFLOW");
         require(age != null, "INS_ELIGIBILITY");
 
         for (var quote : product.refundQuotes()) {

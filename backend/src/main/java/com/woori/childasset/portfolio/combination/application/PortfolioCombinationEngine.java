@@ -196,7 +196,7 @@ public class PortfolioCombinationEngine {
                 ? ExclusionReason.RISK_LIMIT_EXCEEDED : null;
     }
 
-    private static BudgetComparison checkHouseholdBudget(@Nullable HouseholdBudget budget,
+    public static BudgetComparison checkHouseholdBudget(@Nullable HouseholdBudget budget,
                                                          BudgetComparison contextBudgetCheck, long monthly) {
         if (contextBudgetCheck == UNAVAILABLE || budget == null || budget.basis() != BEFORE_SERVICE_PAYMENTS
                 || budget.availableKrw() == null || budget.otherConfirmedPaymentsKrw() == null
