@@ -4,7 +4,7 @@ import java.security.Principal;
 import java.util.Map;
 import java.util.UUID;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,7 +30,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @RestController
-@ConditionalOnProperty(name = "household-finance.goal.enabled", havingValue = "true")
+@ConditionalOnExpression("${household-finance.goal.enabled:false} || ${household-finance.goal.jdbc-enabled:false}")
 public class InitialPlanController {
     public static final String PATH = "/api/v1/families/{familyId}/initial-plans";
     public static final String DRAFT_PATH = PATH + "/{compositionRef}";

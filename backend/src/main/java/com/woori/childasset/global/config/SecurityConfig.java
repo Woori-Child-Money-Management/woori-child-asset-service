@@ -23,7 +23,9 @@ import com.woori.childasset.global.security.DemoGuardianHeaderFilter;
 import com.woori.childasset.global.web.ErrorResponse;
 import com.woori.childasset.global.web.TraceIdFilter;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisController;
+import com.woori.childasset.householdfinance.dashboard.DashboardController;
 import com.woori.childasset.householdfinance.goal.ChildController;
+import com.woori.childasset.householdfinance.goal.InitialPlanController;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -56,7 +58,12 @@ public class SecurityConfig {
                                 FinanceAnalysisController.LATEST_CONFIRMED_PATH, ChildController.PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, FinanceAnalysisController.PATH,
                                 FinanceAnalysisController.TRANSFER_RELEASE_PATH,
-                                FinanceAnalysisController.CONFIRM_PATH).authenticated()
+                                FinanceAnalysisController.CONFIRM_PATH, InitialPlanController.PATH).authenticated()
+                        .requestMatchers(HttpMethod.GET, InitialPlanController.DRAFT_PATH,
+                                InitialPlanController.ACTIVE_GOAL_PATH, DashboardController.PATH,
+                                DashboardController.DETAIL_PATH).authenticated()
+                        .requestMatchers(HttpMethod.PATCH, InitialPlanController.DRAFT_PATH).authenticated()
+                        .requestMatchers(HttpMethod.DELETE, InitialPlanController.GOAL_PATH).authenticated()
                         .requestMatchers(BE1_PATHS).authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions

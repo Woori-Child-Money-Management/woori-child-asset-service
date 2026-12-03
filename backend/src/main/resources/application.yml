@@ -28,6 +28,10 @@ household-finance:
     jdbc-enabled: ${BE2_ANALYSIS_ENABLED:false}
   children:
     jdbc-enabled: ${BE2_ANALYSIS_ENABLED:false}
+  goal:
+    jdbc-enabled: ${BE2_GOAL_ENABLED:false}
+  dashboard:
+    jdbc-enabled: ${BE2_DASHBOARD_ENABLED:false}
 be1:
   consent:
     policy-versions:

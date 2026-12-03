@@ -49,7 +49,17 @@ public interface GoalStore {
 
     record CreateReplay(Create request, InitialPlan.Draft result) {}
     record ActiveGoal(UUID goalId, UUID childId, UUID planId) {}
-    record StoredGoal(InitialSave input, UUID planId, Instant deactivatedAt) {
+    record StoredGoal(UUID goalId, UUID childId, String goalName, long targetAmountKrw, LocalDate targetDate,
+                      long monthlyBudgetKrw, UUID planId, Instant deactivatedAt) {
+        public StoredGoal(InitialSave input, UUID planId, Instant deactivatedAt) {
+            this(input.goalId(), input.child().childId(), input.target().goalName(), input.target().targetAmountKrw(),
+                    input.targetDate(), input.target().monthlyBudgetKrw(), planId, deactivatedAt);
+        }
+
+        public StoredGoal deactivated(Instant at) {
+            return new StoredGoal(goalId, childId, goalName, targetAmountKrw, targetDate, monthlyBudgetKrw, planId, at);
+        }
+
         boolean active() {
             return deactivatedAt == null;
         }

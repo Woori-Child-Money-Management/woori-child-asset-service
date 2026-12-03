@@ -232,11 +232,10 @@ public final class InitialPlanService {
             GoalDetails result = new GoalDetails(null, null);
             if (active.isPresent()) {
                 var goal = active.get();
-                var input = goal.input();
-                var plan = requireCurrentPlan(family, input.goalId(), goal.planId());
-                var summary = new GoalSummary(input.goalId(), childId, input.target().goalName(),
-                        input.target().targetAmountKrw(), input.targetDate(), input.target().monthlyBudgetKrw(),
-                        "ACTIVE", LocalDate.now(clock).isAfter(input.targetDate()));
+                var plan = requireCurrentPlan(family, goal.goalId(), goal.planId());
+                var summary = new GoalSummary(goal.goalId(), childId, goal.goalName(),
+                        goal.targetAmountKrw(), goal.targetDate(), goal.monthlyBudgetKrw(),
+                        "ACTIVE", LocalDate.now(clock).isAfter(goal.targetDate()));
                 result = new GoalDetails(summary, new PlanSummary(plan.planId(), plan.revision(), contributionOf(plan)));
             }
             requireCurrentAnalysis(actor, family, analysis.analysisId(), false);
@@ -288,7 +287,7 @@ public final class InitialPlanService {
 
     private CurrentPlan requireCurrentPlan(UUID family, UUID goal, UUID planId) {
         var plan = plans.find(family, goal).orElseThrow(() -> new GoalFailure(DATA_CONFLICT));
-        if (!planId.equals(plan.planId()) || plan.revision() < 1) {
+        if (planId == null || !planId.equals(plan.planId()) || plan.revision() < 1) {
             throw new GoalFailure(DATA_CONFLICT);
         }
         return plan;
