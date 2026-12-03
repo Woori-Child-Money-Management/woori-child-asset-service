@@ -61,33 +61,37 @@ class LocalModelIntegrationTest {
         inputs.givenBalance(2720000);
         Plan plan = inputs.plan;
         UUID family = UUID.randomUUID(), parent = UUID.randomUUID(), second = UUID.randomUUID();
+        var data = new PlanReviewTestData(db);
+        UUID baselineId = UUID.randomUUID();
+        data.baseline(family, baselineId, 500000, parent, second);
+        data.initialPlan(family, plan.withBudget(500000));
         when(permissions.currentApprovers(family, plan.childId()))
                 .thenReturn(Set.of(parent, second));
         when(planning.current(family, plan.childId())).thenReturn(plan.withBudget(500000));
         when(planning.conditions(plan)).thenAnswer(inv -> inputs.partner.conditions(plan));
         when(planning.compare(eq(plan), anyMap()))
-                .thenAnswer(inv -> inputs.partner.compare(plan, inv.getArgument(1)));
-        db.execute(
-                "CREATE TABLE IF NOT EXISTS test_partner_plans (id CHAR(36) PRIMARY KEY,"
-                    + " revision_no INT)");
-        db.update("INSERT INTO test_partner_plans VALUES(?,1)", plan.planId().toString());
+                .thenAnswer(inv -> {
+                    var result = inputs.partner.compare(plan, inv.getArgument(1));
+                    result.ifPresent(comparison ->
+                            data.comparison(comparison.simulationId(), plan, comparison.proposed().monthlyKrw()));
+                    return result;
+                });
         when(planning.apply(eq(family), eq(plan.withBudget(500000)), any(), anySet()))
-                .thenAnswer(
-                        inv -> {
-                            assertThat(
-                                            db.update(
-                                                    "UPDATE test_partner_plans SET revision_no=2"
-                                                        + " WHERE id=? AND revision_no=1",
-                                                    plan.planId().toString()))
-                                    .isOne();
-                            return 2;
-                        });
+                .thenAnswer(invocation -> {
+                    Compared selected = invocation.getArgument(2);
+                    assertThat(db.update("""
+                            UPDATE plan_revisions SET is_current=FALSE,current_plan_key=NULL
+                            WHERE plan_id=? AND revision_no=? AND is_current=TRUE
+                            """, plan.planId().toString(), plan.revisionNo())).isOne();
+                    data.revision(plan, selected.simulationId(), 2, selected.proposed().monthlyKrw(), true);
+                    return 2;
+                });
         var march = YearMonth.of(2026, 3);
         var signal =
                 new ChangeNotificationService.ConfirmedMonth(
                         family,
                         "scope",
-                        UUID.randomUUID(),
+                        baselineId,
                         new Baseline(march.minusMonths(3), 500000),
                         march,
                         true);

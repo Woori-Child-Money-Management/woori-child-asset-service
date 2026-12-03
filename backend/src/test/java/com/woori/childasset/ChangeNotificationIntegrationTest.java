@@ -47,6 +47,7 @@ class ChangeNotificationIntegrationTest {
     void clearTestTables() {
         db.update("DELETE FROM push_deliveries");
         db.update("DELETE FROM review_events");
+        new PlanReviewTestData(db).baseline(familyId, analysisId, 600000, UUID.randomUUID());
     }
 
     private ConfirmedMonth signal(int offset) {

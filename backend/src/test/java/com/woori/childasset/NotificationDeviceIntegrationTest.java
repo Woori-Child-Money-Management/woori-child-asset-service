@@ -29,13 +29,16 @@ class NotificationDeviceIntegrationTest {
     @MockitoBean JwtDecoder be1Decoder;
     @MockitoBean NotificationDevices.Recipients recipients;
     UUID owner=UUID.randomUUID(), other=UUID.randomUUID(), device=UUID.randomUUID(), family=UUID.randomUUID();
+    final UUID baselineId = UUID.randomUUID();
     String path="/api/v1/me/notification-devices/"+device;
     String token=UUID.randomUUID().toString();
 
     @BeforeEach void identities() {
-        for (var id : List.of(owner,other))
+        new PlanReviewTestData(db).baseline(family, baselineId, 500000, owner, other);
+        for (var id : List.of(owner, other)) {
             when(be1Decoder.decode(id.toString())).thenReturn(Jwt.withTokenValue(id.toString())
-                    .header("alg","HS256").subject(id.toString()).build());
+                    .header("alg", "HS256").subject(id.toString()).build());
+        }
         when(recipients.eligibleGuardians(family,"scope")).thenReturn(Set.of(owner));
     }
 
@@ -55,6 +58,8 @@ class NotificationDeviceIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.deviceId").value(device.toString()))
                 .andExpect(jsonPath("$.data.registeredAt").isString()).andReturn().getResponse().getContentAsString();
         assertThat(first).doesNotContain(token);
+        assertThat(db.queryForObject("SELECT platform FROM notification_devices WHERE id=? AND user_id=?",
+                String.class, device.toString(), owner.toString())).isEqualTo("ANDROID");
         mvc.perform(registration(path,token).header("Authorization","Bearer "+owner))
                 .andExpect(content().string(first));
         mvc.perform(registration(path,"foreign").header("Authorization","Bearer "+other)).andExpect(status().isForbidden());
@@ -68,7 +73,7 @@ class NotificationDeviceIntegrationTest {
         db.update("""
                 INSERT INTO review_events(id,family_id,scope_key,baseline_analysis_id,direction,streak_start_month,
                 detected_month,status) VALUES(?,?,'scope',?,'DECREASE','2026-01-01','2026-03-01','OPEN')
-                """,event.toString(),family.toString(),UUID.randomUUID().toString());
+                """,event.toString(),family.toString(),baselineId.toString());
         db.update("INSERT INTO push_deliveries(event_id,device_id,status) VALUES(?,?,'ACCEPTED')",event.toString(),device.toString());
         assertThat(devices.authorizedToken(event,device)).contains(token);
         String rotated=UUID.randomUUID().toString();

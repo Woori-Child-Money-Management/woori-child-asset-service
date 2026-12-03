@@ -37,9 +37,13 @@ class ReviewWorkflowIntegrationTest {
     @Autowired com.woori.childasset.planreview.notification.ChangeNotificationService notifications;
     @Autowired ApprovalService approval;
     @Autowired JdbcTemplate db;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.woori.childasset.planreview.notification.MockPushSender pushSender;
     @MockitoBean Access access;
     @MockitoBean Planning plans;
     @MockitoBean SavingsReviewAgent agent;
+    final UUID baselineId = UUID.randomUUID();
+    PlanReviewTestData data;
     UUID user = UUID.randomUUID(),
             other = UUID.randomUUID(),
             event = UUID.randomUUID(),
@@ -67,8 +71,14 @@ class ReviewWorkflowIntegrationTest {
                     0);
 
     @BeforeEach
-    void setUp() {
-        db.update(
+    void setUp(TestInfo testInfo) {
+        data = new PlanReviewTestData(db);
+        data.baseline(family, baselineId, 500000, user, other);
+        data.initialPlan(family, plan);
+        data.comparison(comparison.simulationId(), plan, 400000);
+        if (!testInfo.getTestMethod().orElseThrow().getName()
+                .equals("decreaseNotifiesOnceAndWaitsForTheSelectedChildRequest")) {
+            db.update(
                 """
                 INSERT INTO review_events(id,family_id,scope_key,baseline_analysis_id,direction,streak_start_month,detected_month,status)
                 VALUES(?,?,?,?,'DECREASE','2026-01-01','2026-03-01','OPEN')
@@ -76,31 +86,61 @@ class ReviewWorkflowIntegrationTest {
                 event.toString(),
                 family.toString(),
                 "scope",
-                UUID.randomUUID().toString());
+                baselineId.toString());
+        }
         when(plans.current(family, child)).thenReturn(plan);
+        mockPlanApply();
         when(access.currentApprovers(family, child)).thenReturn(Set.of(user, other));
         when(agent.prepare(any(), eq(plan.withBudget(400000)), same(plans)))
                 .thenReturn(List.of(new Candidate(comparison, "목표일 전에 사용 가능", null)));
-        when(plans.apply(eq(family), eq(plan), eq(comparison), anySet())).thenReturn(2);
+    }
+
+    private void mockPlanApply() {
+        when(plans.apply(eq(family), eq(plan), any(), anySet())).thenAnswer(invocation -> {
+            Compared selected = invocation.getArgument(2);
+            db.update("UPDATE plan_revisions SET is_current=FALSE,current_plan_key=NULL WHERE plan_id=?",
+                    planId.toString());
+            data.revision(plan, selected.simulationId(), 2, selected.proposed().monthlyKrw(), true);
+            return 2;
+        });
     }
 
     private UUID confirmedDecrease(int monthOffset) {
-        var baselineMonth = java.time.YearMonth.of(2027, 1);
+        var baselineMonth = java.time.YearMonth.of(2025, 12);
+        long baselineAmount = db.queryForObject("SELECT monthly_available_krw FROM finance_analyses WHERE id=?",
+                Long.class, baselineId.toString());
         var signal = new com.woori.childasset.planreview.notification.ChangeNotificationService.ConfirmedMonth(
-                family, "scope", goal,
-                new com.woori.childasset.planreview.notification.MonthlyCapacityDetector.Baseline(baselineMonth, 500000),
+                family, "scope", baselineId,
+                new com.woori.childasset.planreview.notification.MonthlyCapacityDetector.Baseline(baselineMonth, baselineAmount),
                 baselineMonth.plusMonths(monthOffset), true);
         return notifications.onMonthlyCapacityConfirmed(signal, month ->
-                new com.woori.childasset.planreview.notification.MonthlyCapacityDetector.MonthlyValue(400000, true))
+                new com.woori.childasset.planreview.notification.MonthlyCapacityDetector.MonthlyValue(
+                        db.queryForObject("""
+                                SELECT available_krw FROM finance_monthly_values
+                                WHERE family_id=? AND scope_key='scope' AND month_start=? AND status='CONFIRMED'
+                                """, Long.class, family.toString(), month.atDay(1)), true))
                 .orElseThrow();
     }
 
     @Test
     void decreaseNotifiesOnceAndWaitsForTheSelectedChildRequest() {
+        for (int month = 1; month <= 4; month++) {
+            db.update("""
+                    INSERT INTO finance_monthly_values(family_id,scope_key,month_start,total_income_krw,
+                        total_fixed_expense_krw,available_krw,status,confirmed_at)
+                    VALUES(?,'scope',?,1000000,600000,400000,'CONFIRMED',NOW(6))
+                    """, family.toString(), LocalDate.of(2026, month, 1));
+        }
         UUID id = confirmedDecrease(3);
         UUID sibling = UUID.randomUUID();
         assertThat(confirmedDecrease(3)).isEqualTo(id);
         assertThat(confirmedDecrease(4)).isEqualTo(id);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM review_events WHERE family_id=?",
+                Integer.class, family.toString())).isOne();
+        assertThat(db.queryForObject("SELECT attempt_count FROM push_deliveries WHERE event_id=? AND status='ACCEPTED'",
+                Integer.class, id.toString())).isOne();
+        verify(pushSender, times(1)).send(id,
+                com.woori.childasset.planreview.notification.MonthlyCapacityDetector.Result.DECREASE);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM push_deliveries WHERE event_id=?",
                 Integer.class, id.toString())).isOne();
         assertThat(flow.detail(user, id, null).review()).isNull();
@@ -114,7 +154,12 @@ class ReviewWorkflowIntegrationTest {
         assertThat(flow.calculate(user, id, child, 400000).reviewId()).isEqualTo(requested.reviewId());
         worker.run(requested.reviewId());
         worker.run(requested.reviewId());
-        assertThat(flow.detail(user, id, child).review().proposalStatus()).isEqualTo("READY");
+        var detail = flow.detail(user, id, child);
+        assertThat(detail.review().proposalStatus()).isEqualTo("READY");
+        assertThat(detail.review().revisedMonthlyBudgetKrw()).isEqualTo(400000L);
+        assertThat(detail.options()).hasSize(1);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM plan_review_options WHERE review_id=?",
+                Integer.class, requested.reviewId().toString())).isOne();
         assertThat(flow.detail(user, id, sibling).review()).isNull();
         verify(agent).prepare(requested.reviewId(), plan.withBudget(400000), plans);
         verify(plans, never()).current(family, sibling);
@@ -165,12 +210,28 @@ class ReviewWorkflowIntegrationTest {
                 .isEqualTo("PENDING");
         assertThat(approval.apply(user, event, option, "again").approvalStatus())
                 .isEqualTo("PENDING");
+        assertThat(db.queryForObject("SELECT revision_no FROM plan_revisions WHERE current_plan_key=?",
+                Integer.class, planId.toString())).isOne();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM plan_change_history WHERE event_id=?",
+                Integer.class, event.toString())).isZero();
+        verify(plans, never()).apply(any(), any(), any(), anySet());
+
         var done = approval.apply(other, event, option, "last");
         assertThat(done.approvalStatus()).isEqualTo("APPLIED");
         assertThat(approval.apply(other, event, option, "last")).isEqualTo(done);
         assertThat(approval.history(user, goal, 10, null).items())
                 .extracting(ApprovalService.Change::changeId)
                 .containsExactly(done.changeId());
+        assertThat(db.queryForObject("SELECT revision_no FROM plan_revisions WHERE current_plan_key=?",
+                Integer.class, planId.toString())).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT monthly_contribution_krw FROM plan_revisions WHERE current_plan_key=?",
+                Long.class, planId.toString())).isEqualTo(400000L);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM plan_change_history WHERE event_id=?",
+                Integer.class, event.toString())).isOne();
+        assertThat(db.queryForObject("""
+                SELECT COUNT(*) FROM plan_change_approvals a JOIN plan_change_approval_rounds r
+                ON a.approval_round_id=r.id WHERE r.event_id=? AND r.status='APPLIED'
+                """, Integer.class, event.toString())).isEqualTo(2);
         verify(plans, times(1)).apply(any(), any(), any(), anySet());
     }
 
@@ -335,6 +396,7 @@ class ReviewWorkflowIntegrationTest {
     void historyPagesAreStableAndRequireCurrentAccess() {
         when(access.currentApprovers(family, child)).thenReturn(Set.of(user));
         UUID first = approval.apply(user, event, ready(), "first").changeId();
+        doReturn(2).when(plans).apply(eq(family), eq(plan), any(), anySet());
         event = UUID.randomUUID();
         db.update(
                 """
@@ -344,7 +406,7 @@ class ReviewWorkflowIntegrationTest {
                 event.toString(),
                 family.toString(),
                 "scope",
-                UUID.randomUUID().toString());
+                baselineId.toString());
         when(access.currentApprovers(family, child)).thenReturn(Set.of(user));
         UUID second = approval.apply(user, event, ready(), "second").changeId();
         var page = approval.history(user, goal, 1, null);
@@ -509,6 +571,8 @@ class ReviewWorkflowIntegrationTest {
         var second = new Compared(UUID.randomUUID(), comparison.before(),
                 Map.of("S", 280000L, "F", 120000L), comparison.current(),
                 new Projection(400000, 2960000, 40000), 0);
+        data.comparison(first.simulationId(), plan, 400000);
+        data.comparison(second.simulationId(), plan, 400000);
         var review = flow.calculate(user, event, child, 400000);
         when(agent.prepare(review.reviewId(), plan.withBudget(400000), plans)).thenReturn(List.of(
                 new Candidate(first, "첫 비교", null), new Candidate(second, "재비교", null)));
