@@ -54,6 +54,8 @@ import com.woori.childasset.householdfinance.collection.MockMyDataClient;
 import com.woori.childasset.householdfinance.goal.ChildController;
 import com.woori.childasset.householdfinance.goal.ChildRepository.ChildSummary;
 import com.woori.childasset.householdfinance.goal.ChildService;
+import com.woori.childasset.householdfinance.goal.InitialPlanController;
+import com.woori.childasset.householdfinance.goal.InitialPlanService;
 
 @TestConfiguration(proxyBeanMethods = false)
 @Import(LocalFinanceMonthlyController.class)
@@ -69,6 +71,8 @@ public class LocalBackendApplication {
     private static final UUID NO_CHILDREN_FAMILY = UUID.fromString("10000000-0000-0000-0000-000000000004");
     public static final String TOKEN = "be2-h01-demo";
     private static final UUID ACTOR = UUID.fromString("20000000-0000-0000-0000-000000000001");
+    private static final UUID INVITED = UUID.fromString("20000000-0000-0000-0000-000000000002");
+    private static final String INVITED_TOKEN = "be2-goal-invited-demo";
     private static final Duration DRAFT_TTL = Duration.ofMinutes(30);
     private static final String SUBJECT_A = "3c59f1ef-a656-586c-9d7e-7374aebdc9ef";
     private static final String SUBJECT_B = "9905b8b9-e228-5e85-b25d-497aa0bba9f9";
@@ -135,17 +139,42 @@ public class LocalBackendApplication {
 
             @Override
             public Set<Grant> requireConfirmedRead(UUID actor, UUID family) {
+                if (INVITED.equals(actor) && usesTransferFixture(family)) {
+                    return LocalTransferFixture.GRANTS;
+                }
                 return requireTransactionRead(actor, family);
             }
         };
     }
 
     @Bean
-    ChildService childService(Access access, FinanceAnalysisService finance) {
+    InMemoryGoals localGoals() {
+        return new InMemoryGoals(TRANSFER_FAMILY, REGISTERED_CHILD);
+    }
+
+    @Bean
+    ChildService childService(Access access, FinanceAnalysisService finance, InMemoryGoals goals) {
         return new ChildService((actor, family) -> {
+            if (INVITED.equals(actor) && usesTransferFixture(family)) {
+                return true;
+            }
             access.requireDraftRead(actor, family);
             return true;
-        }, finance, family -> TRANSFER_FAMILY.equals(family) ? List.of(REGISTERED_CHILD) : List.of());
+        }, finance, goals);
+    }
+
+    @Bean
+    InitialPlanService initialPlanService(Access access, FinanceAnalysisService finance, InMemoryGoals goals) {
+        return new InitialPlanService((actor, family) -> {
+            if (TRANSFER_FAMILY.equals(family) && (ACTOR.equals(actor) || INVITED.equals(actor))) {
+                return new InitialPlanService.FamilyAccess(ACTOR, Set.of(ACTOR, INVITED));
+            }
+            if (INVITED.equals(actor)) {
+                return null;
+            }
+            access.requireDraftRead(actor, family);
+            return new InitialPlanService.FamilyAccess(ACTOR, Set.of(ACTOR));
+        }, finance, goals, goals, Clock.system(ZoneId.of("Asia/Seoul")));
     }
 
     private static boolean usesTransferFixture(UUID family) {
@@ -267,7 +296,8 @@ public class LocalBackendApplication {
         return http.securityMatcher(FinanceAnalysisController.PATH, FinanceAnalysisController.DRAFT_PATH,
                         FinanceAnalysisController.TRANSACTIONS_PATH, FinanceAnalysisController.TRANSFER_RELEASE_PATH,
                         FinanceAnalysisController.CONFIRM_PATH, FinanceAnalysisController.LATEST_CONFIRMED_PATH,
-                        LocalFinanceMonthlyController.PATH, ChildController.PATH)
+                        LocalFinanceMonthlyController.PATH, ChildController.PATH, InitialPlanController.PATH,
+                        InitialPlanController.DRAFT_PATH)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -279,6 +309,9 @@ public class LocalBackendApplication {
                         .requestMatchers(HttpMethod.GET, FinanceAnalysisController.LATEST_CONFIRMED_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, LocalFinanceMonthlyController.PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, ChildController.PATH).authenticated()
+                        .requestMatchers(HttpMethod.POST, InitialPlanController.PATH).authenticated()
+                        .requestMatchers(HttpMethod.GET, InitialPlanController.DRAFT_PATH).authenticated()
+                        .requestMatchers(HttpMethod.PATCH, InitialPlanController.DRAFT_PATH).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();
@@ -287,10 +320,12 @@ public class LocalBackendApplication {
     @Bean
     JwtDecoder demoJwtDecoder() {
         return token -> {
-            if (!TOKEN.equals(token)) {
-                throw new BadJwtException("Unknown demo bearer token");
-            }
-            return Jwt.withTokenValue(token).header("alg", "none").subject(ACTOR.toString()).build();
+            UUID actor = switch (token) {
+                case TOKEN -> ACTOR;
+                case INVITED_TOKEN -> INVITED;
+                default -> throw new BadJwtException("Unknown demo bearer token");
+            };
+            return Jwt.withTokenValue(token).header("alg", "none").subject(actor.toString()).build();
         };
     }
 }

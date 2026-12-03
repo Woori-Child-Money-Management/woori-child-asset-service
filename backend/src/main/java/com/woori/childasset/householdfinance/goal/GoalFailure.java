@@ -1,0 +1,37 @@
+package com.woori.childasset.householdfinance.goal;
+
+import org.springframework.http.HttpStatus;
+
+final class GoalFailure extends RuntimeException {
+    private final Code code;
+
+    GoalFailure(Code code) {
+        super(code.name());
+        this.code = code;
+    }
+
+    Code code() {
+        return code;
+    }
+
+    enum Code {
+        INVALID_INPUT(HttpStatus.BAD_REQUEST, "요청 입력값을 확인해 주세요."),
+        UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "보호자 인증이 필요합니다."),
+        FORBIDDEN(HttpStatus.FORBIDDEN, "이 기능을 사용할 권한이 없습니다."),
+        NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 대상을 찾을 수 없습니다."),
+        NO_ACCESSIBLE_CONFIRMED(HttpStatus.CONFLICT, "접근 가능한 확정 재무 분석이 필요합니다."),
+        IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "같은 요청 키에 다른 입력값이 사용되었습니다."),
+        ACTIVE_GOAL_EXISTS(HttpStatus.CONFLICT, "이 자녀의 활성 목표가 이미 있습니다."),
+        REVISION_CONFLICT(HttpStatus.CONFLICT, "작성안 버전이 변경되었습니다."),
+        STALE_CONTEXT(HttpStatus.CONFLICT, "현재 권한이나 분석이 변경되었습니다. 다시 조회해 주세요."),
+        UPSTREAM_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "필요한 데이터를 처리할 수 없습니다.");
+
+        final HttpStatus status;
+        final String message;
+
+        Code(HttpStatus status, String message) {
+            this.status = status;
+            this.message = message;
+        }
+    }
+}
