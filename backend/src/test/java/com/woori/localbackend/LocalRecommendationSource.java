@@ -60,6 +60,11 @@ final class LocalRecommendationSource implements RecommendationSource {
                 && ANALYSIS.equals(confirmedAnalysisId) && demoGoal().isPresent();
     }
 
+    @Override
+    public boolean canEdit(UUID actorId, UUID familyId, UUID goalId, UUID confirmedAnalysisId) {
+        return canRead(actorId, familyId, goalId, confirmedAnalysisId);
+    }
+
     private Optional<Goal> demoGoal() {
         return jdbc.query("""
                 SELECT g.target_amount_krw, g.target_date, a.monthly_available_krw,

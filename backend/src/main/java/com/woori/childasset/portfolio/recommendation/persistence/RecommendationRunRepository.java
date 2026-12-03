@@ -5,10 +5,12 @@ import com.woori.childasset.portfolio.context.application.RecommendationContext;
 import com.woori.childasset.portfolio.evaluation.application.PortfolioEvaluationResult;
 import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationResult;
 import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationService.SavingsPreference;
+import com.woori.childasset.portfolio.product.application.EffectiveProductConditions;
 import com.woori.childasset.portfolio.recommendation.application.RecommendationException;
 import com.woori.childasset.portfolio.recommendation.application.RecommendationResult;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -105,6 +107,31 @@ public class RecommendationRunRepository {
                         row.getString("result_summary")), runId.toString()).stream().findFirst();
     }
 
+    public Optional<AdjustmentCandidate> findCandidate(UUID runId, UUID candidateId) {
+        return jdbc.query("""
+                SELECT r.family_id, r.confirmed_analysis_id, r.draft_key, r.risk_preference_id, r.policy_version_id,
+                       JSON_EXTRACT(r.target_input_snapshot, '$.policy') AS policy,
+                       JSON_EXTRACT(r.allocation_snapshot, '$.initial.riskCapAmountsKrw') AS risk_limits
+                FROM recommendation_runs r JOIN recommendation_candidates c ON c.run_id = r.id
+                WHERE r.id = ? AND c.id = ?
+                """, (row, index) -> new AdjustmentCandidate(
+                        UUID.fromString(row.getString("family_id")), UUID.fromString(row.getString("confirmed_analysis_id")),
+                        UUID.fromString(row.getString("draft_key")), UUID.fromString(row.getString("risk_preference_id")),
+                        UUID.fromString(row.getString("policy_version_id")),
+                        json.readValue(row.getString("policy"), AllocationResult.PolicyVersion.class),
+                        json.readValue(row.getString("risk_limits"), AllocationResult.RiskAmounts.class),
+                        findCandidateItems(candidateId)), runId.toString(), candidateId.toString()).stream().findFirst();
+    }
+
+    private List<AdjustmentItem> findCandidateItems(UUID candidateId) {
+        return jdbc.query("""
+                SELECT product_option_id, term_months, option_snapshot FROM recommendation_candidate_items
+                WHERE candidate_id = ?
+                """, (row, index) -> new AdjustmentItem(UUID.fromString(row.getString("product_option_id")),
+                        row.getInt("term_months"), json.readValue(row.getString("option_snapshot"), OptionSnapshot.class)),
+                candidateId.toString());
+    }
+
     public RecommendationResult readSnapshot(StoredRun run) {
         try {
             if (run.snapshot() != null) {
@@ -120,6 +147,15 @@ public class RecommendationRunRepository {
     }
 
     public record StoredRun(UUID familyId, UUID confirmedAnalysisId, String goalId, String snapshot) {}
+
+    public record AdjustmentCandidate(UUID familyId, UUID analysisId, UUID draftKey, UUID riskPreferenceId,
+                                      UUID policyId, AllocationResult.PolicyVersion policy,
+                                      AllocationResult.RiskAmounts riskLimits, List<AdjustmentItem> items) {}
+
+    public record AdjustmentItem(UUID optionId, int contractMonths, OptionSnapshot option) {}
+
+    public record OptionSnapshot(UUID productId, String productCode, String optionCode,
+                                 EffectiveProductConditions conditions) {}
 
     private record ForecastSnapshot(
             com.woori.childasset.portfolio.evaluation.application.ProductForecastCalculator.Forecast forecast,

@@ -190,7 +190,7 @@ D01의 자녀 계획 예시에서 설정 월 예산과 확정 월 납입액은 �
 | 요청 DTO | 필드 |
 | --- | --- |
 | `RecommendationRequest` | `monthlyBudgetKrw` 양수, `savingsMode?` (`FIXED/FLEXIBLE`, 기본 `FLEXIBLE`), `savingsTermMonths?`(기본 12), `mode?`(기본 `DEMO`) |
-| `SimulationRequest` | `runId`, `sourceCandidateId`, `monthlyBudgetKrw`, `items[1..4]`, `clientRevision?`, `mode?`. 행마다 `productId`, `optionCode`, `monthlyAmountKrw`, `paymentMonths`, `selected?`(기본 `true`). 선택 행은 양수이며 후보 내 상품과 유효 옵션만 사용 |
+| `SimulationRequest` | `runId`, `sourceCandidateId`, `monthlyBudgetKrw`, `items[1..5]`, `clientRevision?`, `mode?`. 행마다 `productId`, `optionCode`, `monthlyAmountKrw`, `paymentMonths`, `selected?`(기본 `true`). 선택 행은 양수이며 선택한 후보에 저장된 상품·옵션만 사용 |
 | `PlanSaveRequest` | `simulationId`, `expectedRevision`. 서버가 유효 시뮬레이션과 승인, 정책·상품·성향·목표 및 계획 버전을 검증 |
 | `AdjustmentPreviewRequest` | `newMonthlyBudgetKrw` 0 이상, `optionType=DECREASE`, `allowSuspend?`(기본 `false`), `items?`의 `{planItemId,newMonthlyAmountKrw}`. 미지정 항목 유지 |
 | `EnrollmentRequest` / `AutopayRequest` | 각각 `{confirmed:true,ownerGuardianId}`, `{sourceAccountRef,paymentDay,amountKrw}`. 납입일 1~28은 원본 제안 |
@@ -212,6 +212,11 @@ F08 시연 구현에서 A03의 `savingsMode`와 `savingsTermMonths`는 적금 �
 `HOUSEHOLD_BUDGET_EXCEEDED` 경고로 표시하며 보험의 납입 여력은 별도로 검증한다. 추천 결과는 24시간
 동안 유효하다. 만료 후에도 A04 조회가 가능하며 `expired=true`와 후보의 `canApply=false`를 반환한다.
 
+A05는 모임장 편집 권한이 있는 보호자가 후보 1개의 상품을 최대 5개까지 변경할 수 있다. A05의
+`allocation`과 `items[].assetClass`도 보험을 포함한다. 계산에 사용하는 월예산과 미리보기 만료 시각은
+A03 실행을 기준으로 한다. 유효한 행만 `items`에 포함하고, 편집안 전체가 무효이면 확정 예상액 대신
+`previewExpectedAmountKrw`로 유효 행의 전망을 제공한다.
+
 ## 6. BE4 이벤트·감액·확인·이력
 
 | ID | Method / URI | 요청 | 성공 응답과 조건 |
@@ -219,7 +224,7 @@ F08 시연 구현에서 A03의 `savingsMode`와 `savingsTermMonths`는 적금 �
 | R01 | `PUT /me/notification-devices/{deviceId}` | `pushToken`, `platform` | `200 {deviceId, registeredAt}`. 토큰은 응답에 포함하지 않음 |
 | R02 | `DELETE /me/notification-devices/{deviceId}` | — | `204`. 본인 단말 비활성화 |
 | R03 | `GET /review-events/{eventId}` | `childId?` | `200 ReviewEventDetail`. 자녀 미지정 시 가족 안내, 지정 시 선택 자녀의 현재 검토 포함. 계산 작업을 생성하지 않음 |
-| R04 | `POST /review-events/{eventId}/calculate` | `childId` | `202 {reviewId,childId,planId,baseRevisionNo,proposalStatus:"PREPARING"}`. 열린 하락 이벤트와 대상 자녀·기준 버전 검증. 이미 완료된 동일 검토는 `200`으로 재사용하는 안을 제안 |
+| R04 | `POST /review-events/{eventId}/calculate` | `childId`, `revisedMonthlyBudgetKrw` (필수. 부모가 입력한 변경 후 월 납입 총액. 0 이상이고 현재 월 납입 합계보다 작은 원 단위 정수) | `202 {reviewId,childId,planId,baseRevisionNo,proposalStatus:"PREPARING"}`. 열린 하락 이벤트와 대상 자녀·기준 버전 검증. 같은 입력 금액으로 이미 완료된 동일 검토는 `200`으로 재사용하는 안을 제안 |
 | R05 | `POST /review-events/{eventId}/reviews/{reviewId}/options/preview` | `baseRevisionNo`, `items[{planItemId,newMonthlyAmountKrw}]` | `200 {optionId, comparison, canConfirm}`. 보호자가 편집한 감액안의 A09 재검증 경로 제안 |
 | R06 | `POST /review-events/{eventId}/apply` | `optionId`, `Idempotency-Key` | `200 {approvalStatus:"PENDING",expiresAt}` 또는 `200 {approvalStatus:"APPLIED",planId,revisionNo,changeId}`. 마지막 승인에서 계획·이력·이벤트 종료를 함께 커밋 |
 | R07 | `POST /review-events/{eventId}/keep` | 빈 객체, `Idempotency-Key` | `200 {eventId,status:"KEPT"}`. 적용과 직렬화, 종료 후 늦은 계산 발행 차단 |
@@ -515,7 +520,7 @@ BE1은 DB-05 연결 및 동의·권한을 관리하고, BE2는 독립 Mock HTTP 
 | `runId` | `UUID` | 필수 | — |
 | `monthlyBudgetKrw` | `Long` | 필수 | 최소 1 |
 | `mode` | `String` | 선택 | DEMO · 기본값 DEMO |
-| `items` | `List<DraftItem>` | 필수 | 최소 개수 1 · 최대 개수 4 |
+| `items` | `List<DraftItem>` | 필수 | 최소 개수 1 · 최대 개수 5 |
 | `sourceCandidateId` | `UUID` | 필수 | — |
 | `clientRevision` | `Long` | 선택 | 최소 0 |
 
