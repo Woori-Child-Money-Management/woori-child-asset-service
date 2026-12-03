@@ -1,33 +1,44 @@
 package com.woori.localbackend;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Consumer;
 
 import com.woori.childasset.householdfinance.goal.ChildRepository;
 import com.woori.childasset.householdfinance.goal.GoalStore;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Child;
 
-final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, ChildRepository {
+final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStore.SelectedSimulations, ChildRepository {
     private final Map<UUID, State> families = new HashMap<>();
+    private final Consumer<InitialSave> afterInitialWrite;
 
     InMemoryGoals(UUID seedFamily, ChildSummary seedChild) {
-        var state = new State();
+        this(seedFamily, seedChild, ignored -> {});
+    }
+
+    InMemoryGoals(UUID seedFamily, ChildSummary seedChild, Consumer<InitialSave> afterInitialWrite) {
+        this.afterInitialWrite = afterInitialWrite;
+        var state = new State(afterInitialWrite);
         state.children.put(seedChild.childId(), new Child(seedChild.childId(), seedChild.displayName(), seedChild.birthDate()));
         families.put(seedFamily, state);
     }
 
     @Override
     public synchronized <T> T inFamily(UUID familyId, Function<FamilyState, T> operation) {
-        var working = new State();
+        var working = new State(afterInitialWrite);
         var current = families.get(familyId);
         if (current != null) {
             working.children.putAll(current.children);
             working.compositions.putAll(current.compositions);
             working.replays.putAll(current.replays);
+            working.confirmations.putAll(current.confirmations);
+            working.initial.putAll(current.initial);
+            working.plans.putAll(current.plans);
         }
         T result = operation.apply(working);
         families.put(familyId, working);
@@ -43,16 +54,35 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, ChildRep
     }
 
     @Override
-    public Optional<CurrentPlan> find(UUID familyId, UUID goalId) {
-        return Optional.empty();
+    public synchronized Optional<CurrentPlan> find(UUID familyId, UUID goalId) {
+        var state = families.get(familyId);
+        return state == null ? Optional.empty() : Optional.ofNullable(state.plans.get(goalId));
+    }
+
+    @Override
+    public Optional<Simulation> find(UUID familyId, Composition composition) {
+        return Optional.of(new Simulation(simulationId(composition.id(), composition.version()), composition.version(), 0));
+    }
+
+    static UUID simulationId(UUID ref, int version) {
+        return UUID.nameUUIDFromBytes((ref + ":" + version).getBytes(StandardCharsets.UTF_8));
     }
 
     private record ReplayKey(UUID actorId, UUID key) {}
+    private record ConfirmKey(UUID compositionRef, UUID actorId, UUID key) {}
 
     private static final class State implements FamilyState {
         private final Map<UUID, Child> children = new HashMap<>();
         private final Map<UUID, Composition> compositions = new HashMap<>();
         private final Map<ReplayKey, CreateReplay> replays = new HashMap<>();
+        private final Map<ConfirmKey, ConfirmationReplay> confirmations = new HashMap<>();
+        private final Map<UUID, InitialSave> initial = new HashMap<>();
+        private final Map<UUID, CurrentPlan> plans = new HashMap<>();
+        private final Consumer<InitialSave> afterInitialWrite;
+
+        State(Consumer<InitialSave> afterInitialWrite) {
+            this.afterInitialWrite = afterInitialWrite;
+        }
 
         @Override
         public Optional<Child> findChild(UUID childId) {
@@ -81,7 +111,30 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, ChildRep
 
         @Override
         public List<ActiveGoal> activeGoals() {
-            return List.of();
+            return initial.values().stream()
+                    .map(goal -> new ActiveGoal(goal.goalId(), goal.child().childId(), plans.get(goal.goalId()).planId()))
+                    .toList();
+        }
+
+        @Override
+        public Optional<ConfirmationReplay> findConfirmationReplay(UUID ref, UUID actorId, UUID key) {
+            return Optional.ofNullable(confirmations.get(new ConfirmKey(ref, actorId, key)));
+        }
+
+        @Override
+        public void saveConfirmationReplay(UUID ref, UUID actorId, UUID key, ConfirmationReplay replay) {
+            confirmations.put(new ConfirmKey(ref, actorId, key), replay);
+        }
+
+        @Override
+        public CurrentPlan saveInitial(InitialSave save) {
+            long contribution = save.target().monthlyBudgetKrw() * 94 / 100;
+            var plan = new CurrentPlan(UUID.randomUUID(), 1, List.of(contribution));
+            children.putIfAbsent(save.child().childId(), save.child());
+            initial.put(save.goalId(), save);
+            plans.put(save.goalId(), plan);
+            afterInitialWrite.accept(save);
+            return plan;
         }
     }
 }

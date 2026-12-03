@@ -1,8 +1,10 @@
 package com.woori.childasset.householdfinance.goal;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -21,17 +23,44 @@ public interface GoalStore {
         void saveComposition(Composition composition);
         void saveCreateReplay(UUID actorId, UUID key, CreateReplay replay);
         List<ActiveGoal> activeGoals();
+        Optional<ConfirmationReplay> findConfirmationReplay(UUID ref, UUID actorId, UUID key);
+        void saveConfirmationReplay(UUID ref, UUID actorId, UUID key, ConfirmationReplay replay);
+        // Delegate A06 and persist the official child/goal in this transaction. A06 must revalidate
+        // the selected simulation and either join the same DB transaction or fail before any commit.
+        CurrentPlan saveInitial(InitialSave save);
     }
 
     record Composition(UUID id, int version, Child child, Target goal, LocalDate startDate,
-                       UUID confirmedAnalysisId) {
+                       UUID confirmedAnalysisId, Approval approval, InitialPlan.Applied applied) {
         LocalDate targetDate() {
             return startDate.plusMonths(goal.durationMonths());
+        }
+
+        Composition withApproval(Approval next, InitialPlan.Applied result) {
+            return new Composition(id, version, child, goal, startDate, confirmedAnalysisId, next, result);
         }
     }
 
     record CreateReplay(Create request, InitialPlan.Draft result) {}
     record ActiveGoal(UUID goalId, UUID childId, UUID planId) {}
+    record Approval(Simulation simulation, Instant expiresAt, UUID leader, Set<UUID> required, Set<UUID> approved) {
+        public Approval {
+            required = Set.copyOf(required);
+            approved = Set.copyOf(approved);
+        }
+    }
+    record ConfirmationReplay(InitialPlan.Confirm request, Approval approval, InitialPlan.Confirmation result) {}
+    record InitialSave(UUID compositionRef, int draftVersion, UUID confirmedAnalysisId, Child child, UUID goalId,
+                       Target target, LocalDate startDate, LocalDate targetDate, UUID createdBy, UUID finalApprover,
+                       Instant confirmedAt, Simulation simulation) {}
+
+    @FunctionalInterface
+    interface SelectedSimulations {
+        // Read the leader's currently selected, confirmable BE3 preview for the exact draft.
+        Optional<Simulation> find(UUID familyId, Composition composition);
+    }
+
+    record Simulation(UUID simulationId, int draftVersion, int baselineRevision) {}
 
     @FunctionalInterface
     interface CurrentPlans {

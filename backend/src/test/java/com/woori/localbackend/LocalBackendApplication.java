@@ -58,7 +58,7 @@ import com.woori.childasset.householdfinance.goal.InitialPlanController;
 import com.woori.childasset.householdfinance.goal.InitialPlanService;
 
 @TestConfiguration(proxyBeanMethods = false)
-@Import(LocalFinanceMonthlyController.class)
+@Import({LocalFinanceMonthlyController.class, LocalGoalSimulationController.class})
 public class LocalBackendApplication {
     private static final String DATABASE_EXCLUSIONS = String.join(",",
             "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
@@ -165,7 +165,7 @@ public class LocalBackendApplication {
 
     @Bean
     InitialPlanService initialPlanService(Access access, FinanceAnalysisService finance, InMemoryGoals goals) {
-        return new InitialPlanService((actor, family) -> {
+        return new InitialPlanService((actor, family, action) -> {
             if (TRANSFER_FAMILY.equals(family) && (ACTOR.equals(actor) || INVITED.equals(actor))) {
                 return new InitialPlanService.FamilyAccess(ACTOR, Set.of(ACTOR, INVITED));
             }
@@ -174,7 +174,7 @@ public class LocalBackendApplication {
             }
             access.requireDraftRead(actor, family);
             return new InitialPlanService.FamilyAccess(ACTOR, Set.of(ACTOR));
-        }, finance, goals, goals, Clock.system(ZoneId.of("Asia/Seoul")));
+        }, finance, goals, goals, goals, Clock.system(ZoneId.of("Asia/Seoul")));
     }
 
     private static boolean usesTransferFixture(UUID family) {
@@ -297,7 +297,8 @@ public class LocalBackendApplication {
                         FinanceAnalysisController.TRANSACTIONS_PATH, FinanceAnalysisController.TRANSFER_RELEASE_PATH,
                         FinanceAnalysisController.CONFIRM_PATH, FinanceAnalysisController.LATEST_CONFIRMED_PATH,
                         LocalFinanceMonthlyController.PATH, ChildController.PATH, InitialPlanController.PATH,
-                        InitialPlanController.DRAFT_PATH)
+                        InitialPlanController.DRAFT_PATH, InitialPlanController.CONFIRM_PATH,
+                        LocalGoalSimulationController.PATH)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -312,6 +313,8 @@ public class LocalBackendApplication {
                         .requestMatchers(HttpMethod.POST, InitialPlanController.PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, InitialPlanController.DRAFT_PATH).authenticated()
                         .requestMatchers(HttpMethod.PATCH, InitialPlanController.DRAFT_PATH).authenticated()
+                        .requestMatchers(HttpMethod.POST, InitialPlanController.CONFIRM_PATH).authenticated()
+                        .requestMatchers(HttpMethod.GET, LocalGoalSimulationController.PATH).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();

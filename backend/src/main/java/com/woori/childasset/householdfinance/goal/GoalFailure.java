@@ -23,6 +23,8 @@ final class GoalFailure extends RuntimeException {
         IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "같은 요청 키에 다른 입력값이 사용되었습니다."),
         ACTIVE_GOAL_EXISTS(HttpStatus.CONFLICT, "이 자녀의 활성 목표가 이미 있습니다."),
         REVISION_CONFLICT(HttpStatus.CONFLICT, "작성안 버전이 변경되었습니다."),
+        APPROVAL_EXPIRED(HttpStatus.CONFLICT, "보호자 확인이 만료되었습니다. 모임장이 다시 확인해 주세요."),
+        PLAN_NOT_CONFIRMABLE(HttpStatus.UNPROCESSABLE_CONTENT, "현재 선택된 미리보기의 확인 조건을 점검해 주세요."),
         STALE_CONTEXT(HttpStatus.CONFLICT, "현재 권한이나 분석이 변경되었습니다. 다시 조회해 주세요."),
         UPSTREAM_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "필요한 데이터를 처리할 수 없습니다.");
 

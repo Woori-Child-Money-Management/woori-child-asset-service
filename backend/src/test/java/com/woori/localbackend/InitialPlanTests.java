@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -13,9 +14,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -43,8 +47,16 @@ class InitialPlanTests {
              "goal":{"goalName":" 교육비 ","targetAmountKrw":10000,"durationMonths":1,"monthlyBudgetKrw":10000}}
             """;
     private final FinanceAnalysisService finance = mock(FinanceAnalysisService.class);
-    private final InMemoryGoals store = new InMemoryGoals(FAMILY, new ChildSummary(CHILD, "등록 자녀", LocalDate.of(2020, 1, 1)));
+    private final AtomicBoolean failSave = new AtomicBoolean();
+    private final InMemoryGoals store = new InMemoryGoals(FAMILY,
+            new ChildSummary(CHILD, "등록 자녀", LocalDate.of(2020, 1, 1)), save -> {
+                if (failSave.get()) {
+                    throw new DataAccessResourceFailureException("test write failure");
+                }
+            });
     private final JsonMapper mapper = JsonMapper.builder().build();
+    private final AtomicReference<Instant> now = new AtomicReference<>(CLOCK.instant());
+    private final AtomicReference<Set<UUID>> guardians = new AtomicReference<>(Set.of(HOST, INVITED));
     private MockMvc mvc;
 
     @BeforeEach
@@ -53,8 +65,13 @@ class InitialPlanTests {
                 new ScopeSummary(2, false), 0, 200, -200, CLOCK.instant(), null);
         when(finance.latestConfirmed(HOST, FAMILY)).thenReturn(Optional.of(confirmed));
         when(finance.latestConfirmed(INVITED, FAMILY)).thenReturn(Optional.of(confirmed));
-        var service = new InitialPlanService((actor, family) -> FAMILY.equals(family)
-                ? new FamilyAccess(HOST, Set.of(HOST, INVITED)) : null, finance, store, store, CLOCK);
+        var service = new InitialPlanService((actor, family, action) -> FAMILY.equals(family)
+                ? new FamilyAccess(HOST, guardians.get()) : null, finance, store, store, store,
+                Clock.tick(new Clock() {
+                    @Override public ZoneId getZone() { return CLOCK.getZone(); }
+                    @Override public Clock withZone(ZoneId zone) { return Clock.fixed(instant(), zone); }
+                    @Override public Instant instant() { return now.get(); }
+                }, Duration.ofMillis(1)));
         mvc = MockMvcBuilders.standaloneSetup(new InitialPlanController(service, mapper)).build();
     }
 
@@ -103,5 +120,108 @@ class InitialPlanTests {
         mvc.perform(post(PATH).principal(HOST::toString).contentType("application/json")
                 .header("Idempotency-Key", UUID.randomUUID()).content(BODY)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("NO_ACCESSIBLE_CONFIRMED"));
+    }
+
+    @Test
+    void appliesOnlyAfterTwoDistinctConfirmationsAndReplaysWithoutDuplicates() throws Exception {
+        UUID ref = createDraft();
+        UUID simulation = InMemoryGoals.simulationId(ref, 1);
+        confirm(ref, simulation, INVITED, UUID.randomUUID()).andExpect(status().is(422));
+        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.approvalStatus").value("PENDING"));
+        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isOk());
+        assertEquals(1, store.findRegisteredByFamilyId(FAMILY).size());
+        confirm(ref, UUID.randomUUID(), INVITED, UUID.randomUUID()).andExpect(status().is(422));
+
+        UUID key = UUID.randomUUID();
+        var first = confirm(ref, simulation, INVITED, key).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.approvalStatus").value("APPLIED")).andReturn();
+        var replay = confirm(ref, simulation, INVITED, key).andExpect(status().isCreated()).andReturn();
+        assertEquals(mapper.readTree(first.getResponse().getContentAsString()),
+                mapper.readTree(replay.getResponse().getContentAsString()));
+        assertEquals(2, store.findRegisteredByFamilyId(FAMILY).size());
+        mvc.perform(get(PATH + "/" + ref).principal(HOST::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.budget.householdMonthlyContributionKrw").value(9400));
+    }
+
+    @Test
+    void expiresAtSeventyTwoHoursAndPermitsLeaderToRestartWithNewKey() throws Exception {
+        UUID ref = createDraft();
+        UUID simulation = InMemoryGoals.simulationId(ref, 1);
+        UUID key = UUID.randomUUID();
+        confirm(ref, simulation, HOST, key).andExpect(status().isOk());
+        now.set(CLOCK.instant().plus(Duration.ofHours(72)));
+        confirm(ref, simulation, INVITED, UUID.randomUUID()).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("APPROVAL_EXPIRED"));
+        confirm(ref, simulation, HOST, key).andExpect(status().isConflict());
+        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isOk());
+        confirm(ref, simulation, INVITED, UUID.randomUUID()).andExpect(status().isCreated());
+    }
+
+    @Test
+    void blocksFinalApplicationAfterAccessLossAndInvalidatesApprovalOnEdit() throws Exception {
+        UUID ref = createDraft();
+        UUID simulation = InMemoryGoals.simulationId(ref, 1);
+        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isOk());
+        var original = finance.latestConfirmed(HOST, FAMILY);
+        when(finance.latestConfirmed(HOST, FAMILY)).thenReturn(Optional.empty());
+        confirm(ref, simulation, INVITED, UUID.randomUUID()).andExpect(status().isConflict());
+        assertEquals(1, store.findRegisteredByFamilyId(FAMILY).size());
+        when(finance.latestConfirmed(HOST, FAMILY)).thenReturn(original);
+        mvc.perform(patch(PATH + "/" + ref).principal(HOST::toString).contentType("application/json")
+                .content("{\"expectedDraftVersion\":1,\"goal\":{\"durationMonths\":2}}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.approvalStatus").value("NONE"));
+        confirm(ref, simulation, INVITED, UUID.randomUUID()).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("REVISION_CONFLICT"));
+    }
+
+    @Test
+    void immediatelyAppliesForVerifiedSoloGuardianAndReusesExistingChild() throws Exception {
+        guardians.set(Set.of(HOST));
+        var existing = BODY.replace("{\"child\":{\"displayName\":\" 시연 \",\"birthDate\":\"2020-05-10\"}",
+                "{\"existingChildId\":\"" + CHILD + "\"");
+        UUID ref = createDraft(existing);
+        confirm(ref, InMemoryGoals.simulationId(ref, 1), HOST, UUID.randomUUID()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.childId").value(CHILD.toString()));
+        assertEquals(1, store.findRegisteredByFamilyId(FAMILY).size());
+        mvc.perform(post(PATH).principal(HOST::toString).contentType("application/json")
+                .header("Idempotency-Key", UUID.randomUUID()).content(existing)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ACTIVE_GOAL_EXISTS"));
+    }
+
+    @Test
+    void rollsBackAfterInitialWriteAndAllowsRetryWithTheSameKey() throws Exception {
+        UUID ref = createDraft();
+        UUID simulation = InMemoryGoals.simulationId(ref, 1);
+        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isOk());
+        UUID key = UUID.randomUUID();
+        failSave.set(true);
+        confirm(ref, simulation, INVITED, key).andExpect(status().isServiceUnavailable());
+        assertEquals(1, store.findRegisteredByFamilyId(FAMILY).size());
+        mvc.perform(get(PATH + "/" + ref).principal(HOST::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.approvalStatus").value("PENDING"))
+                .andExpect(jsonPath("$.data.budget.householdMonthlyContributionKrw").value(0));
+
+        failSave.set(false);
+        confirm(ref, simulation, INVITED, key).andExpect(status().isCreated());
+        assertEquals(2, store.findRegisteredByFamilyId(FAMILY).size());
+    }
+
+    private UUID createDraft() throws Exception {
+        return createDraft(BODY);
+    }
+
+    private UUID createDraft(String body) throws Exception {
+        var result = mvc.perform(post(PATH).principal(HOST::toString).contentType("application/json")
+                .header("Idempotency-Key", UUID.randomUUID()).content(body)).andExpect(status().isCreated()).andReturn();
+        return UUID.fromString(mapper.readTree(result.getResponse().getContentAsString())
+                .at("/data/compositionRef").asString());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions confirm(UUID ref, UUID simulation, UUID actor, UUID key)
+            throws Exception {
+        return mvc.perform(post(PATH + "/" + ref + "/confirmations").principal(actor::toString)
+                .contentType("application/json").header("Idempotency-Key", key)
+                .content("{\"expectedDraftVersion\":1,\"simulationId\":\"" + simulation + "\"}"));
     }
 }

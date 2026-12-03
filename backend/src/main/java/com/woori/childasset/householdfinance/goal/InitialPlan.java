@@ -13,6 +13,21 @@ public final class InitialPlan {
     public record Target(Long targetAmountKrw, Integer durationMonths, Long monthlyBudgetKrw, String goalName) {}
     public record Create(UUID existingChildId, ChildInput child, Target goal) {}
     public record Edit(Integer expectedDraftVersion, ChildInput child, Target goal) {}
+    public record Confirm(UUID simulationId, Integer expectedDraftVersion) {}
+    public sealed interface Confirmation permits Pending, Applied {
+        String approvalStatus();
+    }
+    public record Pending(String approvalStatus, UUID compositionRef, Instant expiresAt) implements Confirmation {
+        Pending(UUID ref, Instant expiresAt) {
+            this("PENDING", ref, expiresAt);
+        }
+    }
+    public record Applied(String approvalStatus, UUID childId, UUID goalId, UUID planId, int revision)
+            implements Confirmation {
+        Applied(UUID childId, UUID goalId, UUID planId, int revision) {
+            this("APPLIED", childId, goalId, planId, revision);
+        }
+    }
     public record Child(UUID childId, String displayName, LocalDate birthDate) {}
     public record Budget(List<YearMonth> analysisMonths, Instant confirmedAt, long monthlyAvailableKrw,
                          long householdMonthlyContributionKrw, long remainingKrw, boolean overBudget) {}

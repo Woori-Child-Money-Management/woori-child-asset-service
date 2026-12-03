@@ -22,6 +22,8 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Ana
 import com.woori.childasset.householdfinance.goal.GoalFailure.Code;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Create;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Edit;
+import com.woori.childasset.householdfinance.goal.InitialPlan.Applied;
+import com.woori.childasset.householdfinance.goal.InitialPlan.Confirm;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -31,6 +33,7 @@ import tools.jackson.databind.ObjectMapper;
 public class InitialPlanController {
     public static final String PATH = "/api/v1/families/{familyId}/initial-plans";
     public static final String DRAFT_PATH = PATH + "/{compositionRef}";
+    public static final String CONFIRM_PATH = DRAFT_PATH + "/confirmations";
     private final InitialPlanService service;
     private final ObjectMapper mapper;
 
@@ -61,6 +64,17 @@ public class InitialPlanController {
         requireInteger(body.path("expectedDraftVersion"));
         return ResponseEntity.ok(Map.of("data", service.edit(actor, uuid(familyId), uuid(compositionRef),
                 mapper.treeToValue(body, Edit.class))));
+    }
+
+    @PostMapping(CONFIRM_PATH)
+    ResponseEntity<?> confirm(Principal principal, @PathVariable String familyId, @PathVariable String compositionRef,
+                              @RequestHeader("Idempotency-Key") String key, @RequestBody JsonNode body) {
+        UUID actor = actor(principal);
+        requireInteger(body.path("expectedDraftVersion"));
+        var result = service.confirm(actor, uuid(familyId), uuid(compositionRef), uuid(key),
+                mapper.treeToValue(body, Confirm.class));
+        return ResponseEntity.status(result instanceof Applied ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(Map.of("data", result));
     }
 
     private static void validateIntegers(JsonNode body) {
