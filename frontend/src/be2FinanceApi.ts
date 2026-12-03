@@ -41,6 +41,24 @@ type ReviewTransaction = {
 export type Transactions = { items: ReviewTransaction[]; nextCursor: string | null };
 export type RegisteredChild = { childId: string; displayName: string; birthDate: string };
 export type ServerFamily = { guardianId: string; familyId: string };
+export type ServerFamilyDetail = {
+  familyId: string;
+  myRole: "OWNER" | "GUARDIAN";
+  members: { guardianId: string; displayName: string; role: string; membershipStatus: string }[];
+  pendingInvitation: { invitationId: string; status: string; expiresAt: string } | null;
+};
+export type ServerConsent = {
+  consentId: string;
+  consentType: "MYDATA_CONNECTION" | "ANALYSIS" | "FAMILY_SHARE";
+  policyVersion: string;
+  status: "ACTIVE" | "EXPIRED" | "REVOKED";
+  scope: { sources?: { institutionCode: string; sector: string; dataTypes: string[] }[];
+    level?: "SUMMARY" | "DETAIL"; recipientGuardianId?: string };
+};
+export type ServerConnection = {
+  connectionId: string; institutionCode: string; institutionName: string;
+  sector: string; status: string; dataTypes: string[];
+};
 export type GoalTarget = { goalName: string; targetAmountKrw: number; durationMonths: number; monthlyBudgetKrw: number };
 export type GoalDraft = {
   compositionRef: string;
@@ -88,7 +106,8 @@ export type DraftCandidate = {
   rank: number;
   expectedAmountKrw: number;
   canApply: boolean;
-  items: { productId: string; catalogKey: string; optionCode: string; monthlyAmountKrw: number; paymentMonths: number }[];
+  items: { productId: string; catalogKey: string; optionCode: string; monthlyAmountKrw: number; paymentMonths: number;
+    assetClass?: ProductAssetClass }[];
 };
 export type DraftRecommendation = {
   runId: string;
@@ -101,6 +120,13 @@ export type DraftPreview = {
   allocatedKrw: number;
   expectedAmountKrw: number | null;
   shortfallKrw: number | null;
+  violations: { code: string; message: string }[];
+  warnings: string[];
+  expiresAt: string;
+};
+export type InvestmentProfile = {
+  investmentType: string; preferenceType: string; incomeStabilityScore: number | null;
+  preferenceAssessment: string; profileVersion: number;
 };
 export type AppliedInitialPlan = {
   approvalStatus: "APPLIED";
@@ -147,7 +173,7 @@ export function financeApi(guardianId: string, familyId: string) {
     body?: object;
     key?: string;
     signal?: AbortSignal;
-    method?: "PATCH" | "DELETE";
+    method?: "PATCH" | "DELETE" | "PUT";
   } = {}): Promise<T> {
     const headers = new Headers({ "X-Demo-Guardian-Id": guardianId });
     if (params.body) headers.set("Content-Type", "application/json");
@@ -168,6 +194,19 @@ export function financeApi(guardianId: string, familyId: string) {
   }
 
   return {
+    family: (signal?: AbortSignal) => request<ServerFamilyDetail>(familyPath, { signal }),
+    invite: (inviteeEmail: string) => request<{ invitationId: string; inviteToken: string; expiresAt: string }>(
+      familyPath + "/invitations", { body: { inviteeEmail } }),
+    acceptInvitation: (token: string) => request<{ familyId: string }>("/api/v1/family-invitations/accept", { body: { token } }),
+    consents: (signal?: AbortSignal) => request<{ items: ServerConsent[] }>(familyPath + "/finance-consents/me", { signal }),
+    connections: (signal?: AbortSignal) => request<{ items: ServerConnection[] }>("/api/v1/finance-connections/me", { signal }),
+    registerConsent: (body: { consentType: ServerConsent["consentType"]; policyVersion: string;
+      scope: ServerConsent["scope"]; renew?: boolean }) => request<ServerConsent>(familyPath + "/finance-consents", { body }),
+    revokeConsent: (consentId: string) => request<ServerConsent>(
+      familyPath + "/finance-consents/" + encodeURIComponent(consentId) + "/revoke", { body: {} }),
+    profile: () => request<{ profile: InvestmentProfile | null }>("/api/v1/me/investment-profile"),
+    saveProfile: (body: Omit<InvestmentProfile, "profileVersion">) =>
+      request<InvestmentProfile>("/api/v1/me/investment-profile", { method: "PUT", body }),
     products: (assetClass: ProductAssetClass | "", page: number, signal?: AbortSignal) => {
       const query = new URLSearchParams({ page: String(page), size: "10" });
       if (assetClass) query.set("assetClass", assetClass);

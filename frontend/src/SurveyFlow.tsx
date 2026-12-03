@@ -45,7 +45,9 @@ function QuestionTitle({ text }: { text: string }) {
   );
 }
 
-export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
+export default function SurveyFlow({ s, update, go, footer, fail, onResultContinue, savingResult }: FlowProps & {
+  onResultContinue?: () => void; savingResult?: boolean;
+}) {
   const survey = s.survey;
   const setSurvey = (patch: Partial<State["survey"]>) =>
     update({ survey: { ...survey, ...patch } }, true);
@@ -289,7 +291,8 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
           다시 진단하기
         </Button>
       </div>
-      {footer("이 유형으로 계획 만들기", () => go("portfolio"))}
+      {footer(savingResult ? "설문 결과 저장 중…" : "이 유형으로 계획 만들기",
+        onResultContinue ?? (() => go("portfolio")), savingResult)}
     </>
   );
 }

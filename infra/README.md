@@ -1,5 +1,8 @@
 # Infrastructure
 
+Docker 없이 MySQL 8.4를 사용하는 현재 작업 디렉터리의 실제 서버 연동과 재실행 방법은
+[로컬 DB 연동 안내](LOCAL_DEVELOPMENT.md)를 참고한다.
+
 AWS 인프라, 컨테이너 및 배포 환경 관리
 
 ## 로컬 Mock MyData

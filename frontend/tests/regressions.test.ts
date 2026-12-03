@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { saveConsentSelection } from "../src/server-consents";
+import { childrenWithoutActiveGoal } from "../src/server-goals";
+import { surveyProfileInput } from "../src/server-survey";
+import type { DashboardChild, DashboardSummary } from "../src/be2FinanceApi";
+import type { ServerConsent, ServerConnection } from "../src/be2FinanceApi";
 import { createDemoState } from "../src/demo";
 import { ownFinancialUpdate, type State } from "../src/model";
 import { canAnalyzeParent } from "../src/plan-household";
@@ -21,6 +26,65 @@ function scenario() {
   state.replanDraft = createDecreaseDraft(state.savedPlan!, state.surplusEvent);
   return state;
 }
+
+test("server survey submission keeps risk caps, actual income score and provisional preferences", () => {
+  const survey: State["survey"] = { risk: [0, 4, 4, 4, 4], pairs: Array(6).fill("equal"), index: 10, completed: true, by: "A" };
+  assert.deepEqual(surveyProfileInput(survey), { investmentType: "CONSERVATIVE", preferenceType: "BALANCED",
+    incomeStabilityScore: 4, preferenceAssessment: "FINAL" });
+  const unknown = surveyProfileInput({ ...survey, pairs: Array(6).fill("unknown") });
+  assert.equal(unknown?.preferenceType, "BALANCED");
+  assert.equal(unknown?.preferenceAssessment, "BALANCED_UNKNOWN");
+  assert.equal(surveyProfileInput({ ...survey, risk: [4, 4, 0, 4, 4] })?.incomeStabilityScore, 0);
+  assert.equal(surveyProfileInput({ ...survey, completed: false }), null);
+  assert.equal(surveyProfileInput({ ...survey, risk: [0, 4, null, 4, 4] }), null);
+});
+
+test("first-plan entry excludes children with an active goal and unknown dashboard state", () => {
+  const registered = ["active", "empty", "unknown"].map((id) => ({ childId: id, displayName: id, birthDate: "2024-01-01" }));
+  const entry = (id: string, hasGoal: boolean): DashboardChild => ({ childId: id, displayName: id,
+    goal: hasGoal ? { goalId: "goal", goalName: "Education", targetAmountKrw: 20000000, targetDate: "2036-12-03", monthlyBudgetKrw: 100000 } : null,
+    planId: hasGoal ? "plan" : null, revision: hasGoal ? 1 : null, confirmedMonthlyContributionKrw: hasGoal ? 100000 : null, forecast: null });
+  const dashboard: DashboardSummary = { financeSummary: { monthlyAvailableKrw: 423333 }, householdMonthlyContributionKrw: 100000,
+    remainingKrw: 323333, overBudget: false, activeReviewEvent: null, children: [entry("active", true), entry("empty", false)] };
+  assert.deepEqual(childrenWithoutActiveGoal(registered, dashboard).map((child) => child.childId), ["empty"]);
+  assert.deepEqual(childrenWithoutActiveGoal([registered[0]!], dashboard), []);
+  assert.deepEqual(childrenWithoutActiveGoal([], dashboard), []);
+});
+
+test("live consent retry preserves a narrower active collection scope and does not duplicate successful writes", async () => {
+  const collection: ServerConsent = { consentId: "collection", consentType: "MYDATA_CONNECTION",
+    policyVersion: "mydata-2026.12", status: "ACTIVE", scope: { sources: [
+      { institutionCode: "BANK_ONLY", sector: "BANK", dataTypes: ["BANK_TRANSACTION"] },
+    ] } };
+  const writes: string[] = [];
+  const api = {
+    consents: async () => ({ items: [collection] }),
+    registerConsent: async () => { writes.push("register"); return collection; },
+    revokeConsent: async () => { writes.push("revoke"); return collection; },
+  };
+  const extraCard: ServerConnection = { connectionId: "card", institutionCode: "CARD", institutionName: "Card",
+    sector: "CARD", status: "AVAILABLE", dataTypes: ["CARD_STATEMENT"] };
+  await saveConsentSelection(api, { collection: true, analysis: false, share: false }, [extraCard], undefined, "SUMMARY");
+  assert.deepEqual(writes, [], "continuing does not broaden the original bank-only permission");
+});
+
+test("live collection can be re-enabled after withdrawal and upstream failures are propagated", async () => {
+  const source: ServerConnection = { connectionId: "bank", institutionCode: "MOCK_BANK", institutionName: "Bank",
+    sector: "BANK", status: "DISCONNECTED", dataTypes: ["BANK_TRANSACTION"] };
+  const saved: ServerConsent = { consentId: "new", consentType: "MYDATA_CONNECTION", policyVersion: "mydata-2026.12",
+    status: "ACTIVE", scope: {} };
+  const registered: unknown[] = [];
+  const api = {
+    consents: async () => ({ items: [] as ServerConsent[] }),
+    registerConsent: async (body: unknown) => { registered.push(body); return saved; },
+    revokeConsent: async () => saved,
+  };
+  await saveConsentSelection(api, { collection: true, analysis: false, share: false }, [source], undefined, "SUMMARY");
+  assert.deepEqual(registered, [{ consentType: "MYDATA_CONNECTION", policyVersion: "mydata-2026.12", renew: true,
+    scope: { sources: [{ institutionCode: "MOCK_BANK", sector: "BANK", dataTypes: ["BANK_TRANSACTION"] }] } }]);
+  await assert.rejects(saveConsentSelection({ ...api, registerConsent: async () => { throw new Error("offline"); } },
+    { collection: true, analysis: false, share: false }, [source], undefined, "SUMMARY"), /offline/);
+});
 const signal = (baseline: number, amounts: number[]): SurplusEvent => ({
   id: "test-event",
   baseline,

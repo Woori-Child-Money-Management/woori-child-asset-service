@@ -1,0 +1,28 @@
+/* Server-backed content using develop's recommendation and product-editor presentation. */
+.server-portfolio .server-recommend-start > .button,
+.server-portfolio .recommend-portfolio > .button {
+  width: 100%;
+  margin-top: var(--space-medium);
+}
+.server-portfolio .server-portfolio-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  margin-block: var(--space-medium);
+}
+.server-portfolio .server-selected-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-small);
+  color: var(--color-primary);
+  font-size: var(--text-description);
+}
+.server-portfolio .direct-chart-row .donut-chart strong {
+  font-size: var(--text-page);
+}
+.server-portfolio .direct-editable-product {
+  background: var(--color-surface);
+}
+.server-portfolio > .flow-note {
+  margin-block: var(--space-medium);
+}
