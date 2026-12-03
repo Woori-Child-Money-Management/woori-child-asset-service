@@ -68,8 +68,8 @@ public record AllowedSource(
         Sector sector,                    // BANK, CARD
         String subjectKey,                // Mock 호출의 subjectKey
         Set<DataType> dataTypes,          // BANK_TRANSACTION, CARD_STATEMENT
-        Set<String> accountKeys,          // 비어 있으면 기관 전체(MVP)
-        Set<String> cardKeys) {}
+        Set<String> accountKeys,          // BANK: 허용 계좌 키(명시), CARD: 빈 집합
+        Set<String> cardKeys) {}          // CARD: 허용 카드 키(명시), BANK: 빈 집합
 
 public record ConsentRef(UUID consentId, String policyVersion, Instant grantedAt, Instant expiresAt) {}
 
@@ -78,7 +78,7 @@ public enum Sector { BANK, CARD }
 public enum DataType { BANK_TRANSACTION, CARD_STATEMENT }
 ```
 
-`subjectKey`는 실제 토큰이 아닌 Mock 정보주체 식별자다. FE/AI/LLM/로그에 원천 조회 DTO를 직렬화하지 않는다. BE3/BE4에는 필요한 권한 결과만 제공한다. `accountKeys/cardKeys` 빈 집합은 허용 기관 전체(MVP)이며 미지원 제한 요청은 거부한다. allowedSources는 수집/분석 동의 모두 유효한 경우에만 채운다.
+`subjectKey`는 실제 토큰이 아닌 Mock 정보주체 식별자다. FE/AI/LLM/로그에 원천 조회 DTO를 직렬화하지 않는다. BE3/BE4에는 필요한 권한 결과만 제공한다. `accountKeys/cardKeys`는 연결의 `resource_keys`를 명시적으로 담는다. 빈 집합은 "전체 허용"이 아니라 허용 키 없음이며, BE2는 범위 밖으로 처리한다. 계좌·카드 개별 선택 동의는 후속 범위이고 미지원 제한 요청은 거부한다. `toString()`은 subjectKey를 출력하지 않는다. allowedSources는 수집/분석 동의 모두 유효한 경우에만 채운다.
 
 ## 4. 판정 규칙
 
@@ -134,3 +134,26 @@ actorId, 요청자별 shareLevelToActor, evaluatedAt, 인증 세션 ID는 버전
 - 확정 트랜잭션이 잠금을 잡은 동안 철회 요청은 대기한다. 커밋 후 철회가 반영되고 `accessVersion`이 바뀐다.
 - 철회가 먼저 커밋되면 확정은 `STALE_CONTEXT`로 실패한다.
 - 활성 구성원이 아닌 요청자는 `FORBIDDEN`이다. DB 장애는 `UPSTREAM_UNAVAILABLE`이다.
+
+## 7. BE2 접근 인터페이스 어댑터 (구현)
+
+BE1이 BE2의 접근 인터페이스를 `consent/internal`의 어댑터로 구현한다. BE2 서비스는 아직 실제 앱에 조립되지 않았으므로, BE2가 서비스를 빈으로 등록할 때 이 어댑터를 주입한다. 오류는 BE2 컨트롤러가 처리하는 `AnalysisFailure`로 바꾼다(권한 없음 `FORBIDDEN`, 저장소 장애 `UPSTREAM_UNAVAILABLE`).
+
+| BE2 인터페이스 | 필요 권한 | 반환 |
+| --- | --- | --- |
+| `CollectionAccess.authorizedGrants` | `START_ANALYSIS` | 수집 가능한 보호자의 허용 원천을 `Grant(subjectKey, 기관, 업권, 계좌·카드 키)`로 반환. 동의가 없으면 빈 목록 |
+| `FinanceAnalysisService.Access.requireStart` / `requireDraftRead` / `requireTransferRelease` | `START_ANALYSIS` | `AccessSnapshot` |
+| `FinanceAnalysisService.Access.requireConfirm` | `CONFIRM_ANALYSIS` | `AccessSnapshot`. 호출자 트랜잭션 안이면 `getFinanceAccessForUpdate`로 가족 행을 잠근다 |
+| `FinanceAnalysisService.Access.requireTransactionRead` | `VIEW_FAMILY` | 공유 수준이 `SELF`·`DETAIL`인 보호자의 Grant(원천 상세) |
+| `FinanceAnalysisService.Access.requireConfirmedRead` | `VIEW_FAMILY` | 공유 수준이 `NONE`이 아닌 보호자의 Grant(확정 결과) |
+| `ChildService.ChildReadAccess.allowed`, `DashboardQueryService.Access.canRead` | `VIEW_FAMILY` | 구성원이면 true, 아니면 false |
+| `InitialPlanService.Access.find` | READ `VIEW_FAMILY`, EDIT·DELETE `MANAGE_CHILD_GOAL`, CONFIRM `APPROVE_PLAN` | 권한이 없으면 null, 있으면 모임장과 활성 보호자 목록. CONFIRM은 트랜잭션 안에서 가족 행을 잠근다 |
+
+`AccessSnapshot` 매핑:
+
+- `version` = `accessVersion`, `activeGuardianCount` = 활성 보호자 수
+- `restrictedCollectionScope` = 수집 가능한 보호자가 자기 매핑 연결 일부를 동의에서 뺀 경우 true(BE2 문서의 "일부 범위")
+- `visibleLabelSubjects` = 공유 수준이 `SELF`·`DETAIL`인 보호자의 subjectKey
+- `guardianNames` = 수집 대상 subjectKey별 보호자 표시 이름(BE2 내부 이체 판별용)
+
+**보류:** `FinanceMonthlyQueryService.ScopeAccess.canRead(familyId, scopeKey)`는 요청자가 없고 `scopeKey`가 BE2가 만든 해시라 포함 원천을 알 수 없다. BE2가 `scopeKey`별 원천 목록을 저장해 넘겨주는 계약이 정해지면 구현한다(BE1·BE2·BE4 협의).

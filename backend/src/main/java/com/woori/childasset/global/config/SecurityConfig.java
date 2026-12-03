@@ -1,30 +1,73 @@
 package com.woori.childasset.global.config;
 
+import java.io.IOException;
+import java.util.Map;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpStatus;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+
+import com.woori.childasset.global.error.ErrorCode;
+import com.woori.childasset.global.security.DemoGuardianHeaderFilter;
+import com.woori.childasset.global.web.ErrorResponse;
+import com.woori.childasset.global.web.TraceIdFilter;
+
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 public class SecurityConfig {
 
+    /** BE1 family and consent APIs (F03~F11). Every other path keeps its previous rule. */
+    static final String[] BE1_PATHS = {
+            "/api/v1/families", "/api/v1/families/*", "/api/v1/families/*/invitations",
+            "/api/v1/families/*/members/me", "/api/v1/family-invitations/accept",
+            "/api/v1/families/*/finance-consents", "/api/v1/families/*/finance-consents/me",
+            "/api/v1/families/*/finance-consents/*/revoke", "/api/v1/finance-connections/me"
+    };
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        return http
+    SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment) throws Exception {
+        http
+                // Bearer/header APIs do not use cookies; CSRF is revisited with login (F14).
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                        .requestMatchers(BE1_PATHS).authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .build();
+                        .authenticationEntryPoint((request, response, e) ->
+                                write(request, response, ErrorCode.UNAUTHENTICATED))
+                        .accessDeniedHandler((request, response, e) ->
+                                write(request, response, ErrorCode.FORBIDDEN)));
+        if (environment.acceptsProfiles(Profiles.of("local"))) {
+            http.addFilterBefore(new DemoGuardianHeaderFilter(), AnonymousAuthenticationFilter.class);
+        }
+        return http.build();
+    }
+
+    private static void write(HttpServletRequest request, HttpServletResponse response, ErrorCode code)
+            throws IOException {
+        response.setStatus(code.status().value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        JSON.writeValue(response.getOutputStream(), new ErrorResponse(code.name(), code.defaultMessage(),
+                Map.of(), TraceIdFilter.current(request)));
     }
 }
