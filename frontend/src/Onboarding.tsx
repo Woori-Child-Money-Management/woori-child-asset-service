@@ -134,9 +134,9 @@ export default function Onboarding({
     return (
       <>
         <h1 className="connect-title">
-          마이데이터 동의와
+          <span className="connect-edited-emphasis">마이데이터 동의</span>와
           <br />
-          <span>공유 범위를</span>
+          <span>공유 범위<span className="connect-edited-particle">를</span></span>
           <br />
           확인해 주세요
         </h1>
@@ -149,7 +149,7 @@ export default function Onboarding({
           </>
         ) : (
           <>
-            <section className="connect-card">
+            <section className="connect-card preview-hidden">
               <span className="connect-card-icon">
                 <Icon name="wallet" size={20} />
               </span>
@@ -164,7 +164,7 @@ export default function Onboarding({
             <ConsentGroup>
               <ConsentRow
                 all
-                title="전체 동의"
+                title={<span className="connect-edited-consent">전체 동의</span>}
                 checked={consentsDone}
                 onChange={(checked) =>
                   update(
@@ -256,7 +256,7 @@ export default function Onboarding({
               </Button>
             </div>
             {own.connected && (
-              <div className="own-summary">
+              <div className="own-summary preview-hidden">
                 <span>
                   나의 모의 월 소득 <b>{me === "A" ? "320" : "280"}만 원</b>
                 </span>
@@ -265,10 +265,12 @@ export default function Onboarding({
                 </span>
               </div>
             )}
-            <Notice>
-              가족 초대를 수락해도 금융정보 공유에는 자동 동의되지 않아요. 실제 계좌 연결이나 조회는
-              이루어지지 않아요.
-            </Notice>
+            <div className="preview-hidden">
+              <Notice>
+                가족 초대를 수락해도 금융정보 공유에는 자동 동의되지 않아요. 실제 계좌 연결이나 조회는
+                이루어지지 않아요.
+              </Notice>
+            </div>
             <details className="demo-options">
               <summary>시연용 연결 응답 설정</summary>
               <select
@@ -343,7 +345,7 @@ export default function Onboarding({
             )}
           </section>
         )}
-        <section className="invite-status">
+        <section className="invite-status preview-hidden">
           <span className="invite-avatar">
             {s.members[otherParent(invitation.from)].role || "배우자"}
           </span>
@@ -377,7 +379,7 @@ export default function Onboarding({
                   : "초대 전"}
           </span>
         </section>
-        <p className="signup-note">
+        <p className="signup-note preview-hidden">
           수락은 가족 연결에만 해당해요. 금융정보 공유 동의는 각자 따로 받아요.
         </p>
         {invitation.status === "pending" && me !== invitation.from && (
@@ -411,7 +413,7 @@ export default function Onboarding({
             나중에 초대할게요
           </button>
         )}
-        <div className="signup-demo">
+        <div className="signup-demo preview-hidden">
           <Switcher parent={me} onChange={(parent) => update({ parent })} />
           {invitation.status === "pending" && me === invitation.from && (
             <p>

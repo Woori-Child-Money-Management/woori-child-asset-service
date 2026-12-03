@@ -71,8 +71,8 @@ export default function GoalEntry({
         </section>
       )}
       <section className="goal-section">
-        <p className="goal-question">무엇을 준비할까요?</p>
-        <div className="goal-chips" role="radiogroup" aria-label="자금 마련 목적">
+        <p className="goal-question integrated-goal-purpose-question">무엇을 준비할까요?</p>
+        <div className="goal-chips integrated-goal-purpose-options" role="radiogroup" aria-label="자금 마련 목적">
           {["교육자금", "성장자금", "독립자금", "직접 입력"].map((name) => {
             const custom = !["교육자금", "성장자금", "독립자금"].includes(goal.name);
             const active = name === "직접 입력" ? custom : goal.name === name;
@@ -114,7 +114,7 @@ export default function GoalEntry({
             <button
               key={amount}
               type="button"
-              className={goal.amount === amount ? "active" : ""}
+              className={`${goal.amount === amount ? "active" : ""} ${amount === 20000000 ? "integrated-goal-amount-2000" : ""}`}
               onClick={() => update({ goal: { ...goal, amount } }, true)}
             >
               {money(amount)}
@@ -167,7 +167,7 @@ export default function GoalEntry({
           </p>
         )}
       </section>
-      <section className="goal-section">
+      <section className="goal-section goal-essential">
         <p className="goal-question">꼭 필요한 자금인가요?</p>
         <div className="goal-chips" role="radiogroup" aria-label="필수 자금 여부">
           <button
@@ -196,7 +196,7 @@ export default function GoalEntry({
           </p>
         )}
       </section>
-      <section className="goal-section">
+      <section className="goal-section goal-monthly">
         <p className="goal-question">매달 얼마씩 넣을까요?</p>
         <div className="goal-budget">
           <div>
@@ -245,7 +245,7 @@ export default function GoalEntry({
           )}
         </div>
         {needed > 0 && budget > 0 && budget < needed && (
-          <p className="goal-hint">
+          <p className="goal-hint integrated-goal-needed-note">
             원금 기준으로 목표까지 매달 약 {money(needed)}이 필요해요. 예상 수익은 추천 화면에서
             확인할 수 있어요.
           </p>

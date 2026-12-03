@@ -47,7 +47,7 @@ export function MyInformation({ s, update, go, footer, notify, fail }: FlowProps
           </div>
         </div>
       </div>
-      <div className="signup-info">
+      <div className="signup-info preview-hidden">
         <Icon name="shield" size={18} />
         <p>이 브라우저에만 저장해요. 실제 회원가입이나 본인인증은 진행되지 않아요.</p>
       </div>

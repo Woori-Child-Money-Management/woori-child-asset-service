@@ -59,6 +59,7 @@ const titles: Record<Screen, string> = {
   dashboard: "내 계획 한눈에 보기",
   complete: "모의 저장 결과",
 };
+
 const registrationStep: Partial<Record<Screen, number>> = {
   start: 0,
   invite: 0,
@@ -425,17 +426,11 @@ export default function App() {
             초대 코드로 참여하기
           </Button>
         </div>
-        {toast && (
-          <div className="toast" role="status">
-            <Icon name="check" size={16} />
-            {toast}
-          </div>
-        )}
       </div>
     );
   }
   return (
-    <div className="app-shell">
+    <div className={`app-shell app-screen-${screen}`}>
       {isSignup ? (
         <div className="signup-top">
           <SignupHeader title={titles[screen]} onBack={back} />
@@ -586,22 +581,7 @@ export default function App() {
           </button>
         </div>
       )}
-      <div className="app-bottom-note">
-        <button onClick={() => go("home")}>
-          <Icon name="home" size={12} />
-          홈으로
-        </button>
-        <button onClick={() => setDemoOpen(true)}>
-          <Icon name="reset" size={12} />
-          시연 설정·초기화
-        </button>
-      </div>
-      {toast && (
-        <div className="toast" role="status">
-          <Icon name="check" size={16} />
-          {toast}
-        </div>
-      )}
+
       {promptOpen && (
         <div className="modal-backdrop">
           <section

@@ -53,7 +53,7 @@ export function BudgetChart({
           </div>
         ))}
       </div>
-      <p className="small muted">
+      <p className="small muted integrated-allocation-note">
         모든 비율은 전체 설정 예산 기준이에요. 미사용 예산은 납입하거나 투자하는 금액이 아니에요.
       </p>
       {budget <= 0 && (
@@ -112,7 +112,7 @@ export function ForecastChart({ expected, target }: { expected: number; target: 
             {money(met ? Math.max(0, expected - target) : Math.max(0, target - expected))}
           </strong>
         </div>
-        <p className="small muted">
+        <p className="small muted integrated-forecast-note">
           예상액 ÷ 목표금액 × 100이에요. 실제 적립률이나 성공 확률이 아니에요. 원형은 최대 100%까지
           채우되 숫자는 실제 비율로 표시해요.
         </p>

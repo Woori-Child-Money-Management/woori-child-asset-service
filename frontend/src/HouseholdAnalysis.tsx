@@ -53,10 +53,10 @@ export function AnalysisSummaryCard({
             본인 계좌 간·부부 간 이체로 표시된 모의 거래는 소득·지출에서 제외해요. 동일 거래 ID는 한
             번만 집계해요.
           </p>
-          <p>모의 은행 거래·카드 청구내역 기준이며 실제 금융 데이터가 아니에요.</p>
+          <p className="analysis-mock-note">모의 은행 거래·카드 청구내역 기준이며 실제 금융 데이터가 아니에요.</p>
         </details>
       </section>
-      <section className="analysis-card">
+      <section className="analysis-card analysis-assets">
         <div className="analysis-card-head">
           <span className="analysis-card-label">부부 금융자산</span>
           <span className="analysis-pill">{badge}</span>
@@ -139,10 +139,10 @@ export default function HouseholdAnalysis({ s, go, footer, notify }: FlowProps) 
             </Card>
           )}
           {upToDate && confirmed && (
-            <Notice>
+            <div className="preview-hidden"><Notice>
               {new Date(confirmed.confirmedAt).toLocaleString("ko-KR")}에 확정한 결과예요. 같은 가족
               그룹이 이 결과를 함께 사용해요.
-            </Notice>
+            </Notice></div>
           )}
           {footer(
             upToDate ? (registering ? "다음 · 자녀 등록" : "홈으로") : "이 결과로 확정하기",

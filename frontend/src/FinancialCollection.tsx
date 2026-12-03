@@ -20,7 +20,7 @@ export default function FinancialCollection({ s, update, go, footer, fail }: Flo
         const member = isMember(s, p);
         const allowed = canAnalyzeParent(s, p);
         return (
-          <section className="family-card" key={p}>
+          <section className="family-card" data-family-parent={p} key={p}>
             <div className="family-card-head">
               <span className="invite-avatar">{s.members[p].role || `부모 ${p}`}</span>
               <strong>

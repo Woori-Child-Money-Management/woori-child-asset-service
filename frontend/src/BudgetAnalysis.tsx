@@ -21,7 +21,7 @@ export default function BudgetAnalysis({ s, update, go, fail }: FlowProps) {
   const patch = (p: Partial<typeof design>) => update({ planDesign: { ...design, ...p } }, true);
   return (
     <>
-      <div className="page-intro">
+      <div className="page-intro integrated-budget-head">
         <span className="eyebrow">STEP 3 · 가계 분석·예산 입력</span>
         <h1>
           우리 가족의 가계를 살펴보고,
@@ -32,7 +32,7 @@ export default function BudgetAnalysis({ s, update, go, fail }: FlowProps) {
       <Card className="direct-financial-totals">
         <div className="row">
           <h2>부부 총 금융자산</h2>
-          <span className="badge push">동의 범위</span>
+          <span className="badge push integrated-scope-badge">동의 범위</span>
         </div>
         <strong className="direct-assets-amount">
           {analysis.included.length ? money(analysis.assets) : "연결·동의 후 확인"}
@@ -49,7 +49,7 @@ export default function BudgetAnalysis({ s, update, go, fail }: FlowProps) {
           <strong>월 잉여액 · 소득 − 지출</strong>
           <b>{analysis.included.length ? wonAmount(analysis.surplus) : "—"}</b>
         </div>
-        <p className="small muted">
+        <p className="small muted integrated-analysis-scope">
           이번 집계: {analysis.included.map((p) => `부모 ${p}`).join("·") || "아직 없음"}
           {!analysis.complete && " · 부부 전체 합산이 아니에요."}
         </p>
@@ -75,7 +75,7 @@ export default function BudgetAnalysis({ s, update, go, fail }: FlowProps) {
           onError={fail}
           hint="원 단위의 양의 정수로 직접 입력해 주세요. 입력 예산이 다음 단계의 배분 한도가 돼요."
         />
-        <p className="small muted">
+        <p className="small muted integrated-budget-note">
           보험료를 포함한 총 월 예산이에요. 예산을 전부 사용할 필요는 없어요.
         </p>
       </Card>

@@ -6,6 +6,9 @@ import "./onboarding.css";
 import "./planning-ui.css";
 import "./direct-plan.css";
 import "./design-system.css";
+import "./imported-design.css";
+
+document.title = "우리 아이 WON해";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

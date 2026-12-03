@@ -54,7 +54,7 @@ export default function DirectProductDesigner({ s, update, go, fail }: FlowProps
           아이의 내일을 직접 그려요.
         </h1>
         <p>
-          {s.goal.name} · {duration(s.goal.months)} 뒤 {money(s.goal.amount)} 목표
+          {duration(s.goal.months)} 뒤 {money(s.goal.amount)} 목표
         </p>
       </div>
       {redesign && (
@@ -304,7 +304,7 @@ function DirectProductCard({
   const issue = directTermsIssue(p, t),
     projection = issue ? null : directProjection(p, t, goalMonths, fundRate);
   return (
-    <Card className={`direct-editable-product ${t.selected ? "selected" : ""}`}>
+    <Card className={`direct-editable-product integrated-product-${p.id} ${t.selected ? "selected" : ""}`}>
       <div className="row">
         <span className="badge">모의 상품 · {p.group}</span>
         <label className="direct-product-check push">
@@ -327,7 +327,7 @@ function DirectProductCard({
               ? "기간별 모의 환급률 적용"
               : "보장성 · 목표시점 환급금 0원"}
       </strong>
-      <p className="small muted">{p.description}</p>
+      <p className="small muted integrated-product-description">{p.description}</p>
       <WonField
         label="상품별 월 납입액"
         value={String(t.monthly)}
@@ -347,7 +347,7 @@ function DirectProductCard({
           ))}
         </select>
       </label>
-      <p className="small muted">
+      <p className="small muted integrated-product-terms">
         월 {wonAmount(p.minMonthly)}~{wonAmount(p.maxMonthly)} · 상품 만기·운용기간{" "}
         {duration(t.months)}
         <br />

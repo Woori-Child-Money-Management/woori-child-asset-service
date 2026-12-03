@@ -134,13 +134,13 @@ export default function Home({ s, update, go, footer }: FlowProps) {
               </div>
             </div>
             <div className="home-goal">
-              <Pill tone="outline">
+              <span className="preview-hidden"><Pill tone="outline">
                 {s.invitation.status === "accepted"
                   ? `${(["A", "B"] as Parent[])
                       .map((p) => s.members[p].role || `부모 ${p}`)
                       .join("·")} 가족 연결됨`
                   : "배우자 초대 대기"}
-              </Pill>
+              </Pill></span>
               <h1>
                 {plan.child.name}의
                 <br />
@@ -259,7 +259,7 @@ export default function Home({ s, update, go, footer }: FlowProps) {
         )}
 
         {confirmed && (
-          <Card className="home-card">
+          <Card className="home-card integrated-family-summary">
             <div className="home-card-head">
               <span>우리 가족 전체</span>
               {diagnosis && (
@@ -295,7 +295,7 @@ export default function Home({ s, update, go, footer }: FlowProps) {
               />
             </div>
             {diagnosis && (
-              <p className="small muted">
+              <p className="small muted integrated-family-diagnosis">
                 선호도 · {policies[diagnosis.preference.code].name} · 분석 확정{" "}
                 {new Date(confirmed.confirmedAt).toLocaleDateString("ko-KR")}
               </p>
@@ -478,7 +478,7 @@ export default function Home({ s, update, go, footer }: FlowProps) {
                 </span>
                 적립 현황
               </span>
-              <Pill tone="outline">실행 내역 없음</Pill>
+              <span className="preview-hidden"><Pill tone="outline">실행 내역 없음</Pill></span>
             </div>
             <p className="home-card-note">
               실제 상품 가입·납입·투자 내역은 없어요. 자산은 입력한 금액으로 표시되며 자동으로
@@ -548,7 +548,7 @@ export default function Home({ s, update, go, footer }: FlowProps) {
           </details>
         )}
 
-        <div className="home-shortcuts">
+        <div className="home-shortcuts preview-hidden">
           <button onClick={() => go("family")}>
             <Icon name="family" size={18} />
             가족·연결 상태

@@ -93,7 +93,7 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
       >
         예시 정보로 채우기
       </button>
-      <div className="child-privacy">
+      <div className="child-privacy preview-hidden">
         <Icon name="shield" size={18} />
         <p>
           이 브라우저에만 저장해요.

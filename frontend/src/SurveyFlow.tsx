@@ -4,7 +4,6 @@ import type { FlowProps } from "./Registration";
 import {
   QUESTIONS_DRAFT,
   TOTAL_QUESTIONS,
-  factorLabels,
   pairQuestions,
   riskQuestions,
 } from "./survey-questions";
@@ -58,7 +57,7 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
           <Pill tone="white">추천 전 · 가족당 한 번</Pill>
           <QuestionTitle text={"추천 전에\n우리 가족의\n선호도를 알아볼게요"} />
           <p className="survey-lead">
-            {TOTAL_QUESTIONS}개 질문으로 투자유형과 상품을 고르는 기준을 확인해요. 다음 자녀 계획에도
+            투자유형과 상품을 고르는 기준을 확인해요. 다음 자녀 계획에도
             그대로 써요.
           </p>
         </div>
@@ -82,7 +81,7 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
             </div>
           </section>
         </div>
-        <p className="survey-note is-left">
+        <p className="survey-note is-left preview-hidden">
           서비스 안에서 추천에 쓰는 진단이에요. 은행의 공식 투자성향 평가를 대신하지 않아요.
         </p>
         {footer(survey.completed ? "다시 진단하기" : "진단 시작하기", () => {
@@ -130,7 +129,7 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
                 <div className="survey-head is-center">
                   <span className="survey-eyebrow">1부 · {q.item}</span>
                   <QuestionTitle text={q.question} />
-                  <p className="survey-lead">정답은 없어요. 우리 가족에게 편한 속도를 찾는 질문이에요.</p>
+                  <p className="survey-lead">{q.guidance ?? "정답은 없어요."}</p>
                   <DraftBadge />
                 </div>
                 <div className="survey-answers" role="radiogroup" aria-label={q.item}>
@@ -161,12 +160,12 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
                 <div className="survey-head is-center">
                   <span className="survey-eyebrow">2부 · 상품 선택 기준</span>
                   <QuestionTitle text={q.question} />
-                  <p className="survey-lead">정답은 없어요. 우리 가족에게 편한 속도를 찾는 질문이에요.</p>
+                  <p className="survey-lead">{q.context}</p>
                   <DraftBadge />
                 </div>
                 <div className="survey-answers" role="radiogroup" aria-label="두 기준 비교">
                   {(["a", "b"] as const).map((side, n) => {
-                    const factor = factorLabels[q[side]];
+                    const factor = q.options[side];
                     return (
                       <AnswerCard
                         key={side}
@@ -180,13 +179,13 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
                   })}
                   <AnswerCard
                     index={2}
-                    title="둘 다 비슷하게 중요해요"
+                    title={q.options.equal.title}
                     selected={value === "equal"}
                     onClick={() => pick("equal")}
                   />
                   <AnswerCard
                     index={3}
-                    title="잘 모르겠어요"
+                    title={q.options.unknown.title}
                     selected={value === "unknown"}
                     onClick={() => pick("unknown")}
                   />
@@ -258,11 +257,11 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
       </p>
       <Card className="survey-card">
         <span className="survey-eyebrow">상품을 고르는 기준</span>
-        <strong className="survey-policy">{policy.name}</strong>
-        <p className="survey-card-text">{policy.description}</p>
+        <strong className="survey-policy">{preference.status === "provisional" ? "선택 기준 미확정" : policy.name}</strong>
+        <p className="survey-card-text">{preference.status === "provisional" ? "정보가 부족해 균형형 기준을 임시로 사용해요." : policy.description}</p>
         {preference.status === "provisional" && (
           <Notice warning>
-            '잘 모르겠어요' 응답이 있어 균형형을 잠정 적용했어요. 다시 진단하면 더 정확해져요.
+            답변 정보가 부족해 균형형 기준을 잠정 적용했어요. 고객님의 선호가 균형형으로 확정된 결과는 아니에요.
           </Notice>
         )}
       </Card>

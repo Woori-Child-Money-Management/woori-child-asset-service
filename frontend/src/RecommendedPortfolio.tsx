@@ -196,7 +196,7 @@ export default function RecommendedPortfolio({ s, update, go, fail }: FlowProps)
           ))}
         </ol>
       </Card>
-      <p className="flow-note is-left">
+      <p className="flow-note is-left preview-hidden">
         모든 상품은 가상이에요. 채권형·주식형은 원금 손실이, 저축성 보험은 중도 해지 시 손실이 생길
         수 있어요. 다음 화면에서 상품과 금액을 직접 바꿀 수 있어요.
       </p>

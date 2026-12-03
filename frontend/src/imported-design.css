@@ -1,0 +1,59 @@
+/* Native design merged from woori-ui-edits (2).json. Survey presentation retained from the current version. */
+:root .preview-hidden { display: none !important; }
+:root .splash-features > li > span { display: none; }
+:root .app-shell:is(
+  .app-screen-start, .app-screen-invite, .app-screen-connect,
+  .app-screen-household-analysis, .app-screen-child-count, .app-screen-home,
+  .app-screen-goal, .app-screen-survey-intro, .app-screen-survey, .app-screen-survey-result
+) > .app-bottom-note { display: none; }
+:root :is(.screen-start, .screen-child-count) > .signup-title,
+:root .screen-invite > .signup-title,
+:root .screen-connect > .connect-title,
+:root .screen-household-analysis > .analysis-title,
+:root .screen-goal > .goal-title,
+:root :is(.screen-survey-intro, .screen-survey) .survey-title { font-weight: 700; }
+:root .screen-connect .connect-edited-emphasis { color: var(--color-primary); }
+:root .screen-connect .connect-title .connect-edited-particle,
+:root .screen-connect .connect-edited-consent { color: var(--color-ink); }
+:root .screen-household-analysis > .big-number-hero,
+:root .screen-household-analysis > .big-number-hero > :is(span, small) { font-weight: 700; }
+:root .screen-household-analysis .analysis-assets,
+:root .screen-household-analysis .analysis-mock-note,
+:root .screen-home .home-mock-note,
+:root .screen-survey .survey-draft { display: none; }
+body:has(.app-screen-household-analysis) > .bottom-bar .signup-footer-note,
+body:has(.app-screen-survey) > .bottom-bar > small { display: none; }
+
+/* JSON deletion of the shared bottom controls is materialized in App.tsx.
+   Suppress the separate explanatory footer notes as requested. */
+:root .bottom-bar > small,
+:root .signup-footer-note { display: none; }
+:root .screen-goal-details > .goal-title,
+:root .screen-family > :is(.signup-title, .signup-lead),
+:root .screen-analysis .integrated-budget-head,
+:root .screen-analysis .integrated-budget-head > p,
+:root .screen-approval > .flow-head .accent-title,
+:root .screen-approval > .plan-summary > .big-number,
+:root .screen-approval > .plan-summary .key-value-row.is-total { font-weight: 700; }
+:root .screen-goal-details .goal-essential > :is(.goal-question, .goal-chips),
+:root .screen-analysis :is(.integrated-analysis-scope, .integrated-scope-badge, .integrated-budget-note),
+:root .screen-family > [data-family-parent="A"],
+:root .screen-products .integrated-allocation-note,
+:root .screen-approval :is(.flow-head > .flow-lead, .plan-summary > .flow-card-head > .pill,
+  .integrated-allocation-note, .flow-subheading > .pill, .integrated-forecast-note) { display: none; }
+:root .screen-analysis .direct-financial-totals > .row > h2,
+:root .screen-analysis .direct-financial-totals > .summary-line.border-top > strong { color: var(--color-primary); }
+:root .screen-products :is(.integrated-product-saving, .integrated-product-deposit, .integrated-product-saving2) > .integrated-product-description,
+:root .screen-products :is(.integrated-product-saving, .integrated-product-cash-account, .integrated-product-deposit, .integrated-product-saving2) > .integrated-product-terms { display: none; }
+:root .app-shell .screen-home .home-welcome > h1 { font-weight: 700; }
+:root .app-shell .screen-home .integrated-family-summary > .home-card-head > span,
+:root .app-shell .screen-home .integrated-family-summary > .home-rows > .key-value-row > span,
+:root .app-shell .screen-home .home-family-number .big-number > small { font-weight: 700; }
+:root .app-shell .screen-home .home-family-number .big-number > span { font-weight: 400; }
+:root .screen-home .integrated-family-diagnosis { display: none; }
+
+/* Shared goal/budget components retain unedited content on their other screens. */
+:root .screen-goal :is(.integrated-goal-purpose-question, .integrated-goal-purpose-options,
+  .integrated-goal-amount-2000, .integrated-goal-needed-note),
+:root .screen-goal .goal-monthly > .field > small,
+:root .screen-analysis .direct-budget-input .field > small { display: none; }

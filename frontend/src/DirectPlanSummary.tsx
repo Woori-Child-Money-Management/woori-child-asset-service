@@ -14,10 +14,7 @@ import {
 import {
   categories,
   duration,
-  isMember,
-  memberLabel,
   money,
-  type Parent,
   type Portfolio,
 } from "./model";
 import type { FlowProps } from "./Registration";
@@ -161,31 +158,7 @@ export default function DirectPlanSummary({
         </div>
       </Card>
       <ForecastChart expected={p.result} target={goal.amount} />
-      <Card className="flow-card">
-        <div className="flow-card-head">
-          <strong className="flow-card-title">공동 승인</strong>
-          <Pill tone="outline">방식 검토 중</Pill>
-        </div>
-        <ul className="approval-rows">
-          {(["A", "B"] as Parent[])
-            .filter((parent) => isMember(s, parent))
-            .map((parent) => (
-              <li key={parent}>
-                <span className="home-avatar is-sky">
-                  {s.members[parent].role || s.members[parent].name.slice(0, 2) || parent}
-                </span>
-                <span>
-                  <strong>{memberLabel(s, parent)}</strong>
-                  <small>{saved ? "모의 저장 완료 · 실제 승인 아님" : "승인 기능 준비 중"}</small>
-                </span>
-              </li>
-            ))}
-        </ul>
-        <p className="flow-card-text">
-          모의 저장은 실제 상품 가입·납입·거래나 공동 승인 완료가 아니에요. 기존과 같이 공동 승인
-          정책은 미정으로 유지해요.
-        </p>
-      </Card>
+
       <details className="flow-card flow-details">
         <summary>저장할 계산 가정</summary>
         {snapshot.assumptions.map((text) => (
