@@ -26,11 +26,11 @@ class Be1MigrationIntegrationTests {
     void v3AppliesConnectionColumnsAndUniqueConstraints() {
         String user = UUID.randomUUID().toString();
         String email = "v3-" + user + "@example.test";
-        jdbc.update("INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, 'V3', 'ACTIVE', NOW(6))",
+        jdbc.update("INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, 'V4', 'ACTIVE', NOW(6))",
                 user, email);
         try {
             assertThatThrownBy(() -> jdbc.update(
-                    "INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, 'V3', 'ACTIVE', NOW(6))",
+                    "INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, 'V4', 'ACTIVE', NOW(6))",
                     UUID.randomUUID().toString(), email)).isInstanceOf(DataIntegrityViolationException.class);
 
             String insert = """

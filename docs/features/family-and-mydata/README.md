@@ -4,7 +4,7 @@
 
 > **구현 상태 (2026-12-03, 브랜치 `feat/be1-finance-consent`, [DEC-BE1-003](../../decisions.md#dec-be1-003-로그인-보류-기간의-be1-구현-기준))**
 >
-> - **구현:** F03~F07 가족·초대·탈퇴, F08~F11 동의·연결, 탈퇴 시 동의 철회, `FamilyAccessApi`·`FinanceAccessApi`, BE2 접근 인터페이스 어댑터, V3 마이그레이션, `local` 데모 시드.
+> - **구현:** F03~F07 가족·초대·탈퇴, F08~F11 동의·연결, 탈퇴 시 동의 철회, `FamilyAccessApi`·`FinanceAccessApi`, BE2 접근 인터페이스 어댑터, V4 마이그레이션(BE4 V3 다음), `local` 데모 시드.
 > - **보류(미구현):** 로그인 전체(F01·F02·F12~F14, JWT, Refresh Token, CSRF, `auth_sessions`·`refresh_tokens`)와 수집 동의의 비밀번호 재확인. 관련 설계는 [auth.md](auth.md)에 로그인 구현 시 적용할 안으로 남긴다.
 > - **임시 인증:** `local` 프로필에서만 `X-Demo-Guardian-Id` 헤더로 보호자를 지정한다([auth.md 상단](auth.md)).
 > - **미구현 연동:** BE2 `FinanceMonthlyQueryService.ScopeAccess`([finance-access-api.md §7](finance-access-api.md#7-be2-접근-인터페이스-어댑터-구현)).
@@ -82,7 +82,7 @@ F11~F14 ID는 공통 API 명세에 반영 전 중복 확인이 필요하다.
 
 ## 4. 데이터 모델과 마이그레이션
 
-BE1 기존 테이블은 `V2__create_service_schema.sql`의 DB-01~06이다. 아래 보완은 `V3__be1_family_consent.sql`로 적용했다(이메일·초대 토큰 UNIQUE, 소속 조회 인덱스, DB-05 `subject_key`·`resource_keys`·UNIQUE(user_id, institution_code, sector)·`connected_at` NULL 허용, 동의 조회 인덱스). 인증 테이블 2개는 로그인 보류로 V3에서 제외했다. 기존 적용 SQL은 변경하지 않는다. 버전 번호는 다른 담당의 신규 마이그레이션과 충돌하지 않게 팀에서 조율한다.
+BE1 기존 테이블은 `V2__create_service_schema.sql`의 DB-01~06이다. 아래 보완은 `V4__be1_family_consent.sql`로 적용했다(이메일·초대 토큰 UNIQUE, 소속 조회 인덱스, DB-05 `subject_key`·`resource_keys`·UNIQUE(user_id, institution_code, sector)·`connected_at` NULL 허용, 동의 조회 인덱스). 인증 테이블 2개는 로그인 보류로 제외했다. BE4가 V3를 먼저 사용해 BE1 보완은 V4다. 기존 적용 SQL은 변경하지 않는다. 버전 번호는 다른 담당의 신규 마이그레이션과 충돌하지 않게 팀에서 조율한다.
 
 | 대상 | 변경 | 이유 |
 | --- | --- | --- |
@@ -150,7 +150,7 @@ com.woori.childasset
 | 단계 | 내용 | 완료 조건 |
 | --- | --- | --- |
 | 1 | 공통 응답·오류·traceId, 보안 설정(데모 헤더) | 미인증 보호 API 401, 오류 JSON이 명세와 일치 — **완료** |
-| 2 | V3 마이그레이션 | `ddl-auto: validate` 통과 — **완료**. 로그인(F01·F02)은 **보류** |
+| 2 | V4 마이그레이션(BE1) | `ddl-auto: validate` 통과 — **완료**. 로그인(F01·F02)은 **보류** |
 | 2-1 | F12~F14, 세션·Rotation | **보류**(로그인 구현 시 진행) |
 | 3 | F03~F07 | 타 가족 접근 403, 정원·중복 소속·만료 초대 거부, 승계와 탈퇴자 차단 — **완료** |
 | 4 | F08~F11, 연결 상태 전환 | 철회·만료 즉시 반영, 초대 수락만으로 동의 미생성 — **완료** |
@@ -163,7 +163,7 @@ com.woori.childasset
 | --- | --- |
 | 단위 | JWT/세션 만료, 동의 상태 판정(만료 경계 `expires_at == now`는 만료), 범위 검증, 권한표, `accessVersion` 변화 |
 | API (`@WebMvcTest`/MockMvc) | 401·403·404·409 계약, 타 가족 ID 지정, 초대 보호자의 초대 시도, 철회 후 F08 상태 |
-| MySQL 통합 (`@Tag("integration")`) | V3 적용, 이메일·토큰 UNIQUE, 동시 수락 2건 중 1건만 성공, Refresh 경합·폐기 커밋, 철회와 `getFinanceAccessForUpdate` 직렬화 |
+| MySQL 통합 (`@Tag("integration")`) | V4 적용, 이메일·토큰 UNIQUE, 동시 수락 2건 중 1건만 성공, Refresh 경합·폐기 커밋, 철회와 `getFinanceAccessForUpdate` 직렬화 |
 
 ```powershell
 cd backend

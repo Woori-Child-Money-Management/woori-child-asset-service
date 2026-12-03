@@ -21,7 +21,7 @@ DB-01~51은 기존 우리 서비스 기준이다. DB-01~06은 BE1, DB-07~13은 B
 | 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
 | --- | --- | --- | --- |
 | id | CHAR(36) | NO | PK |
-| email | VARCHAR(254) | NO | UNIQUE (V3 적용) |
+| email | VARCHAR(254) | NO | UNIQUE (V4 적용) |
 | password_hash | VARCHAR(255) | YES | - |
 | display_name | VARCHAR(80) | NO | - |
 | status | VARCHAR(20) | NO | - |
@@ -71,7 +71,7 @@ DB-01~51은 기존 우리 서비스 기준이다. DB-01~06은 BE1, DB-07~13은 B
 
 ## DB-05 — finance_connections (금융정보 연결)
 
-보호자별 금융기관·업권 연결과 유효 상태. **BE1 쓰기 전용**, `UNIQUE(user_id, institution_code, sector)`(V3 적용). `AVAILABLE/CONNECTED/DISCONNECTED`, 만료 시 유효 상태를 계산(EXPIRED 응답 전용). AVAILABLE의 connected_at은 NULL, CONNECTED는 subject_key·connected_at·expires_at 필수. 철회/탈퇴 시 연결 행을 삭제하지 않고 DISCONNECTED로 변경한다. `subject_key`는 Mock 식별자이며 실제 금융기관 토큰이 아니므로 FE·JWT·LLM·로그에 노출하지 않는다. `resource_keys`는 연결에 속한 Mock 계좌·카드 키 JSON 배열이며, BE1이 `FinanceAccessApi`의 허용 키로 명시 전달한다(DEC-BE1-003).
+보호자별 금융기관·업권 연결과 유효 상태. **BE1 쓰기 전용**, `UNIQUE(user_id, institution_code, sector)`(V4 적용). `AVAILABLE/CONNECTED/DISCONNECTED`, 만료 시 유효 상태를 계산(EXPIRED 응답 전용). AVAILABLE의 connected_at은 NULL, CONNECTED는 subject_key·connected_at·expires_at 필수. 철회/탈퇴 시 연결 행을 삭제하지 않고 DISCONNECTED로 변경한다. `subject_key`는 Mock 식별자이며 실제 금융기관 토큰이 아니므로 FE·JWT·LLM·로그에 노출하지 않는다. `resource_keys`는 연결에 속한 Mock 계좌·카드 키 JSON 배열이며, BE1이 `FinanceAccessApi`의 허용 키로 명시 전달한다(DEC-BE1-003).
 
 | 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
 | --- | --- | --- | --- |
@@ -79,10 +79,10 @@ DB-01~51은 기존 우리 서비스 기준이다. DB-01~06은 BE1, DB-07~13은 B
 | user_id | CHAR(36) | NO | FK |
 | institution_code | VARCHAR(40) | NO | - |
 | sector | VARCHAR(16) | NO | - |
-| subject_key | VARCHAR(128) | YES | V3 추가 |
-| resource_keys | JSON | YES | V3 추가 |
+| subject_key | VARCHAR(128) | YES | V4 추가 |
+| resource_keys | JSON | YES | V4 추가 |
 | status | VARCHAR(20) | NO | - |
-| connected_at | DATETIME(6) | YES | V3에서 NOT NULL 완화 |
+| connected_at | DATETIME(6) | YES | V4에서 NOT NULL 완화 |
 | expires_at | DATETIME(6) | YES | - |
 | disconnected_at | DATETIME(6) | YES | - |
 
@@ -1037,7 +1037,7 @@ P2. 실제 수령금 1회만 반영. 보험 복수 지급 가능성은 settlemen
 
 ## DB-52 (후보) — auth_sessions (로그인 인증 세션)
 
-> 로그인 보류로 **미적용**(DEC-BE1-003). V3에 포함하지 않았다.
+> 로그인 보류로 **미적용**(DEC-BE1-003). BE1 V4에 포함하지 않았다.
 
 신규 BE1 설계 제안. JWT `sid`로 공통 MySQL 인증 세션을 검증하며 로그아웃·Refresh 재사용 시 해당 세션을 폐기한다. 최초 로그인 기준 최대 7일 절대 만료. Servlet 세션이나 Redis는 추가하지 않는다.
 
@@ -1069,7 +1069,7 @@ P2. 실제 수령금 1회만 반영. 보험 복수 지급 가능성은 settlemen
 - **최초 추천 식별자** — v5.2 물리 모델은 목표 생성 전 `draft_key`를 사용하며, 확정 계획은 고정 `planId`와 `plan_revisions`로 관리한다. BE2 기능 명세는 최초 추천부터 `planId`로 연결하므로 BE2·BE3가 발급 시점과 `draft_key` 매핑, API DTO를 합의한다. [API 연동 명세](api-spec.md)의 미확정 항목을 참조한다.
 - **가구 예산** — BE2의 가용금액 초과 경고와 v5.2의 가구 예산 부족 시 확정 보류 사이의 적용 기준을 합의한다. v5.2는 납입 전 가용금액과 산정 기준을 스냅샷에 담을 수 있다.
 - **보험·P2** — 보험 추천과 모의 가입·납입·만기 처리의 구현 범위, 가입 자격에 필요한 보호자 및 보유 상품 정보 제공은 팀 확인 대상이다. P2 3개 테이블의 마이그레이션은 후속 범위이며 모의금융 원장 식별자는 외부 참조로 보관한다.
-- **저장 책임·마이그레이션** — 하단 DBML의 BE1/BE2 TableGroup을 최신 R&R에 맞춘 제안으로 갱신한다. DB-05와 DB-07~13의 쓰기 경계, 식별자 매핑·FK·Flyway 순서·원천 보존 정책은 관련 담당과 합의한다. 신규 UNIQUE 적용 전에 기존 데이터 중복과 정규화 충돌을 확인하고 백필한다. DB-05 subject_key가 필요한 기존 연결은 가상 시드로만 매핑하고 미매핑 자료를 사용하지 않는다. 이미 적용된 V2 SQL은 보존하고 신규 버전(V3 후보)을 조율한다.
+- **저장 책임·마이그레이션** — 하단 DBML의 BE1/BE2 TableGroup을 최신 R&R에 맞춘 제안으로 갱신한다. DB-05와 DB-07~13의 쓰기 경계, 식별자 매핑·FK·Flyway 순서·원천 보존 정책은 관련 담당과 합의한다. 신규 UNIQUE 적용 전에 기존 데이터 중복과 정규화 충돌을 확인하고 백필한다. DB-05 subject_key가 필요한 기존 연결은 가상 시드로만 매핑하고 미매핑 자료를 사용하지 않는다. 이미 적용된 V2 SQL은 보존하고 신규 버전을 조율한다(BE4 V3, BE1 V4 적용).
 - **확정 권한 버전 보존** — H01 검토 상태 및 G05/R06 승인 회차에 `accessVersion`을 보존하고 최종 확정에서 비교하는 연동 기준을 적용한다. 기존 `initial_plan_intents`(DB-27)와 `plan_change_approval_rounds`(DB-37)에는 전용 컬럼이 없으므로 BE2·BE3·BE4가 저장 위치·타입(예: CHAR(64))과 마이그레이션을 협의한다. `scope_key`나 계획 revision을 권한 버전으로 대체하지 않는다. 이 문서에서는 해당 모듈의 기존 컬럼을 유지한다.
 - **BE1 인증 세션·동의** — 추가 DB 번호 및 인덱스/nullable 변경, 만료·폐기 토큰 이력 정리 정책을 팀 리뷰 후 확정한다. 신규 빈 DB와 기존 V2 DB의 마이그레이션 및 JPA validate, 두 노드 Rotation·로그아웃 경합, 철회-확정 경합을 MySQL 통합 테스트로 검증한다.
 

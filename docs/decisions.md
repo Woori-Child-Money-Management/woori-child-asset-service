@@ -240,7 +240,7 @@ P2 테이블은 후속 구현을 위한 설계이며 현재 필수 구현 범위
 
 ### 남은 협의
 
-- V3 마이그레이션 번호와 다른 담당 신규 마이그레이션의 순서(BE1 / DB)
+- BE1 마이그레이션은 BE4 V3(`V3__extend_be4_plan_review.sql`) 다음인 V4로 정했다. 이후 다른 담당 신규 마이그레이션과 번호 순서를 조율한다(BE1 / DB)
 - BE2 `FinanceMonthlyQueryService.ScopeAccess` 계약: 요청자와 `scopeKey`별 원천 목록 제공 방식(BE1 / BE2 / BE4)
 - BE2 서비스 빈 조립 시 BE1 어댑터 주입과 `runLocalBackend` 정리(BE1 / BE2 / BE3)
 - 로그인 구현 일정과 그때의 재인증 여부(BE1 / FE / 인프라)
@@ -278,8 +278,8 @@ P2 테이블은 후속 구현을 위한 설계이며 현재 필수 구현 범위
 | 마이데이터 수집 테이블 저장 책임 및 Flyway 순서 | BE1 / BE2 / DB | BE1 연결, BE2 수집·원천 저장 R&R 반영 / 물리 계약 협의 필요 |
 | 마이데이터 업무 분장 변경에 따른 공통 산출물 후속 반영 | BE1 / BE2 | API·DB 수정 제안 반영 / 팀 리뷰 전 |
 | 인증 신규 API, Cookie·CSRF·Rotation/계정 전환 | BE1 / FE / 인프라 | 구현 보류(DEC-BE1-003) · 로그인 구현 시 협의 |
-| auth_sessions/refresh_tokens 신규 DB 번호, FK·인덱스·Flyway, 기존 V2 호환 | BE1 / DB | 구현 보류 / SQL 미적용(V3 제외) |
-| BE1 V3 마이그레이션 번호, BE2 ScopeAccess 계약, BE2 어댑터 조립 | BE1 / BE2 / BE4 / DB | 협의 필요(DEC-BE1-003) |
+| auth_sessions/refresh_tokens 신규 DB 번호, FK·인덱스·Flyway, 기존 V2 호환 | BE1 / DB | 구현 보류 / SQL 미적용(BE1 V4 제외) |
+| BE1 V4 마이그레이션 번호, BE2 ScopeAccess 계약, BE2 어댑터 조립 | BE1 / BE2 / BE4 / DB | 협의 필요(DEC-BE1-003) |
 | 공유 수신자·합산 공개 범위, accessVersion과 확정 잠금 | BE1 / BE2 / BE4 | 연동 협의 필요 |
 | 가족·인증 및 금융 수집 ERD PNG 갱신 | BE1 / DB | DBML 제안 반영 / 이미지 미갱신 |
 | 관련 PR 링크 및 머지 여부 | BE1 / BE2 / BE3 | PR 생성 후 기록 |
