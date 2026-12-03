@@ -22,13 +22,14 @@ import com.woori.childasset.global.error.ErrorCode;
 import com.woori.childasset.global.security.DemoGuardianHeaderFilter;
 import com.woori.childasset.global.web.ErrorResponse;
 import com.woori.childasset.global.web.TraceIdFilter;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisController;
 
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 public class SecurityConfig {
 
-    /** BE1 family and consent APIs (F03~F11). Every other path keeps its previous rule. */
+    /** BE1 family and consent APIs (F03~F11). */
     static final String[] BE1_PATHS = {
             "/api/v1/families", "/api/v1/families/*", "/api/v1/families/*/invitations",
             "/api/v1/families/*/members/me", "/api/v1/family-invitations/accept",
@@ -49,6 +50,12 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, FinanceAnalysisController.DRAFT_PATH,
+                                FinanceAnalysisController.TRANSACTIONS_PATH,
+                                FinanceAnalysisController.LATEST_CONFIRMED_PATH).authenticated()
+                        .requestMatchers(HttpMethod.POST, FinanceAnalysisController.PATH,
+                                FinanceAnalysisController.TRANSFER_RELEASE_PATH,
+                                FinanceAnalysisController.CONFIRM_PATH).authenticated()
                         .requestMatchers(BE1_PATHS).authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions

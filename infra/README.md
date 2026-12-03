@@ -22,6 +22,24 @@ AWS 인프라, 컨테이너 및 배포 환경 관리
 
 ## Apidog에서 H01 분석 시작 확인
 
+### 일반 백엔드에서 BE1·MySQL과 연결해 실행
+
+IntelliJ에서 `ChildAssetServiceApplication`의 실행 환경에 기존 MySQL 접속 설정과
+`SPRING_PROFILES_ACTIVE=local`, `SERVER_ADDRESS=127.0.0.1`, `BE2_ANALYSIS_ENABLED=true`를 넣는다.
+`MOCK_MYDATA_BASE_URL`의 기본값은 `http://127.0.0.1:8081`이다. 이전 연도의 시연 원천을
+읽을 때는 로컬 실행에 한해 `MOCK_ANALYSIS_INSTANT=2026-04-01T01:00:00Z`를 지정할 수 있다.
+이 값은 조회 대상 월에만 적용된다. 동의 유효기간과 분석 확정 시각은 현재 시각을 사용한다.
+
+F03으로 시연 가족을 만들고 F09로 금융정보 수집·분석에 동의한 뒤, 아래 순서대로 호출한다.
+
+1. `X-Demo-Guardian-Id`에는 F03·F09를 호출한 시연 보호자 ID를 사용한다.
+2. 생성된 가족 ID로 H01을 호출한다. H01·H05에는 각 요청별 UUID `Idempotency-Key`가 필요하다.
+3. H02·H03의 검토안·거래를 확인하고, H05로 현재 버전과 보호자 선택을 전송한다.
+4. H06에서 같은 확정 분석을 조회한다. 일반 서버를 다시 켜도 확정 결과와 H05의 멱등 응답은 MySQL에서 복원된다.
+   작성 중인 검토안은 인스턴스 메모리에 보관하며 30분 뒤 만료된다.
+
+### 테스트 대역 실행
+
 1. `runMockMyData`를 `127.0.0.1:8081`에서 실행한다.
 2. IntelliJ에서 `backend` Gradle 실행 설정의 **Tasks and arguments**에 `runLocalBackend`를 입력한다. 기존 서비스 애플리케이션이 `127.0.0.1:8080`에서 뜨며, 로컬 실행에 BE1 권한·공통 DB 대역과 메모리 검토안 저장소를 연결한다. 일반 서비스 실행과 로컬 실행은 같은 백엔드 포트를 사용한다.
 3. Apidog에서 아래 요청을 전송한다.
