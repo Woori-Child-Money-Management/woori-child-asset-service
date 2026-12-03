@@ -1,5 +1,4 @@
 -- Run on the selected demonstration service database after 07, 08 and 09.
--- This is a manual data setup, not a Flyway migration.
 SET NAMES utf8mb4;
 
 SET @demo_policy_id = 'c93dcb45-f74e-4d89-8b1a-d9e5d6a405ed';
@@ -62,7 +61,6 @@ SET @demo_policy_hash = SHA2(@demo_policy_json, 256);
 SET @d01_rate_tiers = JSON_ARRAY(JSON_OBJECT('annualRate', 0.001));
 SET @d01_original_tiers = JSON_OBJECT('raw', '전액 0.10%', 'status', 'KNOWN');
 
-START TRANSACTION;
 
 -- Serialize repeated runs of this script on the same catalog.
 SELECT id
@@ -146,9 +144,3 @@ SET f.risk_grade = CAST(JSON_UNQUOTE(JSON_EXTRACT(p.source_attributes, '$.risk_g
 WHERE @demo_setup_ready AND p.product_code IN ('BB040', 'CB334')
   AND p.catalog_version = 'catalog-20261201'
   AND (f.risk_grade IS NULL OR JSON_CONTAINS_PATH(f.redemption_fee_rule, 'one', '$.penalty') = 0);
-
-COMMIT;
-
-SELECT CASE WHEN @demo_setup_ready THEN 'READY'
-    ELSE 'SKIPPED: check catalog-20261201, demo insurance fixtures and policy conflicts' END AS setup_status,
-    @demo_policy_id AS demo_policy_id, @demo_policy_version AS demo_policy_version;
