@@ -40,6 +40,7 @@ public final class MockMyDataServer implements AutoCloseable {
     public static void main(String[] args) throws IOException {
         var dataSource = new DriverManagerDataSource(requiredEnv("MOCK_DB_URL"),
                 requiredEnv("MOCK_DB_USER"), requiredEnv("MOCK_DB_PASSWORD"));
+        dataSource.setDriverClassName("com.mysql.cj.jdbc.Driver");
         var address = new InetSocketAddress(System.getenv().getOrDefault("MOCK_BIND_ADDRESS", "127.0.0.1"),
                 Integer.parseInt(System.getenv().getOrDefault("MOCK_PORT", "8081")));
         var mock = new MockMyDataServer(address, dataSource);
