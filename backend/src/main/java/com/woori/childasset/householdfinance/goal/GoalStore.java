@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -36,13 +35,14 @@ public interface GoalStore {
         CurrentPlan saveInitial(InitialSave save);
     }
 
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties("approval")
     record Composition(UUID id, int version, Child child, Target goal, LocalDate startDate,
-                       UUID confirmedAnalysisId, Approval approval, InitialPlan.Applied applied) {
+                       UUID confirmedAnalysisId, UUID confirmedSimulationId, InitialPlan.Applied applied) {
         LocalDate targetDate() {
             return startDate.plusMonths(goal.durationMonths());
         }
 
-        Composition withApproval(Approval next, InitialPlan.Applied result) {
+        Composition confirmed(UUID next, InitialPlan.Applied result) {
             return new Composition(id, version, child, goal, startDate, confirmedAnalysisId, next, result);
         }
     }
@@ -64,21 +64,15 @@ public interface GoalStore {
             return deactivatedAt == null;
         }
     }
-    record Approval(Simulation simulation, Instant expiresAt, UUID leader, Set<UUID> required, Set<UUID> approved) {
-        public Approval {
-            required = Set.copyOf(required);
-            approved = Set.copyOf(approved);
-        }
-    }
-    record ConfirmationReplay(InitialPlan.Confirm request, Approval approval, InitialPlan.Confirmation result) {}
+    record ConfirmationReplay(InitialPlan.Confirm request, InitialPlan.Applied result) {}
     record InitialSave(UUID compositionRef, int draftVersion, UUID confirmedAnalysisId, Child child, UUID goalId,
                        Target target, LocalDate startDate, LocalDate targetDate, UUID createdBy, UUID finalApprover,
-                       Instant confirmedAt, Simulation simulation) {}
+                       Instant confirmedAt, Simulation simulation, UUID requestKey, InitialPlan.Draft draft) {}
 
     @FunctionalInterface
     interface SelectedSimulations {
         // Read the leader's currently selected, confirmable BE3 preview for the exact draft.
-        Optional<Simulation> findSelected(UUID familyId, Composition composition);
+        Optional<Simulation> findSelected(UUID familyId, Composition composition, UUID simulationId);
     }
 
     record Simulation(UUID simulationId, int draftVersion, int baselineRevision) {}

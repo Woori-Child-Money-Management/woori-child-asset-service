@@ -1,5 +1,8 @@
 package com.woori.childasset.householdfinance.goal;
 
+import com.woori.childasset.portfolio.plan.application.PlanConfirmationService;
+import org.springframework.beans.factory.ObjectProvider;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -34,10 +37,15 @@ public final class JdbcGoalStore implements GoalStore {
     private final JdbcClient jdbc;
     private final ObjectMapper json;
     private final TransactionTemplate transaction;
+    private final PlanConfirmationService confirmations;
+    private final ObjectProvider<InitialDraftRecommendationContext> contexts;
 
-    public JdbcGoalStore(JdbcClient jdbc, ObjectMapper json, PlatformTransactionManager transactions) {
+    JdbcGoalStore(JdbcClient jdbc, ObjectMapper json, PlatformTransactionManager transactions,
+                  PlanConfirmationService confirmations, ObjectProvider<InitialDraftRecommendationContext> contexts) {
         this.jdbc = jdbc;
         this.json = json;
+        this.confirmations = confirmations;
+        this.contexts = contexts;
         transaction = new TransactionTemplate(transactions);
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
@@ -157,17 +165,48 @@ public final class JdbcGoalStore implements GoalStore {
 
         @Override
         public Optional<ConfirmationReplay> findConfirmationReplay(UUID ref, UUID actor, UUID key) {
-            return Optional.empty();
+            return jdbc.sql("""
+                    SELECT replay_snapshot FROM be2_initial_plan_confirmation_requests
+                    WHERE family_id=? AND composition_ref=? AND guardian_id=? AND request_key=?
+                    """).params(family, ref.toString(), actor.toString(), key.toString()).query(String.class).optional()
+                    .map(snapshot -> json.readValue(snapshot, ConfirmationReplay.class));
         }
 
         @Override
         public void saveConfirmationReplay(UUID ref, UUID actor, UUID key, ConfirmationReplay replay) {
-            throw new GoalFailure(GoalFailure.Code.UPSTREAM_UNAVAILABLE);
+            jdbc.sql("""
+                    INSERT INTO be2_initial_plan_confirmation_requests
+                        (family_id,composition_ref,guardian_id,request_key,replay_snapshot)
+                    VALUES (?,?,?,?,?)
+                    """).params(family, ref.toString(), actor.toString(), key.toString(),
+                    json.writeValueAsString(replay)).update();
         }
 
         @Override
         public CurrentPlan saveInitial(InitialSave request) {
-            throw new GoalFailure(GoalFailure.Code.UPSTREAM_UNAVAILABLE);
+            var source = contexts.getIfAvailable();
+            if (source == null) throw new GoalFailure(GoalFailure.Code.UPSTREAM_UNAVAILABLE);
+            var actor = request.finalApprover();
+            var supplied = source.load(actor, UUID.fromString(family), request.draft());
+            var child = request.child();
+            var timestamp = LocalDateTime.ofInstant(request.confirmedAt(), ZoneOffset.UTC);
+            if (findChild(child.childId()).isEmpty()) {
+                jdbc.sql("INSERT INTO children(id,family_id,display_name,birth_date,created_at) VALUES (?,?,?,?,?)")
+                        .params(child.childId().toString(), family, child.displayName(), child.birthDate(), timestamp)
+                        .update();
+            }
+            var target = request.target();
+            jdbc.sql("""
+                    INSERT INTO goals(id,child_id,title,target_amount_krw,target_date,monthly_budget_krw,
+                        status,active_child_id,created_at,updated_at)
+                    VALUES (?,?,?,?,?,?,'ACTIVE',?,?,?)
+                    """).params(request.goalId().toString(), child.childId().toString(), target.goalName(),
+                    target.targetAmountKrw(), request.targetDate(), target.monthlyBudgetKrw(),
+                    child.childId().toString(), timestamp, timestamp).update();
+            var saved = confirmations.confirmInitialDraft(actor, request.goalId(), request.simulation().simulationId(),
+                    request.draftVersion(), request.requestKey(), supplied);
+            return new CurrentPlan(saved.planId(), saved.revision(), saved.items().stream()
+                    .map(item -> item.forecast().monthlyAmountKrw()).toList());
         }
     }
 

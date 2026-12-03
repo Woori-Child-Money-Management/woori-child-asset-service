@@ -99,7 +99,7 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
     }
 
     @Override
-    public Optional<Simulation> findSelected(UUID familyId, Composition composition) {
+    public Optional<Simulation> findSelected(UUID familyId, Composition composition, UUID selectedId) {
         return Optional.of(new Simulation(simulationId(composition.id(), composition.version()), composition.version(), 0));
     }
 

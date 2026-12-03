@@ -50,6 +50,32 @@ export type GoalDraft = {
   goal: GoalTarget;
   budget: { monthlyAvailableKrw: number; householdMonthlyContributionKrw: number; remainingKrw: number; overBudget: boolean };
 };
+export type DraftCandidate = {
+  candidateId: string;
+  rank: number;
+  expectedAmountKrw: number;
+  canApply: boolean;
+  items: { productId: string; optionCode: string; monthlyAmountKrw: number; paymentMonths: number }[];
+};
+export type DraftRecommendation = {
+  runId: string;
+  monthlyBudgetKrw: number;
+  topPortfolios: DraftCandidate[];
+};
+export type DraftPreview = {
+  simulationId: string;
+  canConfirm: boolean;
+  allocatedKrw: number;
+  expectedAmountKrw: number | null;
+  shortfallKrw: number | null;
+};
+export type AppliedInitialPlan = {
+  approvalStatus: "APPLIED";
+  childId: string;
+  goalId: string;
+  planId: string;
+  revision: number;
+};
 export type DashboardChild = {
   childId: string;
   displayName: string;
@@ -121,6 +147,25 @@ export function financeApi(guardianId: string, familyId: string) {
       request<GoalDraft>(`${familyPath}/initial-plans/${encodeURIComponent(draft.compositionRef)}`, {
         method: "PATCH", body: { expectedDraftVersion: draft.draftVersion, goal },
       }),
+    recommendDraft: (draft: GoalDraft) => request<DraftRecommendation>(
+      `${familyPath}/initial-plans/${encodeURIComponent(draft.compositionRef)}/recommendations`,
+      { body: { expectedDraftVersion: draft.draftVersion } }),
+    previewDraft: (draft: GoalDraft, run: DraftRecommendation, candidate: DraftCandidate) => request<DraftPreview>(
+      `${familyPath}/initial-plans/${encodeURIComponent(draft.compositionRef)}/simulations`, {
+        body: {
+          expectedDraftVersion: draft.draftVersion,
+          preview: {
+            runId: run.runId,
+            sourceCandidateId: candidate.candidateId,
+            monthlyBudgetKrw: run.monthlyBudgetKrw,
+            items: candidate.items.map(({ productId, optionCode, monthlyAmountKrw, paymentMonths }) =>
+              ({ productId, optionCode, monthlyAmountKrw, paymentMonths })),
+          },
+        },
+      }),
+    confirmDraft: (draft: GoalDraft, simulationId: string, key: string) => request<AppliedInitialPlan>(
+      `${familyPath}/initial-plans/${encodeURIComponent(draft.compositionRef)}/confirmations`,
+      { body: { simulationId, expectedDraftVersion: draft.draftVersion }, key }),
     start: (key: string) => request<AnalysisDraft | Unavailable>(analysisPath, { body: {}, key }),
     transactions: (id: string, group: string, cursor?: string | null) => request<Transactions>(
       `${analysisPath}/${encodeURIComponent(id)}/review-groups/${encodeURIComponent(group)}/transactions`

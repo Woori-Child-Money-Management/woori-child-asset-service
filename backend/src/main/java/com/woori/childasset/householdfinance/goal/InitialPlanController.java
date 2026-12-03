@@ -23,7 +23,6 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Ana
 import com.woori.childasset.householdfinance.goal.GoalFailure.Code;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Create;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Edit;
-import com.woori.childasset.householdfinance.goal.InitialPlan.Applied;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Confirm;
 
 import tools.jackson.databind.JsonNode;
@@ -76,8 +75,7 @@ public class InitialPlanController {
         requireInteger(body.path("expectedDraftVersion"));
         var result = service.confirm(actor, uuid(familyId), uuid(compositionRef), uuid(key),
                 mapper.treeToValue(body, Confirm.class));
-        return ResponseEntity.status(result instanceof Applied ? HttpStatus.CREATED : HttpStatus.OK)
-                .body(Map.of("data", result));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("data", result));
     }
 
     @GetMapping(ACTIVE_GOAL_PATH)
@@ -130,6 +128,19 @@ public class InitialPlanController {
     @ExceptionHandler(GoalFailure.class)
     static ResponseEntity<?> failure(GoalFailure failure) {
         return failure.details().isEmpty() ? error(failure.code()) : error(failure.code(), failure.details());
+    }
+
+    @ExceptionHandler(com.woori.childasset.portfolio.recommendation.application.RecommendationException.class)
+    static ResponseEntity<?> portfolioFailure(
+            com.woori.childasset.portfolio.recommendation.application.RecommendationException failure) {
+        return switch (failure.code()) {
+            case FORBIDDEN -> error(Code.FORBIDDEN);
+            case NOT_FOUND, PLAN_NOT_CONFIRMABLE -> error(Code.PLAN_NOT_CONFIRMABLE);
+            case BUDGET_EXCEEDED -> error(Code.BUDGET_EXCEEDED, failure.details());
+            case STALE_CONTEXT, APPROVAL_EXPIRED, REVISION_CONFLICT, IDEMPOTENCY_CONFLICT -> error(Code.STALE_CONTEXT);
+            case DATA_CONFLICT -> error(Code.DATA_CONFLICT);
+            case UPSTREAM_UNAVAILABLE -> error(Code.UPSTREAM_UNAVAILABLE);
+        };
     }
 
     @ExceptionHandler(AnalysisFailure.class)

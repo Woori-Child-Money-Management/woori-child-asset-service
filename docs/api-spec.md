@@ -108,7 +108,7 @@ BE1 추가 오류 코드 제안: `409 ALREADY_IN_FAMILY/FAMILY_FULL`, `422 INVIT
 
 ## 4. BE2 자녀·목표·최초 저장·대시보드
 
-BE2는 자녀·목표의 입력값과 설정 월 예산을 추천에 제공한다. BE3가 성향·선호를 수집하고 상품을 추천한다. 최초 작성 중에는 자녀·목표를 공식 등록하지 않는다. 필요한 보호자 확인 후 자녀·목표·확정 계획을 함께 저장한다. G02~G05의 `compositionRef`는 작성·확인 대상을 참조하기 위한 API 표기안이며, 발급 주체·실제 필드명·BE3 내부 ID 연결은 §8에서 확정한다.
+BE2는 자녀·목표의 입력값과 설정 월 예산을 추천에 제공한다. BE3가 성향·선호를 수집하고 상품을 추천한다. 최초 작성 중에는 자녀·목표를 공식 등록하지 않는다. 현재 모임장의 확인 후 자녀·목표·확정 계획을 함께 저장한다. BE2가 발급한 `compositionRef`를 BE3 `draft_key`로 쓰고 `draftVersion`으로 변경 여부를 확인한다.
 
 | ID | Method / URI | 요청 | 성공 응답과 조건 |
 | --- | --- | --- | --- |
@@ -116,7 +116,7 @@ BE2는 자녀·목표의 입력값과 설정 월 예산을 추천에 제공한�
 | G02 | `POST /families/{familyId}/initial-plans` | `existingChildId` 또는 `child:{displayName,birthDate}`, `goal:{goalName,targetAmountKrw,durationMonths,monthlyBudgetKrw}`, `Idempotency-Key` | `201 InitialPlanDraft`. 모임장과 접근 가능한 최신 확정 분석 검증. 등록 전 작성 맥락을 준비하는 API 제안 |
 | G03 | `GET /families/{familyId}/initial-plans/{compositionRef}` | — | `200 InitialPlanDraft`. 성향 입력 후 같은 작성 맥락으로 복귀 가능, 허용된 보호자가 확인안 조회 |
 | G04 | `PATCH /families/{familyId}/initial-plans/{compositionRef}` | `expectedDraftVersion`, 변경할 `child?`, `goal?` | `200 InitialPlanDraft`. 모임장만 편집. 변경된 안의 이전 추천·미리보기·확인 무효화 |
-| G05 | `POST /families/{familyId}/initial-plans/{compositionRef}/confirmations` | `simulationId`, `expectedDraftVersion`, `Idempotency-Key` | `200 {approvalStatus:"PENDING", compositionRef, expiresAt}` 또는 `201 {approvalStatus:"APPLIED", childId, goalId, planId, revision}`. 최종 유효 확인 시 BE3 A06 공개 기능과 원자적으로 저장 |
+| G05 | `POST /families/{familyId}/initial-plans/{compositionRef}/confirmations` | `simulationId`, `expectedDraftVersion`, `Idempotency-Key` | `201 {approvalStatus:"APPLIED", childId, goalId, planId, revision}`. 현재 모임장만 요청할 수 있으며, 해당 모임장의 확인으로 최초 계획을 원자적으로 저장한다. 동일 요청 재호출은 같은 확정 결과를 반환한다. |
 | G06 | `GET /children/{childId}/goals/active` | — | `200 {goal: GoalSummary 또는 null}`. 기존 자녀의 활성 목표 조회 |
 | G07 | `DELETE /goals/{goalId}` | — | `204`. 삭제 권한과 최신 접근 가능 분석 확인 후 `INACTIVE` 전환. 대시보드·변경 대상에서 제외 |
 | D01 | `GET /families/{familyId}/dashboard` | — | `200 {financeSummary, householdMonthlyContributionKrw, remainingKrw, overBudget, children: ChildPlanCard[], activeReviewEvent}`. 마지막 필드는 이벤트가 없으면 `null` |
@@ -129,7 +129,7 @@ BE2는 자녀·목표의 입력값과 설정 월 예산을 추천에 제공한�
 - `ChildPlanDetail` → 카드 공통 필드 및 `items[]`의 `productId`, `productName`, `assetClass`, `providerName`, `monthlyAmountKrw`, `allocationPercent`, `termMonths?`, `description?`, `preferentialTerms?`. 목표 없는 자녀는 정상 미설정으로 응답한다.
 - `forecast` → `targetAmountKrw`, `targetDate`, `expectedAmountKrw`(nullable), `shortfallKrw`(nullable), `achievementStatus=EXPECTED_TO_MEET/EXPECTED_SHORTFALL/UNAVAILABLE`. A07의 같은 확정 버전 BASE 전망을 사용한다. 부족액 0은 달성 예상이며 계산 불가는 `null`로 전달한다.
 
-최초 구성은 모임장이 작성한다. 두 보호자 가족은 서로 다른 보호자 두 명이 같은 안을 첫 유효 확인부터 72시간 안에 확인해야 하며, 단독 보호자는 BE1 확인 후 한 명으로 처리한다. 안·버전·확인 대상이 바뀌면 다시 확인한다. 확정 월 납입액은 현재 확정 버전의 상품별 월 납입 합계로 계산하고 목표당 한 번만 가구 합계에 더한다. 참고 잔여금액은 월 가용금액에서 이 합계를 뺀 값이다. 필수 조회 장애 또는 활성 목표의 계획 누락·버전 불일치는 요청 오류다. 자녀가 없는 정상 응답은 빈 목록·합계 0원이다.
+최초 구성은 현재 모임장이 작성하고 한 번 확인하면 확정한다. 작성안 변경 시 해당 버전으로 새 미리보기를 만든다. G05는 승인 대기 상태와 승인 만료 시각을 사용하지 않는다. 확정 월 납입액은 현재 확정 버전의 상품별 월 납입 합계로 계산하고 목표당 한 번만 가구 합계에 더한다. 참고 잔여금액은 월 가용금액에서 이 합계를 뺀 값이다. 필수 조회 장애 또는 활성 목표의 계획 누락·버전 불일치는 요청 오류다. 자녀가 없는 정상 응답은 빈 목록·합계 0원이다.
 
 D01의 자녀 계획 예시에서 설정 월 예산과 확정 월 납입액은 각각 100만 원과 94만 원이다.
 
@@ -246,7 +246,7 @@ A03 실행을 기준으로 한다. 유효한 행만 `items`에 포함하고, 편
 | BE2 → BE3 | 최초 추천에는 가족·요청 보호자, 사용이 허용된 자녀 정보, 목표금액·목표일·설정 월 예산, 접근 가능한 확정 분석 ID·범위를 전달한다. 확정된 `goalId`·`planId`는 최초 추천의 필수 입력에 포함하지 않는다. 이미 저장된 계획을 조회·변경할 때는 해당 `goalId`·`planId`를 사용한다. |
 | BE2 → BE4 | 가족·범위·조회 구간 기준 최초 확정 분석 ID, 기준월·월 가용금액, 월별 `{month, scopeKey, calculationVersion, availableKrw, status, confirmedAt}`. 완료·미완료·누락 및 보정 반영을 구분 |
 | BE3 → BE2·BE4 | A07 현재 확정 계획 스냅샷. BE4는 A08 조건 조회와 A09 감액 비교를 사용. 기준 `planId`·버전이 바뀌면 이전 비교 무효 |
-| BE2/BE4 → BE3 | 최초 G05 또는 변경 R06의 마지막 유효 승인에서 A06 확정 기능을 호출. 자녀·목표·계획 또는 계획·이력·이벤트 종료를 호출자의 공통 DB 트랜잭션으로 커밋 |
+| BE2/BE4 → BE3 | 최초 G05의 유효한 모임장 확인 또는 변경 R06의 마지막 유효 승인에서 BE3 확정 기능을 호출. 자녀·목표·계획 또는 계획·이력·이벤트 종료를 호출자의 공통 DB 트랜잭션으로 커밋 |
 | BE4 → BE2 | 가족·권한 기준 활성 이벤트 요약을 D01에 제공. 호출 실패와 활성 이벤트 없음은 구분 |
 
 BE1은 DB-05 연결 및 동의·권한을 관리하고, BE2는 독립 Mock HTTP 조회·원천 검증·정규화·저장 및 분석을 담당한다. BE2가 사용하는 `AllowedSource`는 `connectionId`, `institutionCode`, `sector`, `subjectKey`, `dataTypes`, `accountKeys`, `cardKeys`를 포함한다. 키 집합에는 연결의 Mock 계좌·카드 키(DB-05 `resource_keys`)를 명시적으로 담는다. 빈 집합은 허용 키 없음이며 BE2는 범위 밖으로 처리한다(DEC-BE1-003). `subjectKey`는 Mock 내부 식별값이고 인증수단이 아니다. BE3/BE4에는 필요한 권한 결과만 제공한다.
@@ -257,8 +257,8 @@ BE1은 DB-05 연결 및 동의·권한을 관리하고, BE2는 독립 Mock HTTP 
 
 | 쟁점 | 초안 기준과 결정할 내용 | 담당 |
 | --- | --- | --- |
-| 최초 추천·공동 확인 식별자 | BE2는 자녀·목표·월 예산을 전달한다. v5.2의 `draft_key`는 BE3의 추천 실행·최초 확인안 연결에 사용한다. 작성·확인 참조값을 어떤 모듈이 발급하고 API에서 무엇으로 노출할지, 목표 저장 전에 A03/A05의 `goalId` 경로를 어떻게 연결할지 협의한다. 공식 목표와 계획 번호는 최종 저장 성공 응답에서 반환한다. | BE2·BE3·FE2 |
-| A06/A07 권한과 소유 경계 | PDF는 소유 협의 상태다. 최신 공통 요구사항과 BE2는 BE3 확정/조회 계약을 재사용한다. A06을 FE에 노출할지와 무관하게 G05/R06의 마지막 유효 확인을 우회할 수 없도록 호출 권한과 트랜잭션 경계를 확정한다. | BE2·BE3·BE4 |
+| 최초 추천·확정 식별자 | BE2가 발급한 `compositionRef`를 BE3 `draft_key`로 사용한다. 작성안 전용 추천·미리보기 요청은 `expectedDraftVersion`을 받는다. 공식 목표와 계획 번호는 최종 저장 성공 응답에서 반환한다. | BE2·BE3·FE2 |
+| A06/A07 권한과 소유 경계 | PDF는 소유 협의 상태다. 최신 공통 요구사항과 BE2는 BE3 확정/조회 계약을 재사용한다. A06을 FE에 노출할지와 무관하게 G05의 모임장 확인과 R06의 마지막 유효 승인을 우회할 수 없도록 호출 권한과 트랜잭션 경계를 확정한다. | BE2·BE3·BE4 |
 | A07 전망·버전 필드 | PDF `PlanDetail.expectedAmountKrw`는 필수, `shortfallKrw`는 선택이다. 공통 요구사항과 대시보드는 부족액 필수 키와 계산 불가 `null`을 요구한다. 통합 계약에서 nullable 범위, `revision`과 BE4 `revisionNo` 매핑, 확정 월 납입 합계와 상품 설명·우대조건 필드를 확인한다. | BE2·BE3·FE2 |
 | 예산과 감액 제약 | G02·G04·A03의 설정 예산 상한은 최신 월 가용금액에서 대상 목표 외의 확정 월 납입액을 차감한 금액이다. A05는 원본 추천의 설정 예산으로 배분을 검증한다. 최종 확정의 계약 의무액 집계와 A09 전액 중단 허용은 후속 합의다. | BE2·BE3·BE4 |
 | 인증·FE 계약 | F12~F14 및 F01/F05/F09 추가 필드, CSRF 응답·Cookie 속성, 동일 Origin HTTPS, FE 단일 갱신·다중 탭 경합, 오류·실패 제한, 로그아웃과 계정 전환의 캐시 정리. | BE1·FE·인프라 |

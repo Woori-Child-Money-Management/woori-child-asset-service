@@ -26,6 +26,7 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisController;
 import com.woori.childasset.householdfinance.dashboard.DashboardController;
 import com.woori.childasset.householdfinance.goal.ChildController;
 import com.woori.childasset.householdfinance.goal.InitialPlanController;
+import com.woori.childasset.householdfinance.goal.InitialDraftRecommendationController;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -58,7 +59,9 @@ public class SecurityConfig {
                                 FinanceAnalysisController.LATEST_CONFIRMED_PATH, ChildController.PATH).authenticated()
                         .requestMatchers(HttpMethod.POST, FinanceAnalysisController.PATH,
                                 FinanceAnalysisController.TRANSFER_RELEASE_PATH,
-                                FinanceAnalysisController.CONFIRM_PATH, InitialPlanController.PATH).authenticated()
+                                FinanceAnalysisController.CONFIRM_PATH, InitialPlanController.PATH, InitialPlanController.CONFIRM_PATH,
+                                InitialDraftRecommendationController.RECOMMENDATIONS,
+                                InitialDraftRecommendationController.SIMULATIONS).authenticated()
                         .requestMatchers(HttpMethod.GET, InitialPlanController.DRAFT_PATH,
                                 InitialPlanController.ACTIVE_GOAL_PATH, DashboardController.PATH,
                                 DashboardController.DETAIL_PATH).authenticated()

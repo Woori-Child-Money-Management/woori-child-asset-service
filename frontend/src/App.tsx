@@ -18,6 +18,7 @@ import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import Home from "./Home";
 import PlanFlow from "./PlanFlow";
+import InitialDraftRecommendation from "./InitialDraftRecommendation";
 import ReplanFlow from "./ReplanFlow";
 import { createDecreaseDraft, decreasePreview, finishReplan, increasePreview, isLegacyIncreaseFixture, mockSurplusEvent } from "./replan";
 import { canAnalyzeParent } from "./plan-household";
@@ -625,8 +626,9 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
                   : undefined} />
             {serverDraft && <Notice>
               작성안 {serverDraft.draftVersion}번 · 목표일 {serverDraft.targetDate}
-              <br />추천과 최초 계획 확정은 서버 연동 후 사용할 수 있어요.
             </Notice>}
+            {serverDraft && <InitialDraftRecommendation key={`${serverDraft.compositionRef}:${serverDraft.draftVersion}`}
+              draft={serverDraft} family={serverFamily} />}
             <Button variant="text" onClick={() => go("home")}>대시보드 보기</Button>
             <Button variant="text" onClick={() => selectServerGoal()}>새 자녀 목표 설정하기</Button>
           </>

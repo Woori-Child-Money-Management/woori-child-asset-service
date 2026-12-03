@@ -113,7 +113,11 @@ actorId, 요청자별 shareLevelToActor, evaluatedAt, 인증 세션 ID는 버전
 2. 확정 트랜잭션의 **첫 업무 작업**으로 getFinanceAccessForUpdate를 호출한다. 가족 행 잠금 후 현재 읽기로 세션·권한·동의·실제 사용 범위·draftVersion을 재검증한다.
 3. 권한 상실 또는 버전 불일치 시 403 FORBIDDEN/409 STALE_CONTEXT(공통 계약에 따라 구분). 동일하고 필요한 검증이 성공할 때만 확정한다.
 
-**BE2 최초 공동 확인(G05), BE4 변경 승인(R06)**
+**BE2 모임장 최초 확정(G05)**
+
+가족 잠금 안에서 현재 모임장 권한 및 접근 가능한 확정 분석을 확인하고 유효한 미리보기를 한 번의 요청으로 확정한다.
+
+**BE4 변경 승인(R06)**
 
 1. 첫 확인 때 `accessVersion`과 `activeGuardianIds`를 승인 회차에 저장한다.
 2. 마지막 확인과 적용 트랜잭션에서 `getFinanceAccessForUpdate`로 다시 비교한다.
@@ -147,7 +151,7 @@ BE1이 BE2의 접근 인터페이스를 `consent/internal`의 어댑터로 구�
 | `FinanceAnalysisService.Access.requireTransactionRead` | `VIEW_FAMILY` | 공유 수준이 `SELF`·`DETAIL`인 보호자의 Grant(원천 상세) |
 | `FinanceAnalysisService.Access.requireConfirmedRead` | `VIEW_FAMILY` | 공유 수준이 `NONE`이 아닌 보호자의 Grant(확정 결과) |
 | `ChildService.ChildReadAccess.allowed`, `DashboardQueryService.Access.canRead` | `VIEW_FAMILY` | 구성원이면 true, 아니면 false |
-| `InitialPlanService.Access.find` | READ `VIEW_FAMILY`, EDIT·DELETE `MANAGE_CHILD_GOAL`, CONFIRM `APPROVE_PLAN` | 권한이 없으면 null, 있으면 모임장과 활성 보호자 목록. CONFIRM은 트랜잭션 안에서 가족 행을 잠근다 |
+| `InitialPlanService.Access.find` | READ `VIEW_FAMILY`, EDIT·DELETE `MANAGE_CHILD_GOAL`, CONFIRM `CONFIGURE_INITIAL_PLAN` | 권한이 없으면 null, 있으면 모임장과 활성 보호자 목록. CONFIRM은 트랜잭션 안에서 가족 행을 잠근다 |
 
 `AccessSnapshot` 매핑:
 

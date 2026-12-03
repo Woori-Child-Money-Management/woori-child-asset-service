@@ -46,14 +46,14 @@ class Be2FamilyAccessAdapter implements ChildService.ChildReadAccess, DashboardQ
 
     /**
      * InitialPlanService.Access: null when the action is not permitted; otherwise the current roster.
-     * CONFIRM inside a transaction locks the family row so the roster cannot change before commit.
+     * G05 CONFIRM inside a transaction locks the family row so the roster cannot change before commit.
      */
     @Override
     public FamilyAccess find(UUID actor, UUID familyId, Action action) {
         FamilyPermission permission = switch (action) {
             case READ -> FamilyPermission.VIEW_FAMILY;
             case EDIT, DELETE -> FamilyPermission.MANAGE_CHILD_GOAL;
-            case CONFIRM -> FamilyPermission.APPROVE_PLAN;
+            case CONFIRM -> FamilyPermission.CONFIGURE_INITIAL_PLAN;
         };
         try {
             boolean locking = action == Action.CONFIRM && TransactionSynchronizationManager.isActualTransactionActive();
