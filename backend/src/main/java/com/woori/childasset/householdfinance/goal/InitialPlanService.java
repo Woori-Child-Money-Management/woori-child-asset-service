@@ -279,21 +279,18 @@ public final class InitialPlanService {
 
     private CurrentPlan requireCurrentPlan(UUID family, UUID goal, UUID planId) {
         var plan = plans.find(family, goal).orElseThrow(() -> new GoalFailure(DATA_CONFLICT));
-        if (!planId.equals(plan.planId()) || plan.revision() < 1 || plan.itemMonthlyContributionsKrw().isEmpty()) {
+        if (!planId.equals(plan.planId()) || plan.revision() < 1) {
             throw new GoalFailure(DATA_CONFLICT);
         }
         return plan;
     }
 
     private static long contributionOf(CurrentPlan plan) {
-        long result = 0;
-        for (long amount : plan.itemMonthlyContributionsKrw()) {
-            if (amount < 0) {
-                throw new GoalFailure(DATA_CONFLICT);
-            }
-            result = Math.addExact(result, amount);
+        try {
+            return plan.totalMonthlyContributionKrw();
+        } catch (IllegalArgumentException | ArithmeticException exception) {
+            throw new GoalFailure(DATA_CONFLICT);
         }
-        return result;
     }
 
     static Composition findComposition(FamilyState state, UUID ref) {

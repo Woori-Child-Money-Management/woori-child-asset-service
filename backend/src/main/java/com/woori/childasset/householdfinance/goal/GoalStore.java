@@ -19,6 +19,7 @@ public interface GoalStore {
     Optional<UUID> familyForGoal(UUID goalId);
 
     interface FamilyState {
+        List<Child> registeredChildren();
         Optional<Child> findChild(UUID childId);
         Optional<Composition> findComposition(UUID compositionRef);
         Optional<CreateReplay> findCreateReplay(UUID actorId, UUID key);
@@ -80,6 +81,20 @@ public interface GoalStore {
     record CurrentPlan(UUID planId, int revision, List<Long> itemMonthlyContributionsKrw) {
         public CurrentPlan {
             itemMonthlyContributionsKrw = List.copyOf(itemMonthlyContributionsKrw);
+        }
+
+        public long totalMonthlyContributionKrw() {
+            if (itemMonthlyContributionsKrw.isEmpty()) {
+                throw new IllegalArgumentException("A current plan requires at least one item");
+            }
+            long total = 0;
+            for (long amount : itemMonthlyContributionsKrw) {
+                if (amount < 0) {
+                    throw new IllegalArgumentException("Monthly contribution cannot be negative");
+                }
+                total = Math.addExact(total, amount);
+            }
+            return total;
         }
     }
 }

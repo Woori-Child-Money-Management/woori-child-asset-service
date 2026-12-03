@@ -56,6 +56,8 @@ import com.woori.childasset.householdfinance.goal.ChildRepository.ChildSummary;
 import com.woori.childasset.householdfinance.goal.ChildService;
 import com.woori.childasset.householdfinance.goal.InitialPlanController;
 import com.woori.childasset.householdfinance.goal.InitialPlanService;
+import com.woori.childasset.householdfinance.dashboard.DashboardController;
+import com.woori.childasset.householdfinance.dashboard.DashboardQueryService;
 
 @TestConfiguration(proxyBeanMethods = false)
 @Import({LocalFinanceMonthlyController.class, LocalGoalSimulationController.class})
@@ -93,7 +95,8 @@ public class LocalBackendApplication {
                 .with(LocalBackendApplication.class)
                 .run("--server.address=127.0.0.1", "--server.port=" + port,
                         "--spring.autoconfigure.exclude=" + DATABASE_EXCLUSIONS,
-                        "--household-finance.analysis.enabled=true", "--household-finance.goal.enabled=true");
+                        "--household-finance.analysis.enabled=true", "--household-finance.goal.enabled=true",
+                        "--household-finance.dashboard.enabled=true");
     }
 
     @Bean
@@ -153,14 +156,26 @@ public class LocalBackendApplication {
     }
 
     @Bean
-    ChildService childService(Access access, FinanceAnalysisService finance, InMemoryGoals goals) {
-        return new ChildService((actor, family) -> {
+    ChildService.ChildReadAccess familyReadAccess(Access access) {
+        return (actor, family) -> {
             if (INVITED.equals(actor) && usesTransferFixture(family)) {
                 return true;
             }
             access.requireDraftRead(actor, family);
             return true;
-        }, finance, goals);
+        };
+    }
+
+    @Bean
+    ChildService childService(ChildService.ChildReadAccess access, FinanceAnalysisService finance, InMemoryGoals goals) {
+        return new ChildService(access, finance, goals);
+    }
+
+    @Bean
+    DashboardQueryService dashboardQueryService(ChildService.ChildReadAccess access, FinanceAnalysisService finance,
+                                                InMemoryGoals goals) {
+        return new DashboardQueryService(access::allowed, finance, goals, goals::findCurrentPortfolio,
+                (actor, family) -> Optional.empty(), Clock.system(ZoneId.of("Asia/Seoul")));
     }
 
     @Bean
@@ -299,7 +314,7 @@ public class LocalBackendApplication {
                         LocalFinanceMonthlyController.PATH, ChildController.PATH, InitialPlanController.PATH,
                         InitialPlanController.DRAFT_PATH, InitialPlanController.CONFIRM_PATH,
                         LocalGoalSimulationController.PATH, InitialPlanController.ACTIVE_GOAL_PATH,
-                        InitialPlanController.GOAL_PATH)
+                        InitialPlanController.GOAL_PATH, DashboardController.PATH)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
@@ -318,6 +333,7 @@ public class LocalBackendApplication {
                         .requestMatchers(HttpMethod.GET, LocalGoalSimulationController.PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, InitialPlanController.ACTIVE_GOAL_PATH).authenticated()
                         .requestMatchers(HttpMethod.DELETE, InitialPlanController.GOAL_PATH).authenticated()
+                        .requestMatchers(HttpMethod.GET, DashboardController.PATH).authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
                 .build();

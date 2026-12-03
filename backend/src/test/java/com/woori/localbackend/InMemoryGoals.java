@@ -1,7 +1,9 @@
 package com.woori.localbackend;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +13,9 @@ import java.util.function.Function;
 import java.util.function.Consumer;
 
 import com.woori.childasset.householdfinance.goal.ChildRepository;
+import com.woori.childasset.householdfinance.dashboard.DashboardQueryService.BaseForecast;
+import com.woori.childasset.householdfinance.dashboard.DashboardQueryService.Portfolio;
+import com.woori.childasset.householdfinance.dashboard.DashboardQueryService.Product;
 import com.woori.childasset.householdfinance.goal.GoalStore;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Child;
 
@@ -49,9 +54,9 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
     @Override
     public synchronized List<ChildSummary> findRegisteredByFamilyId(UUID familyId) {
         var state = families.get(familyId);
-        return state == null ? List.of() : state.children.values().stream()
+        return state == null ? List.of() : state.registeredChildren().stream()
                 .map(child -> new ChildSummary(child.childId(), child.displayName(), child.birthDate()))
-                .sorted(java.util.Comparator.comparing(ChildSummary::childId)).toList();
+                .toList();
     }
 
     @Override
@@ -70,6 +75,23 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
     public synchronized Optional<CurrentPlan> find(UUID familyId, UUID goalId) {
         var state = families.get(familyId);
         return state == null ? Optional.empty() : Optional.ofNullable(state.plans.get(goalId));
+    }
+
+    synchronized Optional<Portfolio> findCurrentPortfolio(UUID familyId, UUID goalId) {
+        var state = families.get(familyId);
+        if (state == null || state.initial.get(goalId) == null) {
+            return Optional.empty();
+        }
+        var input = state.initial.get(goalId).input();
+        return find(familyId, goalId).map(plan -> {
+            long target = input.target().targetAmountKrw();
+            LocalDate date = input.targetDate();
+            var forecast = new BaseForecast(target, date, target - 2_000, 2_000L);
+            var item = new Product(UUID.fromString("50000000-0000-0000-0000-000000000001"), "시연 정기적금",
+                    "SAVINGS", "시연은행", plan.totalMonthlyContributionKrw(), input.target().durationMonths(),
+                    "시연용 월 적립 상품", "시연 우대조건");
+            return new Portfolio(goalId, plan.planId(), plan.revision(), List.of(item), forecast);
+        });
     }
 
     @Override
@@ -95,6 +117,11 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
 
         State(Consumer<InitialSave> afterInitialWrite) {
             this.afterInitialWrite = afterInitialWrite;
+        }
+
+        @Override
+        public List<Child> registeredChildren() {
+            return children.values().stream().sorted(Comparator.comparing(Child::childId)).toList();
         }
 
         @Override
