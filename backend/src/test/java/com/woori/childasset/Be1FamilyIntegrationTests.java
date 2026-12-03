@@ -61,6 +61,10 @@ class Be1FamilyIntegrationTests {
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
                 .andExpect(jsonPath("$.traceId").isNotEmpty())
                 .andExpect(header().exists("X-Trace-Id"));
+        // The demo header works only under the local profile.
+        UUID a = support.guardian("보호자A");
+        mvc.perform(post("/api/v1/families").header("X-Demo-Guardian-Id", a.toString()))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

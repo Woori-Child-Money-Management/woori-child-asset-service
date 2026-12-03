@@ -33,6 +33,7 @@ public class LocalDemoDataInitializer implements ApplicationRunner {
         var jdbc = new JdbcTemplate(dataSource);
         var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         transaction.executeWithoutResult(status -> {
+            execute(jdbc, "01-be1-demo-guardians.sql");
             execute(jdbc, "07-product-catalog.sql");
             execute(jdbc, "08-product-catalog-local-id-optional.sql");
             execute(jdbc, "09-insurance-refund-demo.sql");

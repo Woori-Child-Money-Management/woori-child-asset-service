@@ -16,12 +16,12 @@ DB-01~51은 기존 우리 서비스 기준이다. DB-01~06은 BE1, DB-07~13은 B
 
 ## DB-01 — users (보호자)
 
-로그인과 가족 서비스에서 사용하는 보호자 계정. MVP는 사전 등록 시드 계정 및 BCrypt 해시를 사용한다. 이메일 정규화(trim·소문자), 중복 검증 후 UNIQUE 적용. `password_hash`는 향후 SSO 호환을 위해 nullable 유지. `status`는 ACTIVE 호환값만 사용하며 정지/관리자 기능은 제외한다.
+로그인과 가족 서비스에서 사용하는 보호자 계정. 로그인 구현 시 사전 등록 시드 계정 및 BCrypt 해시를 사용한다. **로그인 보류 기간에는 데모 계정을 `password_hash = NULL`로 시드한다(DEC-BE1-003).** 이메일 정규화(trim·소문자), 중복 검증 후 UNIQUE 적용. `password_hash`는 향후 SSO 호환을 위해 nullable 유지. `status`는 ACTIVE 호환값만 사용하며 정지/관리자 기능은 제외한다.
 
 | 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
 | --- | --- | --- | --- |
 | id | CHAR(36) | NO | PK |
-| email | VARCHAR(254) | NO | UNIQUE (제안) |
+| email | VARCHAR(254) | NO | UNIQUE (V3 적용) |
 | password_hash | VARCHAR(255) | YES | - |
 | display_name | VARCHAR(80) | NO | - |
 | status | VARCHAR(20) | NO | - |
@@ -71,7 +71,7 @@ DB-01~51은 기존 우리 서비스 기준이다. DB-01~06은 BE1, DB-07~13은 B
 
 ## DB-05 — finance_connections (금융정보 연결)
 
-보호자별 금융기관·업권 연결과 유효 상태. **BE1 쓰기 전용**, `UNIQUE(user_id, institution_code, sector)` 추가 제안. `AVAILABLE/CONNECTED/DISCONNECTED`, 만료 시 유효 상태를 계산(EXPIRED 응답 전용). AVAILABLE의 connected_at은 NULL, CONNECTED는 subject_key·connected_at·expires_at 필수. 철회/탈퇴 시 연결 행을 삭제하지 않고 DISCONNECTED로 변경한다. `subject_key`는 Mock 식별자이며 실제 금융기관 토큰이 아니므로 FE·JWT·LLM·로그에 노출하지 않는다.
+보호자별 금융기관·업권 연결과 유효 상태. **BE1 쓰기 전용**, `UNIQUE(user_id, institution_code, sector)`(V3 적용). `AVAILABLE/CONNECTED/DISCONNECTED`, 만료 시 유효 상태를 계산(EXPIRED 응답 전용). AVAILABLE의 connected_at은 NULL, CONNECTED는 subject_key·connected_at·expires_at 필수. 철회/탈퇴 시 연결 행을 삭제하지 않고 DISCONNECTED로 변경한다. `subject_key`는 Mock 식별자이며 실제 금융기관 토큰이 아니므로 FE·JWT·LLM·로그에 노출하지 않는다. `resource_keys`는 연결에 속한 Mock 계좌·카드 키 JSON 배열이며, BE1이 `FinanceAccessApi`의 허용 키로 명시 전달한다(DEC-BE1-003).
 
 | 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
 | --- | --- | --- | --- |
@@ -79,9 +79,10 @@ DB-01~51은 기존 우리 서비스 기준이다. DB-01~06은 BE1, DB-07~13은 B
 | user_id | CHAR(36) | NO | FK |
 | institution_code | VARCHAR(40) | NO | - |
 | sector | VARCHAR(16) | NO | - |
-| subject_key | VARCHAR(128) | YES | 신규 제안 |
+| subject_key | VARCHAR(128) | YES | V3 추가 |
+| resource_keys | JSON | YES | V3 추가 |
 | status | VARCHAR(20) | NO | - |
-| connected_at | DATETIME(6) | YES | 기존 NOT NULL 완화 제안 |
+| connected_at | DATETIME(6) | YES | V3에서 NOT NULL 완화 |
 | expires_at | DATETIME(6) | YES | - |
 | disconnected_at | DATETIME(6) | YES | - |
 
@@ -1036,6 +1037,8 @@ P2. 실제 수령금 1회만 반영. 보험 복수 지급 가능성은 settlemen
 
 ## DB-52 (후보) — auth_sessions (로그인 인증 세션)
 
+> 로그인 보류로 **미적용**(DEC-BE1-003). V3에 포함하지 않았다.
+
 신규 BE1 설계 제안. JWT `sid`로 공통 MySQL 인증 세션을 검증하며 로그아웃·Refresh 재사용 시 해당 세션을 폐기한다. 최초 로그인 기준 최대 7일 절대 만료. Servlet 세션이나 Redis는 추가하지 않는다.
 
 | 컬럼명 | 데이터 타입 및 길이 | Null 허용 | PK / FK / - |
@@ -1059,7 +1062,7 @@ P2. 실제 수령금 1회만 반영. 보험 복수 지급 가능성은 settlemen
 | expires_at | DATETIME(6) | NO | - |
 | used_at | DATETIME(6) | YES | - |
 
-두 테이블의 DB 번호 및 신규 Flyway 버전은 팀 승인 전 후보이다. 실제 적용은 [auth.md §6](features/family-and-mydata/auth.md#6-db-설계)를 기준으로 한다. 기존 V2 마이그레이션은 변경하지 않는다.
+두 테이블은 로그인 보류로 미적용이며, DB 번호 및 신규 Flyway 버전은 로그인 구현 시 팀 승인 후 정한다. 실제 적용은 [auth.md §6](features/family-and-mydata/auth.md#6-db-설계)를 기준으로 한다. 기존 V2 마이그레이션은 변경하지 않는다.
 
 ## 적용 전 확인 사항
 
@@ -1140,6 +1143,7 @@ Table finance_connections {
   institution_code varchar(40) [not null]
   sector varchar(16) [not null]
   subject_key varchar(128) [null]
+  resource_keys json [null, note: 'Mock 계좌·카드 키 배열']
   status varchar(20) [not null]
   connected_at datetime(6) [null]
   expires_at datetime(6) [null]

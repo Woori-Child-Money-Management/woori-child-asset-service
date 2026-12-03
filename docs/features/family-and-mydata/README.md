@@ -1,14 +1,21 @@
 # BE1 기능 명세 및 구현 계획 — 인증·가족·마이데이터 동의
 
-**v1.0 · BE1 최종 설계 기준안 · 2026-12-03** · BE1 내부 정책 확정, 공통 API·DB·모듈 연동은 팀 리뷰 후 확정. 구현 완료 문서가 아니다. 기준 develop 커밋: `0c55cdcebc904b32eb0177ec883cef93f86b0212`.
+**v1.0 · BE1 최종 설계 기준안 · 2026-12-03** · BE1 내부 정책 확정, 공통 API·DB·모듈 연동은 팀 리뷰 후 확정. 기준 develop 커밋: `0c55cdcebc904b32eb0177ec883cef93f86b0212`.
+
+> **구현 상태 (2026-12-03, 브랜치 `feat/be1-finance-consent`, [DEC-BE1-003](../../decisions.md#dec-be1-003-로그인-보류-기간의-be1-구현-기준))**
+>
+> - **구현:** F03~F07 가족·초대·탈퇴, F08~F11 동의·연결, 탈퇴 시 동의 철회, `FamilyAccessApi`·`FinanceAccessApi`, BE2 접근 인터페이스 어댑터, V3 마이그레이션, `local` 데모 시드.
+> - **보류(미구현):** 로그인 전체(F01·F02·F12~F14, JWT, Refresh Token, CSRF, `auth_sessions`·`refresh_tokens`)와 수집 동의의 비밀번호 재확인. 관련 설계는 [auth.md](auth.md)에 로그인 구현 시 적용할 안으로 남긴다.
+> - **임시 인증:** `local` 프로필에서만 `X-Demo-Guardian-Id` 헤더로 보호자를 지정한다([auth.md 상단](auth.md)).
+> - **미구현 연동:** BE2 `FinanceMonthlyQueryService.ScopeAccess`([finance-access-api.md §7](finance-access-api.md#7-be2-접근-인터페이스-어댑터-구현)).
 
 ## 1. 담당 기능
 
 | 기능 | 설명 | 상세 명세 |
 | --- | --- | --- |
-| 인증 | 슈퍼앱 인증을 대체하는 시드 계정 로그인, JWT, Refresh Token Rotation, 인증 세션 폐기·로그아웃 | [auth.md](auth.md) |
+| 인증 (**보류**) | 슈퍼앱 인증을 대체하는 시드 계정 로그인, JWT, Refresh Token Rotation, 인증 세션 폐기·로그아웃. 이번 구현에서 제외, `local` 데모 헤더로 대체 | [auth.md](auth.md) |
 | 가족·보호자 관계 | 가족 생성, 보호자 초대·수락, 탈퇴와 모임장 승계, 역할별 권한 | [family.md](family.md) |
-| 마이데이터 동의 | 기관 선택·모의 비밀번호 재인증, 보호자별 수집·분석·공유 동의, 철회·만료, 금융기관 연결(DB-05) | [consent.md](consent.md) |
+| 마이데이터 동의 | 기관 선택·모의 전송요구 확인, 보호자별 수집·분석·공유 동의, 철회·만료, 금융기관 연결(DB-05) | [consent.md](consent.md) |
 | 모듈 공개 인터페이스 | BE2·BE3·BE4용 가족 소속·권한 판정과 `getFinanceAccess` | [finance-access-api.md](finance-access-api.md) |
 | 공통 기반 | `{data}` 응답, 오류 형식과 `traceId`, JWT 보안 설정, Flyway 순서 조율 | 이 문서 §5 |
 
@@ -44,7 +51,7 @@ flowchart TD
 | BE1-D9 | Access Token HS256 기본 15분, 난수형 Refresh Token, 최초 로그인부터 최대 7일. | 자동 갱신 및 기간 제한 | BE1 확정 |
 | BE1-D10 | Rotation·재사용 감지·서버 로그아웃, 공통 MySQL 세션, HttpOnly Cookie·CSRF 방어. Redis 제외. | 이중화 및 세션 폐기 | BE1 확정 / FE·인프라 협의 |
 | BE1-D11 | 정지 계정 D, SUSPENDED 관리, 관리자 API 제외. 기존 users.status/F02 status는 ACTIVE로 호환 유지. | 핵심 기능 집중 | BE1 확정 |
-| BE1-D12 | MYDATA_CONNECTION 등록 때 현재 보호자의 비밀번호 재확인. 실제 기관 인증·전송요구·기관 토큰 연동 제외. | 모의 업무 흐름 | BE1 확정 / FE 계약 협의 |
+| BE1-D12 | ~~MYDATA_CONNECTION 등록 때 현재 보호자의 비밀번호 재확인.~~ 로그인 보류로 재확인 제거(DEC-BE1-003). 실제 기관 인증·전송요구·기관 토큰 연동 제외. | 모의 업무 흐름 | BE1 확정 / FE 계약 협의 |
 | BE1-D13 | FAMILY_SHARE 수신 보호자 명시, 탈퇴·교체·재합류 시 이전 공유권 자동 승계 금지. | 정보 노출 방지 | 설계 기준 / BE2·FE 협의 |
 | BE1-D14 | 동일한 유효 동의 재요청은 기존 행 반환, 변경·명시 갱신·만료 후 동의는 새 행. | 불필요한 권한 버전 변경 방지 | 설계 기준 / FE 협의 |
 | BE1-D15 | 저장 연결 상태와 만료 판정 분리. 만료 배치 없음. | 최신 권한 확인 | 설계 기준 |
@@ -64,18 +71,18 @@ flowchart TD
 | F06 | `POST /family-invitations/accept` | 초대 대상 본인 | [family.md](family.md) |
 | F07 | `DELETE /families/{familyId}/members/me` | 활성 구성원 | [family.md](family.md) — 승계 규칙 |
 | F08 | `GET /families/{familyId}/finance-consents/me` | 활성 구성원 | [consent.md](consent.md) |
-| F09 | `POST /families/{familyId}/finance-consents` | 활성 구성원 | [consent.md](consent.md) — 수집 동의 password 추가, 동일 요청 200 제안 |
+| F09 | `POST /families/{familyId}/finance-consents` | 활성 구성원 | [consent.md](consent.md) — 동일 요청 200. password는 받지 않음(DEC-BE1-003) |
 | F10 | `POST /families/{familyId}/finance-consents/{consentId}/revoke` | 동의 본인 | [consent.md](consent.md) |
 | **F11** | `GET /finance-connections/me` | 인증 | [consent.md](consent.md) — 연결 가능 기관 목록 |
-| **F12** | `POST /auth/refresh` | Refresh Cookie + CSRF | [auth.md](auth.md) |
-| **F13** | `POST /auth/logout` | Refresh Cookie + CSRF | [auth.md](auth.md) |
-| **F14** | `GET /auth/csrf` | 공개 | [auth.md](auth.md) — CSRF 초기화 |
+| **F12** | `POST /auth/refresh` | Refresh Cookie + CSRF | [auth.md](auth.md) — **보류** |
+| **F13** | `POST /auth/logout` | Refresh Cookie + CSRF | [auth.md](auth.md) — **보류** |
+| **F14** | `GET /auth/csrf` | 공개 | [auth.md](auth.md) — CSRF 초기화, **보류** |
 
 F11~F14 ID는 공통 API 명세에 반영 전 중복 확인이 필요하다.
 
 ## 4. 데이터 모델과 마이그레이션
 
-BE1 기존 테이블은 `V2__create_service_schema.sql`의 DB-01~06이다. 아래 보완 및 인증 테이블 2개는 신규 Flyway 마이그레이션으로 작성한다(V3 후보, 기존 적용 SQL 변경 금지). 버전 번호는 다른 담당의 신규 마이그레이션과 충돌하지 않게 팀에서 조율한다.
+BE1 기존 테이블은 `V2__create_service_schema.sql`의 DB-01~06이다. 아래 보완은 `V3__be1_family_consent.sql`로 적용했다(이메일·초대 토큰 UNIQUE, 소속 조회 인덱스, DB-05 `subject_key`·`resource_keys`·UNIQUE(user_id, institution_code, sector)·`connected_at` NULL 허용, 동의 조회 인덱스). 인증 테이블 2개는 로그인 보류로 V3에서 제외했다. 기존 적용 SQL은 변경하지 않는다. 버전 번호는 다른 담당의 신규 마이그레이션과 충돌하지 않게 팀에서 조율한다.
 
 | 대상 | 변경 | 이유 |
 | --- | --- | --- |
@@ -109,7 +116,8 @@ BE1 기존 테이블은 `V2__create_service_schema.sql`의 DB-01~06이다. 아�
 
 - **응답:** 성공 시 `{"data": …}`. 오류 시 `{"code","message","details","traceId"}`. `GlobalExceptionHandler`가 `BusinessException(ErrorCode)`를 [API 명세 §1](../../api-spec.md#1-공통-계약)의 상태 코드로 변환한다.
 - **traceId:** 요청마다 UUID를 생성해 MDC와 `X-Trace-Id` 응답 헤더에 넣는다. 로그에 토큰·비밀번호·금융 원천을 남기지 않는다.
-- **보안:** 기존 `SecurityConfig` denyAll을 명시적 공개 경로 + 보호 API 인증으로 전환. 헬스·F14 공개, F01 공개+CSRF, F12/F13 Cookie+CSRF 검증, 나머지 JWT와 DB 세션 검증. `AuthenticationEntryPoint` 및 `AccessDeniedHandler`도 공통 오류 JSON 사용. HS256 키 및 공통 RDS를 두 노드가 공유한다. Servlet 세션은 사용하지 않는다. 전역 CSRF disable 금지.
+- **보안 (구현):** F03~F11 경로만 인증 필요, 헬스 공개, 나머지 denyAll. 미인증 401·권한 없음 403을 공통 오류 JSON으로 응답한다. 인증 주체는 `local` 프로필의 `X-Demo-Guardian-Id` 헤더로만 만들며, CSRF는 쿠키 인증이 없으므로 로그인 구현 때 다시 결정한다.
+- **보안 (로그인 구현 시 설계안):** 기존 `SecurityConfig` denyAll을 명시적 공개 경로 + 보호 API 인증으로 전환. 헬스·F14 공개, F01 공개+CSRF, F12/F13 Cookie+CSRF 검증, 나머지 JWT와 DB 세션 검증. `AuthenticationEntryPoint` 및 `AccessDeniedHandler`도 공통 오류 JSON 사용. HS256 키 및 공통 RDS를 두 노드가 공유한다. Servlet 세션은 사용하지 않는다. 전역 CSRF disable 금지.
 - **현재 사용자:** 컨트롤러는 `@CurrentGuardian UUID guardianId`로 받는다. 요청 본문의 사용자 ID는 신뢰하지 않는다.
 - **시각:** UTC 보안 Clock으로 JWT·인증 세션·초대·동의 만료를 판정한다. BE2 시연용 업무 기준일과 분리한다.
 - **공개 API 경로 확인:** BE3 상품 조회처럼 공개 API가 필요하면 담당자가 `SecurityConfig` 허용 목록에 추가를 요청한다.
@@ -141,13 +149,13 @@ com.woori.childasset
 
 | 단계 | 내용 | 완료 조건 |
 | --- | --- | --- |
-| 1 | 공통 응답·오류·traceId, JWT 보안 설정 | 미인증 보호 API 401, 오류 JSON이 명세와 일치 |
-| 2 | V3 마이그레이션, 시드 계정, F01·F02 | 로그인 성공·실패, A/B 식별, JWT 검증, `ddl-auto: validate` 통과 |
-| 2-1 | F12~F14, 세션·Rotation | 갱신·재사용 감지·CSRF·로그아웃·두 노드 검증 |
-| 3 | F03~F07 | 타 가족 접근 403, 정원·중복 소속·만료 초대 거부, 승계와 탈퇴자 차단 |
-| 4 | F08~F11, 연결 상태 전환 | 모의 비밀번호 재인증, 철회·만료 즉시 반영, 초대 수락만으로 동의 미생성 |
-| 5 | `FamilyAccessApi`, `FinanceAccessApi` | 부분 허용 범위가 정확함, 철회 선행 커밋 시 확정 차단, 확정 선행 시 이후 철회 반영 |
-| 6 | 시연 데이터, 문서 갱신 | 시연 가족(A: 은행·카드, B: 은행만)을 재현할 수 있음 |
+| 1 | 공통 응답·오류·traceId, 보안 설정(데모 헤더) | 미인증 보호 API 401, 오류 JSON이 명세와 일치 — **완료** |
+| 2 | V3 마이그레이션 | `ddl-auto: validate` 통과 — **완료**. 로그인(F01·F02)은 **보류** |
+| 2-1 | F12~F14, 세션·Rotation | **보류**(로그인 구현 시 진행) |
+| 3 | F03~F07 | 타 가족 접근 403, 정원·중복 소속·만료 초대 거부, 승계와 탈퇴자 차단 — **완료** |
+| 4 | F08~F11, 연결 상태 전환 | 철회·만료 즉시 반영, 초대 수락만으로 동의 미생성 — **완료** |
+| 5 | `FamilyAccessApi`, `FinanceAccessApi` | 부분 허용 범위가 정확함, 철회 선행 커밋 시 확정 차단, 확정 선행 시 이후 철회 반영, BE2 어댑터 — **완료** |
+| 6 | 시연 데이터, 문서 갱신 | 시연 가족(A: 은행·카드, B: 은행만)을 재현할 수 있음 — **완료** |
 
 ## 8. 테스트 계획
 
@@ -175,7 +183,7 @@ cd backend
 | 확정 시 잠금·버전 | `getFinanceAccessForUpdate` 호출 위치, `accessVersion` 저장·비교 | BE1·BE2·BE4 |
 | 승계·탈퇴 영향 | 진행 중인 최초 확인(G05)·변경 승인(R06) 무효화, 알림 수신 대상 | BE1·BE2·BE4 |
 | 계좌·카드 단위 선택 | MVP는 기관·업권 단위 동의이며 개별 키 선택은 후속 | BE1·BE2·FE |
-| 공통 API 명세 반영 | F05 `inviteToken`, F11~F14, F09 password·renew 및 200, Cookie·CSRF·신규 오류 코드 | BE1·FE |
+| 공통 API 명세 반영 | F05 `inviteToken`, F11(F12~F14는 로그인 보류), F09 renew 및 200(password 제거), Cookie·CSRF·신규 오류 코드 | BE1·FE |
 | 문서 정합성 | [plan-review README](../plan-review/README.md) 17·20행과 [change-detection.md](../plan-review/change-notification/change-detection.md) 5행의 "BE1 수집" 표현을 [마이데이터 업무 분장 변경](../../../AGENTS.md)에 맞춰 BE2로 정정함. BE4 리뷰 확인 필요 | BE4 |
 
 ## 10. 추가 팀 리뷰 및 적용 범위
@@ -185,4 +193,4 @@ cd backend
 - BE1·BE2·BE4: 공유 수신자, 합산 결과 노출, 동의 철회 후 원천 보존/접근 판정, 접근 버전 및 확정 시 잠금. 당월 수집·수집 시작점은 BE2 협의.
 - BE1·BE3: 실제/모의 상품 가입과 추가 인증이 후속 범위에 들어올 경우 별도 계약.
 
-이번 변경은 BE1 기능 상세 설계와 그에 따른 공통 API·DB·decisions 문서의 변경 제안만 포함한다. SQL과 애플리케이션 코드는 변경하지 않으며, 실제 구현·테스트 및 팀 리뷰는 별도 작업이다.
+설계 기준안은 PR #31로 반영했고, 구현은 `feat/be1-finance-consent` 브랜치에서 진행했다. 구현 범위와 보류 항목은 상단 구현 상태와 DEC-BE1-003을 따른다.
