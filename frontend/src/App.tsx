@@ -611,18 +611,16 @@ export default function App() {
             <span className="icon-tile">
               <Icon name="goal" />
             </span>
-            <span className="eyebrow">가족 등록을 마쳤어요</span>
+            <span className="eyebrow">가족 등록 완료</span>
             <h2>
-              이제 아이별 목표를 정하고
+              아이의 목표를
               <br />
-              맞춤 계획을 만들어볼까요?
+              정해볼까요?
             </h2>
             <p>
-              확정한 가구 분석을 보면서 목표와 월 납입액을 정하면,
+              목표와 월 납입액을 정하면
               <br />
-              선호도에 맞는 포트폴리오를 추천해드려요.
-              <br />
-              나중에 홈의 자녀별 카드에서 다시 시작할 수 있어요.
+              맞춤 계획을 추천해드려요.
             </p>
             <Button
               onClick={() => {

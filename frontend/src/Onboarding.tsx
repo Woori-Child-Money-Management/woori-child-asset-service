@@ -57,7 +57,6 @@ export default function Onboarding({
   fail,
   analyze,
   mode,
-  setMode,
   connectionReturn,
 }: Props) {
   const [shareFallback, setShareFallback] = useState(false);
@@ -238,22 +237,16 @@ export default function Onboarding({
               />
             </ConsentGroup>
             <section className="connect-scope" aria-label="공유 범위">
-              <div>
-                <strong>배우자에게 보여요</strong>
-                <p>
-                  월 적립 여력
-                  <br />
-                  분석 결과 요약
-                </p>
-              </div>
-              <div>
-                <strong className="is-muted">보이지 않아요</strong>
-                <p>
-                  계좌 상세
-                  <br />
-                  거래내역
-                </p>
-              </div>
+              <dl>
+                <div>
+                  <dt><Icon name="check" size={20} />배우자에게 보여요</dt>
+                  <dd>월 적립 여력 · 분석 결과 요약</dd>
+                </div>
+                <div>
+                  <dt className="is-muted"><Icon name="shield" size={20} />보이지 않아요</dt>
+                  <dd>계좌 상세 · 거래내역</dd>
+                </div>
+              </dl>
             </section>
             {own.connected && (
               <div className="own-summary preview-hidden">
@@ -271,19 +264,6 @@ export default function Onboarding({
                 이루어지지 않아요.
               </Notice>
             </div>
-            <details className="demo-options">
-              <summary>시연용 연결 응답 설정</summary>
-              <select
-                aria-label="모의 금융정보 연결 응답"
-                disabled={connecting}
-                value={mode}
-                onChange={(e) => setMode(e.target.value as AnalysisMode)}
-              >
-                <option value="success">정상 연결</option>
-                <option value="empty">조회 정보 없음</option>
-                <option value="failure">연결 실패</option>
-              </select>
-            </details>
             {footer(
               connecting ? "연결 중…" : "마이데이터 연결하기",
               // oxlint-disable-next-line react/refs -- footer attaches this callback to onClick; it does not run it during render.

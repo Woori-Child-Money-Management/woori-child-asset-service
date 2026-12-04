@@ -2727,25 +2727,41 @@
   margin-top: 20px;
 }
 :root .connect-scope {
-  margin-top: 20px;
-  padding: 20px 22px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  margin-top: var(--page-gutter);
+  padding: 0 var(--page-gutter);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-box);
-  background: var(--color-sky);
+  background: var(--color-surface);
 }
-:root .app-shell .connect-scope strong {
-  font-size: 13px;
-  font-weight: 400;
+:root .connect-scope dl {
+  margin: 0;
+}
+:root .connect-scope dl > div {
+  padding-block: var(--space-medium);
+}
+:root .connect-scope dl > div + div {
+  border-top: 1px solid var(--color-border);
+}
+:root .app-shell .connect-scope dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  font-size: var(--text-description);
+  font-weight: 700;
   color: var(--color-primary-strong);
 }
-:root .app-shell .connect-scope strong.is-muted {
+:root .app-shell .connect-scope dt.is-muted {
   color: var(--color-muted);
 }
-:root .app-shell .connect-scope p {
-  margin: 6px 0 0;
-  font-size: 13px;
+:root .connect-scope dt svg {
+  flex: none;
+  width: var(--text-section);
+  height: var(--text-section);
+}
+:root .app-shell .connect-scope dd {
+  margin: var(--space-small) 0 0;
+  padding-left: calc(var(--page-gutter) + var(--space-small));
+  font-size: var(--text-description);
   font-weight: 400;
   line-height: 1.6;
   color: var(--color-ink);
@@ -3153,6 +3169,31 @@
   font-size: 12px;
   font-weight: 400;
   color: var(--color-muted);
+}
+:root .goal-budget-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-small);
+}
+:root .app-shell .goal-chips.goal-budget-presets button {
+  min-width: 0;
+  min-height: var(--phone-action-height);
+  padding: var(--space-medium);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-small);
+  border-radius: var(--radius-input);
+  text-align: left;
+  white-space: normal;
+}
+:root .goal-budget-presets button span {
+  font-size: var(--text-description);
+  color: var(--color-muted);
+}
+:root .goal-budget-presets button strong {
+  font-size: var(--text-body);
+  color: var(--color-ink);
 }
 :root .screen-goal > .notice {
   margin-top: 20px;
