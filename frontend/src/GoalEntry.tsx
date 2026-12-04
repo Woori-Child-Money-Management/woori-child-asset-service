@@ -275,7 +275,7 @@ export default function GoalEntry({
         </Notice>
       )}
       {footer(
-        live ? (serverSaving ? "서버 저장 중…" : "목표 작성안 저장하기")
+        live ? (serverSaving ? "저장 중…" : "다음 · 투자 성향 확인")
           : s.survey.completed ? "다음 · 선호도 확인" : "다음 · 선호도 수집",
         () => {
           if (
@@ -292,7 +292,7 @@ export default function GoalEntry({
           proceed();
         },
         serverSaving ?? false,
-        live ? "작성안에 자녀와 목표를 저장해요."
+        live ? "자녀와 목표를 저장하고 투자 성향을 확인해요."
           : "신규 납입 기준이에요. 서비스 이용 전에 모아둔 자금은 더하지 않아요. 다음 단계에서 우리 가족의 선호도와 투자유형을 확인해요.",
       )}
     </>

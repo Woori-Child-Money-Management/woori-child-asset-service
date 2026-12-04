@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BigNumber, Button, Card, Notice } from "./components";
+import { BigNumber, Button, Notice } from "./components";
 import { money } from "./model";
 import type { FlowProps } from "./Registration";
 import {
@@ -137,9 +137,10 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
       {confirmed && (
         <section aria-label="서버 확정 결과">{renderSummary(confirmed)}</section>
       )}
-      {!draft && (!confirmed || !onContinue) && footer(busy ? "서버 확인 중…" : "새 분석 시작하기", () => void execute(start), busy)}
+      {!draft && (!confirmed || !onContinue) && footer(busy ? "서버 확인 중…" : "가구 재무 분석하기", () => void execute(start), busy)}
       {!draft && confirmed && (
-        <Card>
+        <details className="analysis-card scope-details">
+          <summary>분석 관리 · 등록 자녀</summary>
           <Button variant="text" disabled={busy} onClick={() => void execute(start)}>새 분석 시작하기</Button>
           <Button variant="text" disabled={busy} onClick={() => void execute(readChildren)}>등록 자녀 조회</Button>
           {registeredChildren?.length === 0 && <p>등록된 자녀가 없어요.</p>}
@@ -149,24 +150,24 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
                 <li key={child.childId}>{child.displayName} · {child.birthDate}</li>)}
             </ul>
           )}
-        </Card>
+        </details>
       )}
-      {!draft && confirmed && onContinue && footer("다음 · 자녀 목표", () => void execute(async () => {
+      {!draft && confirmed && onContinue && footer("다음", () => void execute(async () => {
         const [{ items }, dashboard] = await Promise.all([api.children(), api.dashboard()]);
         if (active.current) onContinue(confirmed, items, dashboard);
       }), busy)}
       {draft && (
         <>
-          <h2>거래 검토</h2>
-          <p>{draft.analysisMonths.join(" · ")} · 작성안 {draft.draftVersion}번</p>
+          <div className="section-heading"><h2>우리 가족의 소득과 지출</h2><span>분석 전 확인</span></div>
+          <p className="signup-lead">{draft.analysisMonths.join(" · ")} 내역을 확인해 주세요.</p>
           {draft.warnings.length > 0 && <Notice>검토가 필요한 데이터가 있어요. 거래 내역을 확인해 주세요.</Notice>}
           {draft.reviewGroups.map((group) => (
-            <Card key={group.groupId}>
-              <strong>{group.label}</strong>
-              <p>{group.category === "INCOME" ? "소득" : "고정지출"} · {classification[group.classification]}
+            <details className="analysis-card server-review-group" key={group.groupId}>
+              <summary><strong>{group.label}</strong><span className="analysis-pill">{classification[group.classification]}</span></summary>
+              <p className="small muted">{group.category === "INCOME" ? "소득" : "고정지출"} · {classification[group.classification]}
                 {" · "}{group.itemCount}건{group.totalKrw !== null && ` · ${money(group.totalKrw)}`}</p>
               {(group.decisionMode === "INCLUDE_OR_EXCLUDE" || group.decisionMode === "EXCLUDE_ONLY") && (
-                <label>
+                <label className="direct-select-label">
                   반영 여부{" "}
                   <select disabled={busy} value={choices[group.groupId] ?? ""} onChange={(event) => {
                     const action = event.target.value;
@@ -204,11 +205,11 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
                   )}
                 </>
               )}
-            </Card>
+            </details>
           ))}
-          <label>
+          <label className="check-label server-review-confirm">
             <input type="checkbox" checked={excludeRemaining} disabled={busy}
-              onChange={(event) => setExcludeRemaining(event.target.checked)} /> 남은 검토 항목을 제외하고 확정할게요
+              onChange={(event) => setExcludeRemaining(event.target.checked)} /><span>남은 검토 항목을 제외하고 확정할게요</span>
           </label>
           {footer(busy ? "서버 처리 중…" : "이 결과로 확정하기", () => void execute(confirm), busy)}
         </>

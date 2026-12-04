@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
-import { AccentTitle, Button, Card, DonutChart, Field, Icon, Notice, Pill, ProductRow } from "./components";
+import { AccentTitle, Button, Card, DonutChart, Field, Icon, KeyValueRow, Notice, Pill, ProductRow } from "./components";
 import { financeApi, type AppliedInitialPlan, type DraftCandidate, type DraftPreview, type DraftRecommendation, type GoalDraft, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
 import { duration, money } from "./model";
 import { investmentTypes, policies } from "./investment-policy";
 import { PlanActions } from "./PlanControls";
-import { ForecastChart } from "./DirectCharts";
+import { BudgetChart, ForecastChart } from "./DirectCharts";
 import "./server-portfolio.css";
 
-export default function InitialDraftRecommendation({ draft, family, profile, onRetake }: {
-  draft: GoalDraft; family: ServerFamily; profile: InvestmentProfile; onRetake: () => void;
+export default function InitialDraftRecommendation({ draft, family, profile, onRetake, childName }: {
+  draft: GoalDraft; family: ServerFamily; profile: InvestmentProfile; onRetake: () => void; childName?: string;
 }) {
   const api = financeApi(family.guardianId, family.familyId);
   const [run, setRun] = useState<DraftRecommendation | null>(null);
@@ -70,9 +70,23 @@ export default function InitialDraftRecommendation({ draft, family, profile, onR
   }
 
   if (applied || draft.status === "CONFIRMED") {
-    return <Card className="flow-card"><Pill tone="white">계획 확정 완료</Pill>
-      <AccentTitle lines={["아이의 내일을 위한", "계획을 저장했어요"]} />
-      <Notice>최초 포트폴리오를 확정했어요. 대시보드에서 확인할 수 있어요.</Notice></Card>;
+    return <div className="save-complete complete-split server-complete">
+      <section className="complete-hero">
+        <span className="pill pill-blue complete-pill">계획 확정 · 시연용</span>
+        <span className="complete-check"><Icon name="check" size={28} /></span>
+        <h1>{childName ? `${childName}의` : "아이의"} 계획을<br />확정했어요</h1>
+        <p>홈 대시보드에서 가구 전체 납입 계획과<br />자녀별 달성 전망을 확인할 수 있어요.</p>
+        <div className="complete-timeline"><div><span>지금 · 시작</span><span>{draft.goal.goalName} · {duration(draft.goal.durationMonths)} 뒤</span></div><i /></div>
+      </section>
+      <section className="complete-sheet">
+        <div className="home-rows">
+          <KeyValueRow label="목표" value={`${draft.goal.goalName} ${money(draft.goal.targetAmountKrw)}`} />
+          <KeyValueRow label="기간" value={duration(draft.goal.durationMonths)} />
+          <KeyValueRow label="월 총부담" value={money(preview?.allocatedKrw ?? draft.goal.monthlyBudgetKrw)} className="is-total" />
+        </div>
+        <p className="complete-note">시연용 계획을 저장했어요. 실제 상품 가입·납입·거래는 이루어지지 않아요.</p>
+      </section>
+    </div>;
   }
 
   return (
@@ -83,7 +97,7 @@ export default function InitialDraftRecommendation({ draft, family, profile, onR
           <Pill tone="outline">{Object.values(policies).find((policy) => policy.code === profile.preferenceType)?.name ?? "선택 기준"}</Pill>
         </div>
         {editing ? <h1>예산 안에서,<br />아이의 내일을 직접 그려요.</h1>
-          : <AccentTitle lines={["우리 아이에게 맞춘", "포트폴리오예요"]} />}
+          : <AccentTitle lines={[`${childName ? `${childName}에게` : "우리 아이에게"} 맞춘`, "포트폴리오예요"]} />}
         <p className="flow-lead">{draft.goal.goalName} {money(draft.goal.targetAmountKrw)} · {duration(draft.goal.durationMonths)} 뒤</p>
       </div>
       {pending && <p role="status">서버에서 계산 중이에요.</p>}
@@ -93,17 +107,17 @@ export default function InitialDraftRecommendation({ draft, family, profile, onR
           <strong className="flow-card-title"><Icon name="check" size={16} />우리 가족의 설문 결과를 반영해요</strong>
           <p className="flow-card-text">목표와 월 납입액을 기준으로 상품 구성과 예상 금액을 확인해요.</p>
           <div className="summary-line"><span>매달 준비할 금액</span><strong>{money(draft.goal.monthlyBudgetKrw)}</strong></div>
-          <Button disabled={pending} onClick={() => void recommend()}>저장한 작성안으로 추천받기</Button>
+          <Button disabled={pending} onClick={() => void recommend()}>우리 아이 포트폴리오 추천받기</Button>
         </Card>}
         {run && <div className="section-heading"><h2>추천 포트폴리오</h2><span>{run.topPortfolios.length}개 안</span></div>}
         {run && run.topPortfolios.length === 0 && <Notice>조건에 맞는 추천안이 없어요.</Notice>}
         {run && run.topPortfolios.map((candidate) => <Card className="flow-card recommend-portfolio" key={candidate.candidateId}>
-          <div className="flow-card-head"><span className="flow-eyebrow">매달 나눠 넣을 금액</span><Pill tone="outline">추천 {candidate.rank}안</Pill></div>
+          <div className="flow-card-head"><span className="flow-eyebrow">매달 나눠 넣을 금액 (목표 설정에서 정한 월 납입액)</span><Pill tone="outline">추천 {candidate.rank}안</Pill></div>
           <CandidateComposition candidate={candidate} budget={run.monthlyBudgetKrw} productNames={productNames} />
           <div className="direct-product-projection"><div className="row"><strong>목표일 예상액</strong><b className="push">{money(candidate.expectedAmountKrw)}</b></div>
-            <small>목표일 {draft.targetDate} · 서버 계산 결과</small></div>
+            <small>목표일 {draft.targetDate} · 현재 계산 기준</small></div>
           <Button variant="secondary" disabled={pending || !candidate.canApply}
-            onClick={() => { setEditing(candidate); setPreview(null); }}>납입액 조정하기</Button>
+            onClick={() => { setEditing(candidate); setPreview(null); }}>이 추천으로 상품 고르기</Button>
         </Card>)}
         <div className="server-portfolio-links">
           <Button variant="text" disabled={pending} onClick={onRetake}>투자 성향 다시 진단하기</Button>
@@ -111,20 +125,18 @@ export default function InitialDraftRecommendation({ draft, family, profile, onR
         </div>
       </>}
       {run && editing && <>
-        <Card className="direct-allocation">
+        {editing.items.every((item) => item.assetClass) ? <BudgetChart budget={run.monthlyBudgetKrw} amounts={{
+          예금: editing.items.filter((item) => item.assetClass === "CASH").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
+          적금: editing.items.filter((item) => item.assetClass === "SAVINGS").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
+          보험: editing.items.filter((item) => item.assetClass === "INSURANCE").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
+          펀드: editing.items.filter((item) => item.assetClass === "BOND_FUND" || item.assetClass === "EQUITY_FUND").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
+        }} /> : <Card className="direct-allocation">
           <h2>월 납입 예산 배분</h2>
-          <div className="direct-chart-row">
-            <DonutChart label="조정 중인 월 납입액 배분" size={170} thickness={22}
-              parts={compositionParts(editing.items)}>
-              <small>배분 합계</small><strong>{money(editing.items.reduce((sum, item) => sum + item.monthlyAmountKrw, 0))}</strong>
-            </DonutChart>
-            <div className="direct-chart-side">
-              <span>설정 예산<strong>{money(run.monthlyBudgetKrw)}</strong></span>
-              <span>잔여 예산<strong>{money(run.monthlyBudgetKrw - editing.items.reduce((sum, item) => sum + item.monthlyAmountKrw, 0))}</strong></span>
-            </div>
-          </div>
-          <p className="small muted">입력한 금액 기준이에요. 상품 조건과 확정 가능 여부는 미리보기에서 확인해요.</p>
-        </Card>
+          <DonutChart size={170} thickness={22} label="월 납입액 배분" parts={compositionParts(editing.items)}>
+            <small>배분 합계</small><strong>{money(editing.items.reduce((sum, item) => sum + item.monthlyAmountKrw, 0))}</strong>
+          </DonutChart>
+          <Notice>상품군이 확인되지 않은 상품이 있어 상품별 납입액으로 표시해요.</Notice>
+        </Card>}
         <div className="section-heading"><h2>상품 선택·납입 조건</h2><span>추천 {editing.rank}안</span></div>
         {editing.items.map((item, index) => <Card className="direct-editable-product selected" key={`${item.productId}:${item.optionCode}`}>
           <div className="row"><span className="badge">시연용 상품 · {assetInfo(item.assetClass).label}</span><span className="push server-selected-label"><Icon name="check" size={16} />선택됨</span></div>
@@ -137,21 +149,24 @@ export default function InitialDraftRecommendation({ draft, family, profile, onR
             setPreview(null);
           }} />
           <div className="summary-line"><span>납입기간</span><strong>{duration(item.paymentMonths)} · {item.paymentMonths}개월</strong></div>
-          <p className="small muted integrated-product-terms">자녀 목표기간은 {duration(draft.goal.durationMonths)}로 별도예요.</p>
+          <p className="small muted integrated-product-terms">자녀 목표기간은 {duration(draft.goal.durationMonths)}이며, 상품 납입기간과 별도예요.</p>
           <details className="scope-details direct-product-details"><summary>상품 옵션 확인</summary><p>{item.optionCode}</p><p>추천안에 포함된 상품과 옵션을 사용해요. 금액을 조정한 뒤 서버에서 조건을 확인해 주세요.</p></details>
         </Card>)}
         {preview && <div aria-live="polite">
           {preview.expectedAmountKrw !== null && <ForecastChart expected={preview.expectedAmountKrw} target={draft.goal.targetAmountKrw} />}
-          <Card className="flow-card"><strong className="flow-card-title"><Icon name="check" size={16} />미리보기 결과</strong>
+          <Card className="flow-card"><strong className="flow-card-title"><Icon name="check" size={16} />확정 전 · 최종 확인</strong>
+            <div className="home-rows"><KeyValueRow label="목표" value={`${draft.goal.goalName} ${money(draft.goal.targetAmountKrw)}`} />
+              <KeyValueRow label="목표일" value={draft.targetDate} /></div>
             <div className="summary-line"><span>월 납입액</span><strong>{money(preview.allocatedKrw)}</strong></div>
             {preview.shortfallKrw !== null && <div className="summary-line"><span>목표 부족액</span><strong>{money(preview.shortfallKrw)}</strong></div>}
             {preview.violations.map((violation, index) => <Notice warning key={`${violation.code}:${index}`}>{violation.message || violation.code}</Notice>)}
+            {preview.warnings.map((warning) => <Notice key={warning}>{warning}</Notice>)}
             {!preview.canConfirm && <Notice warning>이 미리보기는 확정 조건을 충족하지 않았어요. 금액을 조정해 다시 확인해 주세요.</Notice>}
           </Card>
         </div>}
         <PlanActions previous={() => setEditing(null)} disabled={pending}
           next={() => { if (preview?.canConfirm) void confirm(preview); else void compare(run, editing); }}
-          label={pending ? "서버에서 확인 중…" : preview?.canConfirm ? "계획 확정하기" : "서버에서 미리보기"}
+          label={pending ? "서버에서 확인 중…" : preview?.canConfirm ? "계획 확정하기" : "이 구성으로 계획 확인하기"}
           note="시연용 계획이에요. 실제 상품 가입이나 거래는 이루어지지 않아요." />
       </>}
       <p className="flow-note is-left">시연용 상품과 설문 결과로 구성한 계획이에요. 실제 상품 가입이나 거래는 이루어지지 않아요.</p>

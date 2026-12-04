@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, Notice } from "./components";
+import { Button, Card, Icon, Notice, Pill } from "./components";
 import { financeApi, type ProductAssetClass, type ServerFamily, type ServerProductDetail, type ServerProductPage } from "./be2FinanceApi";
 import { money } from "./model";
 
@@ -25,8 +25,11 @@ export default function ServerProductCatalog({ family }: { family: ServerFamily 
   const [selected, setSelected] = useState<string | null>(null);
 
   return (
-    <section aria-label="BE3 상품 탐색">
-      <h1>상품 탐색</h1>
+    <section className="server-catalog" aria-label="상품 둘러보기">
+      <div className="page-intro"><span className="eyebrow">우리 아이를 위한 준비</span>
+        <h1>예산 안에서,<br />아이의 내일을 직접 그려요.</h1>
+        <p>상품별 특징과 납입 조건을 살펴보세요.</p>
+      </div>
       {selected ? (
         <>
           <Button variant="text" onClick={() => setSelected(null)}>상품 목록으로 돌아가기</Button>
@@ -34,6 +37,7 @@ export default function ServerProductCatalog({ family }: { family: ServerFamily 
         </>
       ) : (
         <>
+          <div className="section-heading"><h2>상품 선택·납입 조건</h2><span>상품 둘러보기</span></div>
           <label className="direct-select-label">상품군
             <select value={asset} onChange={(event) => {
               setAsset(event.target.value as ProductAssetClass | "");
@@ -76,11 +80,12 @@ function ProductResults({ api, asset, page, setPage, setSelected }: {
 
   return (
     <>
-      <p>전체 {data.totalElements}개</p>
+      <p className="small muted">전체 {data.totalElements}개 상품</p>
       {data.items.map((product) => (
-        <Card className="flow-card" key={product.productId}>
+        <Card className="direct-editable-product" key={product.productId}>
+          <div className="row"><Pill tone="outline">{assetLabels[product.assetClass]}</Pill><span className="small muted push">{product.providerName}</span></div>
           <h2>{product.productName}</h2>
-          <p>{product.providerName} · {assetLabels[product.assetClass]}</p>
+          <p className="small muted">납입 기간과 금액 조건을 확인해 보세요.</p>
           <Button variant="secondary" onClick={() => setSelected(product.productId)}
             aria-label={`${product.productName} 상세 보기`}>상품 상세 보기</Button>
         </Card>
@@ -113,16 +118,15 @@ function ProductDetail({ id, api }: { id: string; api: Api }) {
   const { summary, sourceVerified } = result.data;
   const options = summary.options.filter((option) => option.active);
   return (
-    <Card className="flow-card">
+    <Card className="direct-editable-product">
+      <div className="row"><Pill tone="outline">{assetLabels[summary.assetClass]}</Pill><span className="small muted push">{summary.providerName}</span></div>
       <h2>{summary.productName}</h2>
-      <p>{summary.providerName} · {assetLabels[summary.assetClass]}</p>
-      <p>상품 코드 {summary.productCode}</p>
       {!sourceVerified && <Notice>가입 조건을 확인하려면 금융사 안내를 참고해 주세요.</Notice>}
-      <h3>납입 조건</h3>
+      <h3 className="flow-card-title"><Icon name="wallet" size={16} />납입 조건</h3>
       {options.length === 0 && <p>현재 조회할 수 있는 납입 옵션이 없어요.</p>}
-      {options.map((option) => (
+      {options.map((option, index) => (
         <div className="summary-line" key={option.optionCode}>
-          <strong>{option.optionCode}</strong>
+          <strong>납입 조건 {index + 1}</strong>
           <div>
             {option.termMonths != null && <p>계약 기간 {option.termMonths}개월</p>}
             {option.paymentTermMonths != null && <p>납입 기간 {option.paymentTermMonths}개월</p>}
@@ -131,6 +135,7 @@ function ProductDetail({ id, api }: { id: string; api: Api }) {
           </div>
         </div>
       ))}
+      <details className="scope-details"><summary>상품 정보 확인</summary><p>상품 코드 {summary.productCode}</p><p>시연용 상품 정보예요. 실제 상품 가입·거래는 이루어지지 않아요.</p></details>
     </Card>
   );
 }

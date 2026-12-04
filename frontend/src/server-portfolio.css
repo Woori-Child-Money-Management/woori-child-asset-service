@@ -26,3 +26,58 @@
 .server-portfolio > .flow-note {
   margin-block: var(--space-medium);
 }
+
+/* Keep server data in the same presentation primitives as develop. */
+.server-role-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-small) var(--space-medium);
+  border-radius: var(--radius-button);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-weight: 700;
+}
+.server-review-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  min-height: 44px;
+  cursor: pointer;
+}
+.server-review-group[open] > :not(summary) {
+  margin-top: var(--space-medium);
+}
+.server-review-confirm,
+.server-flow-links,
+.server-catalog .direct-editable-product {
+  margin-block: var(--space-medium);
+}
+.server-flow-links > .button {
+  width: 100%;
+  margin-top: var(--space-small);
+}
+.server-catalog .direct-editable-product > .button,
+.server-home-action {
+  width: 100%;
+  margin-top: var(--space-medium);
+}
+.server-complete .complete-sheet {
+  margin-bottom: var(--space-medium);
+}
+.screen-portfolio:has(.server-complete) > .server-home-action {
+  margin: var(--space-medium) auto;
+}
+.app-shell:has(.server-complete) > .stepper {
+  display: none;
+}
+.app-shell:has(.server-complete) > .header,
+.app-shell:has(.server-complete) > .main {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+.server-review-group > ul,
+.dash-legend li > span {
+  overflow-wrap: anywhere;
+}

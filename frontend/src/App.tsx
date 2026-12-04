@@ -687,7 +687,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
         )}
         {screen === "home" && !serverFamily && <Home {...props} />}
         {serverFamily && (screen === "home" || screen === "dashboard") && (
-          <ServerDashboard family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
+          <ServerDashboard footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal}
             openAnalysis={() => go("household-analysis")} openCatalog={() => openServerCatalog("home")}
             back={() => go("home")} />
@@ -718,21 +718,23 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
                 remaining: serverDraft.budget.remainingKrw } : serverDashboard
                   ? { committed: serverDashboard.householdMonthlyContributionKrw, remaining: serverDashboard.remainingKrw }
                   : undefined} />
-            {serverDraft && <Notice>
-              작성안 {serverDraft.draftVersion}번 · 목표일 {serverDraft.targetDate}
-            </Notice>}
-            {serverDraft && <Button variant="secondary" onClick={() => go(s.survey.completed ? "survey-result" : "survey-intro")}>투자 성향 설문으로 계속하기</Button>}
-            <Button variant="text" onClick={() => openServerCatalog("goal")}>BE3 상품 탐색</Button>
-            <Button variant="text" onClick={() => go("home")}>대시보드 보기</Button>
-            <Button variant="text" onClick={() => selectServerGoal()}>새 자녀 목표 설정하기</Button>
+            <details className="scope-details server-flow-links"><summary>다른 메뉴</summary>
+              {serverDraft && <>
+                <p>목표일 {serverDraft.targetDate}</p>
+                <Button variant="secondary" onClick={() => go(s.survey.completed ? "survey-result" : "survey-intro")}>투자 성향 설문으로 계속하기</Button>
+              </>}
+              <Button variant="text" onClick={() => openServerCatalog("goal")}>상품 둘러보기</Button>
+              <Button variant="text" onClick={() => go("home")}>홈으로 돌아가기</Button>
+              <Button variant="text" onClick={() => selectServerGoal()}>새 자녀 목표 설정하기</Button>
+            </details>
           </>
         )}
         {serverFamily && screen === "portfolio" && <>
           {serverDraft && serverSurvey && serverSurvey.signature === JSON.stringify(surveyProfileInput(s.survey))
             ? <InitialDraftRecommendation key={`${serverDraft.compositionRef}:${serverDraft.draftVersion}:${serverSurvey.profile.profileVersion}`}
-              draft={serverDraft} family={serverFamily} profile={serverSurvey.profile} onRetake={() => go("survey-intro")} />
+              draft={serverDraft} family={serverFamily} childName={serverTarget?.name} profile={serverSurvey.profile} onRetake={() => go("survey-intro")} />
             : <><Notice>목표 작성안과 설문 결과 저장을 먼저 마쳐 주세요.</Notice><Button onClick={() => go("goal")}>목표 설정으로 돌아가기</Button></>}
-          <Button variant="text" onClick={() => go("home")}>대시보드 보기</Button>
+          <Button variant="secondary" className="server-home-action" onClick={() => go("home")}>홈에서 내 계획 확인하기</Button>
         </>}
         {!serverFamily && onboardingScreens.includes(screen) && !["home", "start"].includes(screen) && (
           <Onboarding
