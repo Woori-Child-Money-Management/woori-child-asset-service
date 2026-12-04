@@ -46,7 +46,7 @@ export default function GoalEntry({
         <span>선물하고 싶으세요?</span>
       </h1>
       <p className="goal-lead">
-        우리 가구의 가용금액을 참고해
+        우리 집의 월 여유금액을 참고해
         <br />
         목표와 월 납입액을 정해 주세요.
       </p>
@@ -200,14 +200,15 @@ export default function GoalEntry({
       )}
       <section className="goal-section goal-monthly">
         <p className="goal-question">매달 얼마씩 넣을까요?</p>
+        <p className="goal-hint">월 소득에서 고정지출을 뺀 참고 금액이에요.</p>
         <div className="goal-budget">
           <div>
-            <span>월 가용금액</span>
+            <span>분석한 월 여유금액</span>
             <span>{money(basis.surplus)}</span>
           </div>
           <div>
-            <span>다른 자녀 계획</span>
-            <span>− {money(committed)}</span>
+            <span>다른 아이에게 넣는 금액</span>
+            <span>{committed > 0 ? `− ${money(committed)}` : "없음"}</span>
           </div>
           {others.map((p) => (
             <p className="goal-budget-note" key={p.id}>
@@ -215,26 +216,28 @@ export default function GoalEntry({
             </p>
           ))}
           <div className="is-total">
-            <span>이번 목표에 쓸 수 있는 금액</span>
+            <span>이 아이에게 남은 금액</span>
             <strong className={available > 0 ? "" : "is-negative"}>
               {money(Math.max(0, available))}
             </strong>
           </div>
         </div>
         <WonField
-          label="이 목표에 매달 넣을 금액"
+          label="이 아이에게 매달 넣을 금액"
           value={design.budgetInput}
           onChange={(budgetInput) => setDesign({ budgetInput, acknowledgedSurplus: null })}
           onError={fail}
           hint="원 단위로 직접 입력해 주세요. 이 금액을 추천 포트폴리오로 나눠요."
         />
-        <div className="goal-chips is-small">
+        <p className="goal-hint">생활비도 고려해 납입액은 직접 정해 주세요.</p>
+        <div className="goal-chips is-small goal-budget-presets">
           {needed > 0 && (
             <button
               type="button"
               onClick={() => setDesign({ budgetInput: String(needed), acknowledgedSurplus: null })}
             >
-              목표 필요액 {money(needed)}
+              <span>목표 기준으로 입력</span>
+              <strong>월 {money(needed)}</strong>
             </button>
           )}
           {available > 0 && (
@@ -242,10 +245,12 @@ export default function GoalEntry({
               type="button"
               onClick={() => setDesign({ budgetInput: String(available), acknowledgedSurplus: null })}
             >
-              가용금액 전부 {money(available)}
+              <span>남은 금액 입력</span>
+              <strong>월 {money(available)}</strong>
             </button>
           )}
         </div>
+        {needed > 0 && <p className="goal-hint">목표 기준액은 이자·수익 없이 목표금액을 기간으로 나눈 값이에요.</p>}
         {needed > 0 && budget > 0 && budget < needed && (
           <p className="goal-hint integrated-goal-needed-note">
             원금 기준으로 목표까지 매달 약 {money(needed)}이 필요해요. 예상 수익은 추천 화면에서

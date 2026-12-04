@@ -57,3 +57,9 @@ body:has(.app-screen-survey) > .bottom-bar > small { display: none; }
   .integrated-goal-amount-2000, .integrated-goal-needed-note),
 :root .screen-goal .goal-monthly > .field > small,
 :root .screen-analysis .direct-budget-input .field > small { display: none; }
+
+/* Latest approved typography: large page titles use Wooridaum Bold on every screen. */
+:root .phone-display .app-shell :is(.main, .splash-body) :is(h1, h1 span),
+:root .phone-display .app-shell .planning-prompt h2 {
+  font-weight: var(--font-weight-heading);
+}

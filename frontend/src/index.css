@@ -65,6 +65,7 @@
   --text-body: 16px;
   --text-description: 14px;
   --text-amount: 32px;
+  --font-weight-heading: 700;
   /* 간격 */
   --space-small: 8px;
   --space-medium: 16px;
@@ -109,6 +110,13 @@
   --phone-invite-title: 30px;
   --phone-invite-code: 22px;
   --phone-action-height: 48px;
+  --survey-next-width: 280px;
+  --survey-next-height: 52px;
+  --survey-question-size: 28px;
+  --survey-answer-height: 56px;
+  --survey-answer-padding: 12px;
+  --survey-control-size: 44px;
+  --survey-progress-size: 24px;
 }
 @layer base {
   html {
