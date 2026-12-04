@@ -19,6 +19,15 @@ case "${1:-}" in
       --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci \
       --default-time-zone=+00:00 --log-error="$repo_dir/mysql-data/mysql.log"
     ;;
+  ollama|pull-model)
+    export OLLAMA_HOST=127.0.0.1:11434
+    export OLLAMA_MODELS="${OLLAMA_MODELS:-$repo_dir/mysql-data/ollama-models}"
+    export OLLAMA_NUM_PARALLEL=1
+    export OLLAMA_MAX_LOADED_MODELS=1
+    export OLLAMA_CONTEXT_LENGTH="${OLLAMA_NUM_CTX:-8192}"
+    if [[ "$1" == ollama ]]; then exec ollama serve; fi
+    exec ollama pull "${OLLAMA_MODEL:-qwen3.5:9b-q4_K_M}"
+    ;;
   backend|mock|migrate-mock)
     cd "$repo_dir/backend"
     case "$1" in
@@ -31,5 +40,5 @@ case "${1:-}" in
     cd "$repo_dir/frontend"
     exec npm run dev -- --host 127.0.0.1
     ;;
-  *) echo 'Usage: bash infra/local-dev.sh {mysql|migrate-mock|mock|backend|frontend}' >&2; exit 2 ;;
+  *) echo 'Usage: bash infra/local-dev.sh {mysql|migrate-mock|mock|ollama|pull-model|backend|frontend}' >&2; exit 2 ;;
 esac

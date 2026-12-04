@@ -125,3 +125,8 @@ CSS 토큰에 맞췄다. 설문·자녀·목표 입력은 기존 화면을 재�
 DB 상품 추천 → 납입액 변경과 미리보기 무효화 → 서버 재계산 → 한 명 확정 → 홈·자녀 대시보드·상품 상세 조회.
 검증용으로 생성한 행만 백업 후 제거하여 기존 입력은 보존했다.
 `npm test` 10개 통과, `npm run typecheck`·`npm run build` 통과, `npm run lint` 오류 없음(기존 경고 있음).
+
+
+## 6. BE4 실제 DB·Ollama 후속 관리 연결
+
+`ServerReviewFlow`와 `be4ReviewApi`가 홈 이벤트, 자녀별 계산 상태, 조정안 선택·직접 편집·재계산·확정·유지·변경 이력을 연결한다. 기존 `ReplanFlow`의 브라우저 모의 계산은 live 화면에서 호출하지 않는다. 서버의 계산 수치만 표시한다. 전체 실행·시연·제약은 [BE4 로컬 통합 문서](../docs/features/plan-review/local-integration.md)를 따른다.

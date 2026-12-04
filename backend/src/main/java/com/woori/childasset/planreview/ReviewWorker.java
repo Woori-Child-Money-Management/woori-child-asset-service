@@ -83,6 +83,11 @@ public class ReviewWorker {
                         finish(id, token, "READY", null);
                     });
         } catch (RuntimeException failure) {
+            Throwable root = failure;
+            while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+            String stage = root instanceof org.springframework.web.server.ResponseStatusException problem
+                    ? problem.getStatusCode() + ":" + problem.getReason() : root.getClass().getSimpleName();
+            org.slf4j.LoggerFactory.getLogger(ReviewWorker.class).warn("BE4 review {} failed: {}", id, stage);
             finish(id, token, "FAILED", "CALCULATION_FAILED");
         }
     }

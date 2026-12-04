@@ -1,11 +1,13 @@
+import { ServerPlanHistory } from "./ServerReviewFlow";
 import { useEffect, useMemo, useState } from "react";
 import { BigNumber, Button, Card, DonutChart, ForecastNotice, Icon, KeyValueRow, Notice, Pill, RatioBar } from "./components";
 import { financeApi, type DashboardChild, type DashboardDetail, type DashboardSummary, type ServerFamily } from "./be2FinanceApi";
 import { money } from "./model";
 import type { FlowProps } from "./Registration";
 
-export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, openCatalog, back, footer }: {
+export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, openCatalog, back, footer, openReview }: {
   family: ServerFamily;
+  openReview: (eventId: string) => void;
   footer: FlowProps["footer"];
   childId?: string;
   openChild: (childId: string) => void;
@@ -68,6 +70,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
             <p className="small muted">{item.providerName} · {item.allocationPercent}%{item.termMonths !== null && ` · 납입기간 ${item.termMonths}개월`}</p>
           </div>)}
         </details>
+        {result.goal && <ServerPlanHistory family={family} goalId={result.goal.goalId} />}
         <p className="flow-note is-left">시연용 계획이에요. 실제 상품 가입·납입·거래는 이루어지지 않아요.</p>
         {footer("홈에서 내 계획 확인하기", back)}
       </>
@@ -93,7 +96,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
       </section>
       <section className="home-sheet">
         <div className="home-todos"><h2>새 제안 <b>{result.activeReviewEvent ? 1 : 0}</b></h2>
-          {result.activeReviewEvent ? <button className="home-todo" onClick={openAnalysis}><span><strong>가구 재무 분석을 다시 살펴보세요</strong><small>{result.activeReviewEvent.detectedMonth} 가용금액에 변화가 있어요.</small></span><Icon name="arrow" size={18} /></button>
+          {result.activeReviewEvent ? <button className="home-todo" onClick={() => openReview(result.activeReviewEvent!.eventId)}><span><strong>AI와 납입 계획을 다시 살펴보세요</strong><small>{result.activeReviewEvent.detectedMonth} 가용금액에 변화가 있어요.</small></span><Icon name="arrow" size={18} /></button>
             : <p className="small muted">새 제안이 없어요.</p>}
         </div>
         <div className="home-manage-subheading"><h3>우리 가족 전체</h3><Pill tone="sky">가구 재무 분석 확정</Pill></div>

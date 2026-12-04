@@ -18,7 +18,7 @@ import java.util.UUID;
 class ReviewSecurity {
     @Bean
     @Order(1)
-    SecurityFilterChain reviewEndpoints(HttpSecurity http, ObjectProvider<JwtDecoder> decoders)
+    SecurityFilterChain reviewEndpoints(HttpSecurity http, ObjectProvider<JwtDecoder> decoders, org.springframework.core.env.Environment environment)
             throws Exception {
         var bearerError = new BearerTokenAuthenticationEntryPoint();
         AuthenticationEntryPoint unauthorized = (request, response, failure) -> {
@@ -41,6 +41,10 @@ class ReviewSecurity {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a.anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(unauthorized));
+        if (environment.acceptsProfiles(org.springframework.core.env.Profiles.of("local"))) {
+            http.addFilterBefore(new com.woori.childasset.global.security.DemoGuardianHeaderFilter(),
+                    org.springframework.security.web.authentication.AnonymousAuthenticationFilter.class);
+        }
         var decoder = decoders.getIfAvailable();
         if (decoder != null) http.oauth2ResourceServer(o -> o.jwt(j -> j.decoder(decoder)).authenticationEntryPoint(unauthorized));
         return http.build();

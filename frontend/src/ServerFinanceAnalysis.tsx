@@ -30,6 +30,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   onContinue?: (confirmed: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void;
 }) {
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
+  const [period, setPeriod] = useState<"BASELINE" | "FOLLOW_UP">("BASELINE");
   const [confirmed, setConfirmed] = useState<ConfirmedAnalysis | null>(null);
   const [registeredChildren, setRegisteredChildren] = useState<RegisteredChild[] | null>(null);
   const [draft, setDraft] = useState<AnalysisDraft | null>(null);
@@ -77,7 +78,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
 
   async function start() {
     const key = startKey.current ??= crypto.randomUUID();
-    const result = await api.start(key);
+    const result = await api.startPeriod(key, period);
     if (!active.current) return;
     startKey.current = null;
     if ("reasonCode" in result) {
@@ -131,8 +132,15 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     <>
       <h1 className="analysis-title">우리 가족이<br />매달 모을 수 있는 돈은</h1>
       <BigNumber size="hero"
-        value={confirmed ? (confirmed.monthlyAvailableKrw / 10000).toLocaleString("ko-KR") : "—"}
+        value={confirmed ? (confirmed.monthlyAvailableKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : "—"}
         unit="만 원 / 월" />
+      <details className="scope-details"><summary>시연 분석 기간 선택</summary>
+        <label className="direct-select-label">은행·카드 원천 조회 기간<select value={period} disabled={busy || !!draft} onChange={(e) => { setPeriod(e.target.value as "BASELINE" | "FOLLOW_UP"); startKey.current = null; }}>
+          <option value="BASELINE">최초 기준 · 2025년 10~12월</option><option value="FOLLOW_UP">후속 변화 · 2026년 1~3월</option>
+        </select></label>
+        <p>실제 DB의 해당 기간 내역을 다시 수집해요. 후속 관리는 최초 분석·계획 확정 후 다음 기간의 분석을 확정하면 시작해요.</p>
+        <p>검토 항목은 포함·제외를 직접 선택해 주세요. 가족 전체 분석에는 각 보호자의 동의와 공유가 필요해요.</p>
+      </details>
       {error && <div role="alert"><Notice warning>{error}</Notice></div>}
       {confirmed && (
         <section aria-label="서버 확정 결과">{renderSummary(confirmed)}</section>
@@ -162,7 +170,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
           <p className="signup-lead">{draft.analysisMonths.join(" · ")} 내역을 확인해 주세요.</p>
           {draft.warnings.length > 0 && <Notice>검토가 필요한 데이터가 있어요. 거래 내역을 확인해 주세요.</Notice>}
           {draft.reviewGroups.map((group) => (
-            <details className="analysis-card server-review-group" key={group.groupId}>
+            <details className="analysis-card server-review-group" key={group.groupId} open={group.classification === "REVIEW_REQUIRED" ? true : undefined}>
               <summary><strong>{group.label}</strong><span className="analysis-pill">{classification[group.classification]}</span></summary>
               <p className="small muted">{group.category === "INCOME" ? "소득" : "고정지출"} · {classification[group.classification]}
                 {" · "}{group.itemCount}건{group.totalKrw !== null && ` · ${money(group.totalKrw)}`}</p>

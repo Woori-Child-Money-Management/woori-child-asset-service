@@ -40,7 +40,7 @@ export function AnalysisSummaryCard({
           </div>
           <div>
             <span>
-              <i className="analysis-dot is-soft" aria-hidden="true" />월 지출
+              <i className="analysis-dot is-soft" aria-hidden="true" />월 고정지출
             </span>
             <span>{has ? money(data.expenses) : "—"}</span>
           </div>

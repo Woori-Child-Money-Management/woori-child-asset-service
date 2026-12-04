@@ -102,6 +102,10 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     <details className="scope-details"><summary>시연 안내</summary>
       <p>로그인·본인인증은 준비 중이에요. 현재 보호자 계정의 가족 정보를 사용해요.</p>
       <p>가족·동의·분석·계획은 서버와 DB에서 조회하고 저장해요. 실제 상품 가입·거래는 이루어지지 않아요.</p>
+      {detail?.members.filter((member) => member.guardianId !== family.guardianId).map((member) => <p key={member.guardianId}>
+        <a href={`/?be2=live&family=${encodeURIComponent(family.familyId)}&guardian=${encodeURIComponent(member.guardianId)}`}>{member.displayName} 계정으로 시연하기</a>
+      </p>)}
+      <p>가족 전체 분석에는 각 보호자 계정에서 수집·분석·공유 동의를 먼저 저장해 주세요.</p>
     </details>
     {s.screen === "start" && detail && <Button variant="text" onClick={() => go("household-analysis")}>저장된 분석부터 이어보기</Button>}
     {footer("다음", () => go(s.screen === "start" ? "invite" : "connect"), !detail || busy)}

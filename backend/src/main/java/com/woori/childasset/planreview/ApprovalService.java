@@ -43,6 +43,9 @@ public class ApprovalService {
     private final ReviewStore store;
     private final TransactionTemplate tx;
 
+    @org.springframework.beans.factory.annotation.Value("${be4.approval.single-guardian:false}")
+    private boolean singleGuardian;
+
     public ApprovalService(ReviewWorkflow flow, ReviewStore store, TransactionTemplate tx) {
         this.flow = flow;
         this.store = store;
@@ -151,6 +154,8 @@ public class ApprovalService {
                         .currentApprovers(event.familyId(), review.childId());
         if (!guardians.contains(user) || guardians.size() > 2)
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        // The local presentation policy permits one currently authorized guardian to confirm.
+        if (singleGuardian) guardians = Set.of(user);
         var ordered = guardians.stream().map(UUID::toString).sorted().toList();
         Round active = round("open_event_key", eventKey);
         boolean same =

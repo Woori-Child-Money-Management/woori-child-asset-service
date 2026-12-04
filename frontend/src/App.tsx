@@ -1,3 +1,4 @@
+import ServerReviewFlow from "./ServerReviewFlow";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -143,6 +144,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
   const [promptOpen, setPromptOpen] = useState(false);
   const [serverDrafts, setServerDrafts] = useState<Record<string, GoalDraft>>({});
   const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
+  const [serverReviewEvent, setServerReviewEvent] = useState<string>();
   const [serverDetail, setServerDetail] = useState<string>();
   const [catalogFrom, setCatalogFrom] = useState<"home" | "goal">("home");
   const [serverSaving, setServerSaving] = useState(false);
@@ -160,7 +162,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
-    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio"].includes(requested)) return;
+    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal"].includes(requested)) return;
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
@@ -198,6 +200,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
       else if (screen === "survey") go("survey-intro");
       else if (screen === "survey-intro" || screen === "survey-result") go("goal");
       else if (screen === "portfolio") go("survey-result");
+      else if (screen === "surplus-proposal") go("home");
       else if (screen === "start") go("splash");
       else if (screen === "invite") go("start");
       else if (screen === "connect") go("invite");
@@ -687,7 +690,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
         )}
         {screen === "home" && !serverFamily && <Home {...props} />}
         {serverFamily && (screen === "home" || screen === "dashboard") && (
-          <ServerDashboard footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
+          <ServerDashboard openReview={(id) => { setServerReviewEvent(id); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal}
             openAnalysis={() => go("household-analysis")} openCatalog={() => openServerCatalog("home")}
             back={() => go("home")} />
@@ -699,7 +702,8 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
           savingResult={serverFamily ? serverSaving : undefined} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily}
           onServerContinue={serverFamily ? openServerGoal : undefined} />}
-        {["surplus-proposal", "replan-compare", "replan-products", "replan-complete"].includes(
+        {serverFamily && screen === "surplus-proposal" && serverReviewEvent && <ServerReviewFlow family={serverFamily} eventId={serverReviewEvent} footer={footer} back={() => go("home")} />}
+        {!serverFamily && ["surplus-proposal", "replan-compare", "replan-products", "replan-complete"].includes(
           screen,
         ) && <ReplanFlow {...props} save={saveReplan} saving={saving} />}
         {serverFamily && ["start", "invite", "connect"].includes(screen) &&

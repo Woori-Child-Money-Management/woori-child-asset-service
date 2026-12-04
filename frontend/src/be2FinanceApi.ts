@@ -150,7 +150,7 @@ export type DashboardSummary = {
   remainingKrw: number;
   overBudget: boolean;
   children: DashboardChild[];
-  activeReviewEvent: { direction: "INCREASE" | "DECREASE"; detectedMonth: string } | null;
+  activeReviewEvent: { eventId: string; status: string; direction: "INCREASE" | "DECREASE"; detectedMonth: string } | null;
 };
 export type DashboardDetail = DashboardChild & {
   items: { productId: string; productName: string; providerName: string; monthlyAmountKrw: number;
@@ -245,6 +245,7 @@ export function financeApi(guardianId: string, familyId: string) {
     confirmDraft: (draft: GoalDraft, simulationId: string, key: string) => request<AppliedInitialPlan>(
       `${familyPath}/initial-plans/${encodeURIComponent(draft.compositionRef)}/confirmations`,
       { body: { simulationId, expectedDraftVersion: draft.draftVersion }, key }),
+    startPeriod: (key: string, period: "BASELINE" | "FOLLOW_UP") => request<AnalysisDraft | Unavailable>(familyPath + "/demo-finance-analyses", { body: { period }, key }),
     start: (key: string) => request<AnalysisDraft | Unavailable>(analysisPath, { body: {}, key }),
     transactions: (id: string, group: string, cursor?: string | null) => request<Transactions>(
       `${analysisPath}/${encodeURIComponent(id)}/review-groups/${encodeURIComponent(group)}/transactions`

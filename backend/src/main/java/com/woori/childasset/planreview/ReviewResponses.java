@@ -15,7 +15,7 @@ final class ReviewResponses {
     record Calculated(UUID reviewId, UUID childId, UUID planId, int baseRevisionNo, String proposalStatus) {}
     record EventDetail(UUID eventId, UUID familyId, String direction, String status, YearMonth streakStartMonth,
                        YearMonth detectedMonth, String summary, ChildReview review) {}
-    record ChildReview(UUID reviewId, UUID childId, UUID planId, int baseRevisionNo, String proposalStatus,
+    record ChildReview(UUID reviewId, UUID childId, UUID planId, int baseRevisionNo, String proposalStatus, Long revisedMonthlyBudgetKrw,
                        List<Option> options, String approvalStatus, OffsetDateTime expiresAt) {}
     record Option(UUID optionId, boolean canConfirm, Comparison comparison) {}
     record Change(String planItemId, long beforeMonthlyKrw, long afterMonthlyKrw) {}
@@ -36,7 +36,7 @@ final class ReviewResponses {
             var approval = detail.approval();
             var options = detail.options().stream().map(o -> option(o, review.snapshot().goalDate())).toList();
             child = new ChildReview(review.reviewId(), review.childId(), review.planId(), review.baseRevisionNo(),
-                    review.proposalStatus(), options, approval == null ? null : approval.approvalStatus(),
+                    review.proposalStatus(), review.revisedMonthlyBudgetKrw(), options, approval == null ? null : approval.approvalStatus(),
                     approval == null ? null : approval.expiresAt().atOffset(ZoneOffset.UTC));
         }
         return new EventDetail(event.eventId(), event.familyId(), event.direction(), event.status(),
