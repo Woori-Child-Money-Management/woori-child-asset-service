@@ -1,4 +1,4 @@
-import ServerReviewFlow from "./ServerReviewFlow";
+import ServerReviewFlow, { type ServerReviewStage } from "./ServerReviewFlow";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -146,6 +146,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
   const [serverDrafts, setServerDrafts] = useState<Record<string, GoalDraft>>({});
   const [pendingChildren, setPendingChildren] = useState<State["children"]>([]);
   const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
+  const [serverReviewStage, setServerReviewStage] = useState<ServerReviewStage>("surplus-proposal");
   const [serverReviewEvent, setServerReviewEvent] = useState<string>();
   const [serverDetail, setServerDetail] = useState<string>();
   const [serverPlanBusy, setServerPlanBusy] = useState(false);
@@ -161,7 +162,8 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
   const navigation = useRef<Screen[]>([]);
   const connectionReturn = useRef<Screen>("family");
   const screen = s.screen;
-  const displayScreen = serverFamily && screen === "portfolio" ? serverPlanStage : screen;
+  const displayScreen = serverFamily && screen === "portfolio" ? serverPlanStage
+    : serverFamily && screen === "surplus-proposal" ? serverReviewStage : screen;
   const update = (patch: Partial<State>, affectsPlan = false) =>
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
@@ -211,7 +213,13 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
           window.scrollTo(0, 0);
         } else go("survey-result");
       }
-      else if (screen === "surplus-proposal") go("home");
+      else if (screen === "surplus-proposal") {
+        if (serverPlanBusy) return;
+        if (serverReviewStage === "replan-products" || serverReviewStage === "replan-compare") {
+          setServerReviewStage(serverReviewStage === "replan-products" ? "replan-compare" : "surplus-proposal");
+          window.scrollTo(0, 0);
+        } else go("home");
+      }
       else if (screen === "start") go("splash");
       else if (screen === "invite") go("start");
       else if (screen === "connect") go("invite");
@@ -722,7 +730,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
         )}
         {screen === "home" && !serverFamily && <Home {...props} />}
         {serverFamily && (screen === "home" || screen === "dashboard") && (
-          <ServerDashboard openReview={(id) => { setServerReviewEvent(id); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
+          <ServerDashboard openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal} pendingChildren={pendingChildren}
             openAnalysis={() => go("household-analysis")}
             back={() => go("home")} />
@@ -734,7 +742,10 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
           savingResult={serverFamily ? serverSaving : undefined} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily}
           onServerContinue={serverFamily ? openServerGoal : undefined} />}
-        {serverFamily && screen === "surplus-proposal" && serverReviewEvent && <ServerReviewFlow family={serverFamily} eventId={serverReviewEvent} footer={footer} back={() => go("home")} />}
+        {serverFamily && screen === "surplus-proposal" && serverReviewEvent && (
+          <ServerReviewFlow key={serverReviewEvent} family={serverFamily} eventId={serverReviewEvent} footer={footer}
+            stage={serverReviewStage} setStage={setServerReviewStage} onBusyChange={setServerPlanBusy} back={() => go("home")} />
+        )}
         {!serverFamily && ["surplus-proposal", "replan-compare", "replan-products", "replan-complete"].includes(
           screen,
         ) && <ReplanFlow {...props} save={saveReplan} saving={saving} />}

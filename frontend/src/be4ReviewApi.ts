@@ -10,6 +10,7 @@ export type ReviewOption = { optionId: string; canConfirm: boolean; comparison: 
 export type ReviewEvent = {
   eventId: string; familyId: string; direction: "INCREASE" | "DECREASE"; status: string;
   streakStartMonth: string; detectedMonth: string; summary: string;
+  availabilityTrend?: { baselineAvailableKrw: number; months: { month: string; availableKrw: number }[] } | null;
   review: null | { reviewId: string; childId: string; planId: string; baseRevisionNo: number;
     proposalStatus: string; revisedMonthlyBudgetKrw: number | null; options: ReviewOption[]; approvalStatus: string | null; expiresAt: string | null };
 };

@@ -51,7 +51,8 @@ bash infra/local-dev.sh frontend
 
 ## API와 저장 경계
 
-- BE4 R03/R04/R06/R07/R08을 사용한다. R03의 child review에 `revisedMonthlyBudgetKrw`를 포함한다.
+- BE4 R03/R04/R06/R07/R08을 사용한다. R03의 child review에 `revisedMonthlyBudgetKrw`를 포함한다. R03은 승인된 가족·분석 범위에서 최초 기준 가용액과 감지 기간의 월별 확정값을 `availabilityTrend`로 반환한다. 원본 기준을 확인할 수 없으면 `null`이다.
+- 감액 화면의 상품 선택은 시연용 표시다. R04 요청은 자녀와 변경 후 월 납입 총액을 사용하며, 변경 대상 상품은 에이전트가 계산한다.
 - 직접 편집은 현재 구현의 `POST /api/v1/review-events/{eventId}/options/preview`와 `{reviewId, allocations:{planItemId:amount}}`를 사용한다. 문서의 제안 R05 경로·DTO와 차이가 있으므로 BE4·FE2 계약 확정 전 임의로 기존 경로를 제거하지 않는다.
 - 로컬 전용 `POST /api/v1/families/{familyId}/demo-finance-analyses`는 `{period:"BASELINE"|"FOLLOW_UP"}`와 `Idempotency-Key`를 받는다. 일반 분석과 동일한 BE1 권한, 독립 HTTP 수집, 품질·분류·확정을 사용한다.
 - 모임장 권한은 BE1이 제공하며 BE4가 최종 확정 요청에서 검증한다. BE3 저장과 BE4 이력·이벤트 종료는 같은 DB 트랜잭션이다.

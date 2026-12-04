@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AccentTitle, BigNumber, Button, Card, Field, Icon, KeyValueRow, Notice, Pill } from "./components";
+import { AccentTitle, BigNumber, Button, Card, DonutChart, Icon, KeyValueRow, Notice, OptionCard as ReviewActionCard, Pill, ProductRow } from "./components";
 import { financeApi, type DashboardSummary, type ServerFamily } from "./be2FinanceApi";
 import { reviewApi, type ReviewDecision, type ReviewEvent, type ReviewOption, type ChangeHistory } from "./be4ReviewApi";
 import { money } from "./model";
+import { WonField } from "./PlanControls";
 import type { FlowProps } from "./Registration";
 
-export default function ServerReviewFlow({ family, eventId, back, footer }: { family: ServerFamily; eventId: string; back: () => void; footer: FlowProps["footer"] }) {
+export type ServerReviewStage = "surplus-proposal" | "replan-compare" | "replan-products" | "replan-complete";
+
+export default function ServerReviewFlow({ family, eventId, back, footer, stage, setStage, onBusyChange }: {
+  family: ServerFamily; eventId: string; back: () => void; footer: FlowProps["footer"];
+  stage: ServerReviewStage; setStage: (stage: ServerReviewStage) => void; onBusyChange: (busy: boolean) => void;
+}) {
   const api = useMemo(() => reviewApi(family), [family]);
   const [event, setEvent] = useState<ReviewEvent>();
   const [household, setHousehold] = useState<DashboardSummary>();
@@ -17,7 +23,7 @@ export default function ServerReviewFlow({ family, eventId, back, footer }: { fa
   const [selected, setSelected] = useState("");
   const [edits, setEdits] = useState<Record<string, number>>({});
   const [decision, setDecision] = useState<ReviewDecision>();
-  const [kept, setKept] = useState(false);
+  const [mockProduct, setMockProduct] = useState(mockProducts[0]);
   const [retry, setRetry] = useState(0);
   const applying = useRef<{ id: string; key: string } | undefined>(undefined);
   useEffect(() => {
@@ -32,7 +38,7 @@ export default function ServerReviewFlow({ family, eventId, back, footer }: { fa
         ]);
         if (controller.signal.aborted) return;
         setEvent(detail); setHousehold(dashboard); setCanApply(membership.myRole === "OWNER");
-        if (detail.review?.revisedMonthlyBudgetKrw != null) setAmount(String(detail.review.revisedMonthlyBudgetKrw)); setError("");
+        setError("");
         if (detail.review?.proposalStatus === "PREPARING") timer = setTimeout(() => void load(), 1500);
       } catch (reason) { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "검토를 조회하지 못했어요."); }
     }
@@ -40,26 +46,39 @@ export default function ServerReviewFlow({ family, eventId, back, footer }: { fa
   }, [api, eventId, child, retry, family]);
   async function execute(action: () => Promise<void>) {
     if (busy) return;
+    onBusyChange(true);
     setBusy(true); setError("");
     try { await action(); } catch (reason) { setError(reason instanceof Error ? reason.message : "요청을 처리하지 못했어요."); }
-    finally { setBusy(false); }
+    finally { setBusy(false); onBusyChange(false); }
   }
   const review = event?.review;
-  const option = review?.options.find((candidate) => candidate.optionId === selected);
+  const currentReview = review?.childId === child && review.revisedMonthlyBudgetKrw === Number(amount) ? review : undefined;
+  const option = currentReview?.options.find((candidate) => candidate.optionId === selected);
+  const readyOptions = currentReview?.proposalStatus === "READY" ? currentReview.options : [];
+  const eligibleChildren = household?.children.filter((row) => row.goal && row.planId) ?? [];
+  const preparing = currentReview?.proposalStatus === "PREPARING";
+  const busyOrPreparing = busy || preparing;
+  function showStage(next: ServerReviewStage) {
+    setError("");
+    setStage(next);
+    window.scrollTo(0, 0);
+  }
   const target = household?.children.find((candidate) => candidate.childId === child);
   const validBudget = /^\d+$/.test(amount) && Number.isSafeInteger(Number(amount)) && Number(amount) >= 0 && Number(amount) < (target?.confirmedMonthlyContributionKrw ?? 0);
   async function calculate() {
-    if (!validBudget) return;
+    if (!validBudget || !canApply) return;
     setSelected(""); setEdits({}); setDecision(undefined);
     await api.calculate(eventId, child, Number(amount)); setRetry((n) => n + 1);
   }
   async function apply() {
     if (!canApply || !option?.canConfirm || Object.keys(edits).length) return;
     if (applying.current?.id !== option.optionId) applying.current = { id: option.optionId, key: crypto.randomUUID() };
-    const result = await api.apply(eventId, option.optionId, applying.current.key); setDecision(result);
+    const result = await api.apply(eventId, option.optionId, applying.current.key);
+    setDecision(result);
+    if (result.approvalStatus === "APPLIED") showStage("replan-complete");
   }
-  const unchanged = kept || event?.status === "KEPT";
-  if (decision?.approvalStatus === "APPLIED" || kept || (event && event.status !== "OPEN")) return <>
+  const unchanged = event?.status === "KEPT";
+  if (decision?.approvalStatus === "APPLIED" || (event && event.status !== "OPEN")) return <>
     <div className="flow-head">
       <Pill tone="white">{unchanged ? "현재 계획 유지" : "월 납입 조정 · 시연 저장 완료"}</Pill>
       <AccentTitle lines={unchanged ? ["지금 계획을", "그대로 유지해요"] : ["우리 가족의", "월 납입 부담을 줄였어요."]} />
@@ -83,75 +102,179 @@ export default function ServerReviewFlow({ family, eventId, back, footer }: { fa
     <Notice>시연용 계획이에요. 실제 상품의 해지·납입 변경·거래는 이루어지지 않아요.</Notice>
     {footer("홈에서 변경 계획 확인하기", back)}
   </>;
+  const decrease = event?.direction === "DECREASE";
+  const comparing = stage === "replan-compare";
+  const reviewingResult = stage === "replan-products";
+  const canReview = !!decrease && eligibleChildren.length > 0;
+  const currentMonth = event?.availabilityTrend?.months.find((month) => month.month === event.detectedMonth);
+  const nextOption = option?.canConfirm ? option : readyOptions.find((candidate) => candidate.canConfirm);
+
   return <>
-    <div className="flow-head">
-      <Pill tone="white">{event?.direction === "INCREASE" ? "잉여자금 증가 · 시연용 제안" : "잉여자금 감소 · 시연용 제안"}</Pill>
-      <AccentTitle lines={event?.direction === "INCREASE" ? ["늘어난 여력에 맞춰,", "납입 계획을 살펴봐요."] : ["줄어든 여력에 맞춰,", "납입 계획을 살펴봐요."]} />
-      <p className="flow-lead">{event?.summary ?? "변화 안내를 확인하고 있어요."}</p>
-    </div>
-    {error && <Notice warning>{error}<Button variant="text" onClick={() => setRetry((n) => n + 1)}>다시 조회하기</Button></Notice>}
-    {event && <Card className="flow-card surplus-card">
-      <div className="flow-card-head">
-        <span>월 잉여액 변화</span>
-        <Pill tone="sky">3개월 연속 기준보다 {event.direction === "DECREASE" ? "감소" : "증가"}</Pill>
+    {!reviewingResult && <>
+      <div className="flow-head">
+        <Pill tone="white">{event?.direction === "INCREASE" ? "잉여자금 증가 · 시연용 제안" : "잉여자금 감소 · 시연용 제안"}</Pill>
+        <AccentTitle lines={comparing ? ["변경 전후를 비교하고", "월 납입액을 줄여봐요."]
+          : event?.direction === "INCREASE" ? ["늘어난 여력에 맞춰,", "납입 계획을 살펴봐요."]
+          : ["줄어든 여력에 맞춰,", "납입 계획을 살펴봐요."]} />
+        <p className="flow-lead">{event?.summary ?? "변화 안내를 확인하고 있어요."}</p>
       </div>
-      {household && <BigNumber size="display"
-        value={(household.financeSummary.monthlyAvailableKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}
-        unit="만 원 / 월 평균 가용금액" />}
-      <div className="summary-line"><span>변화 기간</span><strong>{event.streakStartMonth} ~ {event.detectedMonth}</strong></div>
-      <p className="flow-card-text">최근 연속 3개월을 최초 확정 가용금액과 비교한 결과예요. 월 가용금액과 자녀 납입 예산은 서로 다른 금액이에요.</p>
-    </Card>}
-    {event?.direction === "DECREASE" && <>
+      {event && <AvailabilityCard event={event} average={household?.financeSummary.monthlyAvailableKrw} />}
+    </>}
+    {error && <Notice warning>{error}<Button variant="text" onClick={() => setRetry((n) => n + 1)}>다시 조회하기</Button></Notice>}
+    {decision?.approvalStatus === "PENDING" && <Notice>계획 변경 확인을 기다리고 있어요.</Notice>}
+    {stage === "surplus-proposal" && event && <>
       <div className="flow-subheading"><h2>앞으로의 납입을 함께 살펴봐요</h2></div>
-      <Card className="flow-card">
-        <label className="direct-select-label">검토할 자녀<select disabled={busy || review?.proposalStatus === "PREPARING"} value={child} onChange={(e) => { setChild(e.target.value); setSelected(""); setEdits({}); setAmount(""); }}>
-          <option value="">자녀를 선택해 주세요</option>{household?.children.filter((row) => row.goal && row.planId).map((row) => <option key={row.childId} value={row.childId}>{row.displayName} · 월 {money(row.confirmedMonthlyContributionKrw ?? 0)}</option>)}
-        </select></label>
-        <Field label="변경 후 월 납입 총액" value={amount} inputMode="numeric" suffix="원" disabled={busy || review?.proposalStatus === "PREPARING"}
-          onChange={(e) => { if (/^\d*$/.test(e.target.value)) { setAmount(e.target.value); setSelected(""); setEdits({}); } }} />
-        <p className="small muted">변경 후 매달 납입할 총액을 입력해 주세요. 기존 상품과 납입기간을 유지하는 미실행 시연 계획이에요.</p>
-        <Button variant="secondary" disabled={busy || !validBudget || review?.proposalStatus === "PREPARING"} onClick={() => void execute(calculate)}>AI 조정안 비교하기</Button>
-      </Card>
-      {review?.proposalStatus === "PREPARING" && <Notice><span role="status">AI가 상품 조건을 조회하고 서버 계산 결과를 비교하고 있어요.</span></Notice>}
-      {review?.proposalStatus === "FAILED" && <Notice warning>비교에 실패했어요. 위 버튼으로 다시 계산할 수 있어요. 기존 계획은 유지돼요.</Notice>}
-      {review?.proposalStatus === "NO_OPTIONS" && <Notice>입력한 예산으로 상품 조건을 충족하는 조정안이 없어요. 금액을 바꿔 다시 비교해 주세요.</Notice>}
-      {review?.proposalStatus === "READY" && Number(amount) === review.revisedMonthlyBudgetKrw && review.options.map((candidate, i) => <OptionCard key={candidate.optionId} option={candidate} index={i} disabled={busy} selected={selected === candidate.optionId}
-        onSelect={() => { setSelected(candidate.optionId); setEdits({}); }} />)}
+      <div className="option-cards">
+        {decrease && <ReviewActionCard title="기존 상품 납입 줄여보기"
+          description="새 상품을 추가하지 않고 납입액을 줄여 비교해요."
+          disabled={!canReview || busy} onClick={() => {
+            if (!child && eligibleChildren.length === 1) setChild(eligibleChildren[0].childId);
+            showStage("replan-compare");
+          }} />}
+        <ReviewActionCard title="지금 계획 유지하기" description="이번 제안을 닫고 기존 상품과 월 납입액을 유지해요."
+          disabled={busy || !canApply} onClick={() => void execute(async () => { await api.keep(eventId); back(); })} />
+      </div>
+      {decrease && footer("감액안 검토하기", () => {
+        if (!child && eligibleChildren.length === 1) setChild(eligibleChildren[0].childId);
+        showStage("replan-compare");
+      }, !canReview || busy)}
+    </>}
+    {comparing && decrease && <>
+      {eligibleChildren.length > 1 && (
+        <label className="direct-select-label">검토할 자녀
+          <select disabled={busyOrPreparing} value={child} onChange={(e) => { setChild(e.target.value); setSelected(""); setEdits({}); setAmount(""); }}>
+            <option value="">자녀를 선택해 주세요</option>
+            {eligibleChildren.map((row) => <option key={row.childId} value={row.childId}>{row.displayName}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="direct-select-label">납입액을 줄일 모의 상품
+        <select value={mockProduct} onChange={(e) => setMockProduct(e.target.value)} disabled={busyOrPreparing}>
+          {mockProducts.map((product) => <option key={product}>{product}</option>)}
+        </select>
+      </label>
+      <WonField label="변경 후 자녀의 월 납입 총액" value={amount}
+        hint={target?.confirmedMonthlyContributionKrw != null ? `현재 총액 ${money(target.confirmedMonthlyContributionKrw)}보다 적게 입력해 주세요.` : undefined}
+        onError={setError} onChange={(value) => {
+          if (!busyOrPreparing) { setAmount(value); setSelected(""); setEdits({}); setDecision(undefined); }
+        }} />
+      <Notice>상품 선택은 화면 시연용이에요. 실제 감액안은 입력한 월 납입 총액으로 에이전트가 계산해요.</Notice>
+      {preparing && <Notice><span role="status">AI가 상품 조건을 확인하고 감액안을 계산하고 있어요.</span></Notice>}
+      {currentReview?.proposalStatus === "FAILED" && <Notice warning>비교에 실패했어요. 다시 계산할 수 있어요.</Notice>}
+      {currentReview?.proposalStatus === "NO_OPTIONS" && <Notice>조건을 충족하는 조정안이 없어요. 금액을 바꿔 다시 비교해 주세요.</Notice>}
+      {readyOptions.map((candidate, index) => (
+        <OptionCard key={candidate.optionId} option={candidate} index={index} disabled={busy}
+          selected={nextOption?.optionId === candidate.optionId}
+          onSelect={() => { setSelected(candidate.optionId); setEdits({}); }}
+          currentMonthlyBudget={target?.goal?.monthlyBudgetKrw} revisedMonthlyBudget={currentReview?.revisedMonthlyBudgetKrw}
+          householdMonthly={household?.householdMonthlyContributionKrw} latestAvailable={currentMonth?.availableKrw} />
+      ))}
+      <Button variant="secondary" disabled={busy} onClick={() => showStage("surplus-proposal")}>제안 선택으로 돌아가기</Button>
+      <Notice>최종 확정 전까지 기존 계획은 유지돼요.</Notice>
+      {footer(busyOrPreparing ? "감액안 계산 중…" : nextOption ? "감액 결과 미리보기" : "AI 조정안 비교하기",
+        () => {
+          if (nextOption) { setSelected(nextOption.optionId); showStage("replan-products"); }
+          else void execute(calculate);
+        }, busyOrPreparing || !validBudget || !canApply)}
+    </>}
+    {reviewingResult && <>
+      <div className="flow-head"><AccentTitle lines={["줄어든 월 납입액을", "최종 확인해요"]} /></div>
+      {option && <OptionCard option={option} currentMonthlyBudget={target?.goal?.monthlyBudgetKrw}
+        revisedMonthlyBudget={currentReview?.revisedMonthlyBudgetKrw}
+        householdMonthly={household?.householdMonthlyContributionKrw} latestAvailable={currentMonth?.availableKrw} />}
       {option && <Card className="flow-card">
         <strong className="flow-card-title"><Icon name="wallet" size={16} />변경 상품 납입액 직접 조정</strong>
-        {option.comparison.changes.map((change, index) => <Field key={change.planItemId} label={`${change.productName ?? `변경 상품 ${index + 1}`} 월 납입액`} type="number" min="0" step="1" suffix="원"
-          value={edits[change.planItemId] ?? change.afterMonthlyKrw} disabled={busy} onChange={(e) => {
-            if (Number.isSafeInteger(e.target.valueAsNumber) && e.target.valueAsNumber >= 0) setEdits({ ...edits, [change.planItemId]: e.target.valueAsNumber });
-          }} />)}
+        {option.comparison.changes.map((change, index) => (
+          <WonField key={change.planItemId} label={`${change.productName ?? `변경 상품 ${index + 1}`} 월 납입액`}
+            value={String(edits[change.planItemId] ?? change.afterMonthlyKrw)}
+            onError={setError} onChange={(value) => { if (!busy) setEdits({ ...edits, [change.planItemId]: Number(value) }); }} />
+        ))}
         <Button variant="secondary" disabled={busy || !Object.keys(edits).length} onClick={() => void execute(async () => {
-          const next = await api.preview(eventId, review!.reviewId, edits); const updated = await api.detail(eventId, child); setEvent(updated); setSelected(next.optionId); setEdits({});
+          if (!currentReview) return;
+          const next = await api.preview(eventId, currentReview.reviewId, edits);
+          setEvent(await api.detail(eventId, child)); setSelected(next.optionId); setEdits({});
         })}>변경한 금액으로 다시 계산하기</Button>
-        <p className="small muted">금액을 바꾸면 재계산한 안을 확인한 후 확정할 수 있어요.</p>
       </Card>}
+      <Button variant="secondary" disabled={busy} onClick={() => showStage("replan-compare")}>감액 검토로 돌아가기</Button>
+      {footer(busy ? "처리 중…" : "이 안으로 계획 확정하기", () => void execute(apply),
+        busy || !canApply || !option?.canConfirm || !!Object.keys(edits).length || event?.status !== "OPEN")}
     </>}
-    {event?.direction === "DECREASE" && !canApply && <Notice>변경한 계획은 모임장이 확정할 수 있어요.</Notice>}
-    <Button variant="text" disabled={busy || !canApply} onClick={() => void execute(async () => { await api.keep(eventId); setKept(true); })}>지금 계획 유지하기</Button>
-    {footer(busy ? "처리 중…" : "이 안으로 계획 확정하기", () => void execute(apply), busy || !canApply || !option?.canConfirm || !!Object.keys(edits).length || event?.status !== "OPEN")}
-    <p className="flow-note is-left">AI는 배분 선택과 설명을 도와요. 금액·조건은 서버가 계산하며 실제 거래는 이루어지지 않아요.</p>
+    {decrease && !canApply && <Notice>변경한 계획은 모임장이 확정할 수 있어요.</Notice>}
   </>;
 }
-function OptionCard({ option, index, selected, onSelect, disabled }: { option: ReviewOption; index: number; selected: boolean; onSelect: () => void; disabled: boolean }) {
+
+const mockProducts = ["WON 미래나무 펀드 · 시연용", "WON 든든 채권펀드 · 시연용"];
+
+function AvailabilityCard({ event, average }: { event: ReviewEvent; average?: number }) {
+  const trend = event.availabilityTrend;
+  const latest = trend?.months.find((month) => month.month === event.detectedMonth);
+  const difference = trend && latest ? latest.availableKrw - trend.baselineAvailableKrw : null;
+  const decrease = event.direction === "DECREASE";
+  const signedMoney = (amount: number) => `${amount < 0 ? "−" : "+"}${money(Math.abs(amount))}`;
+
+  return <Card className="flow-card surplus-card">
+    <div className="flow-card-head">
+      <span>월 잉여액 변화</span>
+      <Pill tone="sky">3개월 연속 기준보다 {decrease ? "감소" : "증가"}</Pill>
+    </div>
+    {difference != null && trend && latest ? <>
+      <BigNumber size="display" value={`${difference < 0 ? "−" : "+"}${(Math.abs(difference) / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}`} unit="만 원 / 월" />
+      {difference < 0 && latest.availableKrw >= 0 && <div className="surplus-donut">
+        <DonutChart label="기준 월 가용액 중 줄어든 금액과 최근 완료월 금액" size={200} thickness={28} parts={[
+          { value: -difference, label: "줄어든 금액", color: "var(--color-primary)" },
+          { value: latest.availableKrw, label: "최근 완료월 가용액", color: "var(--color-primary-soft)" },
+        ]}>
+          <strong className="recommend-donut-value">{money(latest.availableKrw)}</strong><small>최근 완료월 가용액</small>
+        </DonutChart>
+      </div>}
+      <div className="product-rows">
+        <ProductRow color="var(--color-primary)" name={difference <= 0 ? "줄어든 금액" : "늘어난 금액"}
+          description="최초 기준과 최근 완료월의 차이" amount={signedMoney(difference)} />
+        <ProductRow color="var(--color-primary-soft)" name="최근 완료월 가용액"
+          description={`최초 기준 ${money(trend.baselineAvailableKrw)}`} amount={money(latest.availableKrw)} />
+      </div>
+      <div className="surplus-trend">
+        {trend.months.map((month) => <div key={month.month} className={month.month === event.detectedMonth ? "is-current" : ""}>
+          <small>{month.month}</small><strong>{money(month.availableKrw)}</strong>
+          <small>기준 대비 {signedMoney(month.availableKrw - trend.baselineAvailableKrw)}</small>
+        </div>)}
+      </div>
+    </> : <>
+      {average != null && <BigNumber value={money(average)} unit="최근 확정 분석의 월평균 가용액" />}
+      <p>이 이벤트의 기준액과 월별 확정값을 확인할 수 없어요.</p>
+    </>}
+    <p className="flow-card-text">월 가용금액과 자녀의 월 납입 예산은 서로 달라요.</p>
+  </Card>;
+}
+
+function OptionCard({ option, index, selected, onSelect, disabled, currentMonthlyBudget, revisedMonthlyBudget,
+  householdMonthly, latestAvailable }: {
+  option: ReviewOption; index?: number; selected?: boolean; onSelect?: () => void; disabled?: boolean;
+  currentMonthlyBudget?: number; revisedMonthlyBudget?: number | null; householdMonthly?: number; latestAvailable?: number;
+}) {
   const c = option.comparison;
-  return <Card className={`flow-card${selected ? " replan-comparison-card" : ""}`}><div className="flow-card-head"><strong>조정안 {index + 1}</strong><Pill tone="outline">{selected ? "선택됨" : "비교 가능"}</Pill></div>
+  const amount = (value: number | null) => value == null ? "—" : money(value);
+  return <Card className={`flow-card${selected ? " replan-comparison-card" : ""}`}>
+    {index !== undefined && <div className="flow-card-head"><strong>조정안 {index + 1}</strong><Pill tone="outline">{selected ? "선택됨" : "비교 가능"}</Pill></div>}
     <h2>감액 전후 비교</h2>
-    <div className="summary-line"><span>총 월 납입액</span><strong>{money(c.beforeMonthlyKrw)} → {money(c.afterMonthlyKrw)}</strong></div>
+    <KeyValueRow label="총 월 납입액" value={`${money(c.beforeMonthlyKrw)} → ${money(c.afterMonthlyKrw)}`} />
+    {currentMonthlyBudget != null && revisedMonthlyBudget != null && (
+      <KeyValueRow label="설정 월 예산" value={`${money(currentMonthlyBudget)} → ${money(revisedMonthlyBudget)}`} />
+    )}
+    <KeyValueRow label="목표일 예상액" value={`${amount(c.beforeExpectedAmountKrw)} → ${amount(c.afterExpectedAmountKrw)}`} />
+    <KeyValueRow label="변경 후 목표 부족액" value={amount(c.afterShortfallKrw)} />
+    {householdMonthly != null && <KeyValueRow label="변경 후 가구 전체 월 납입액"
+      value={money(householdMonthly - c.beforeMonthlyKrw + c.afterMonthlyKrw)} />}
+    {latestAvailable != null && <KeyValueRow label="최근 완료월 가용액" value={money(latestAvailable)} />}
     {c.changes.map((change, index) => <KeyValueRow key={change.planItemId}
       label={change.productName ?? `변경 상품 ${index + 1}`}
       value={`${money(change.beforeMonthlyKrw)} → ${money(change.afterMonthlyKrw)}`} />)}
-    <div className="summary-line">
-      <span>목표일 예상액</span><strong>{c.beforeExpectedAmountKrw == null ? "—" : money(c.beforeExpectedAmountKrw)} → {c.afterExpectedAmountKrw == null ? "—" : money(c.afterExpectedAmountKrw)}</strong>
-    </div>
-    <div className="summary-line"><span>변경 후 목표 부족액</span><strong>{c.afterShortfallKrw == null ? "—" : money(c.afterShortfallKrw)}</strong></div>
-    <p className="flow-card-title"><Icon name="spark" size={16} />{c.explanation === "보호자 직접 비교" ? "직접 조정한 안의 비교 근거" : "AI가 이 안을 비교한 이유"}</p><p className="flow-card-text">{c.explanation}</p>
-    {c.afterExpectedAmountKrw != null && <p className="small muted">목표일 {c.targetDate} · 예상 금액이며 수익을 보장하지 않아요.</p>}
-    <Button variant="secondary" disabled={disabled || !option.canConfirm} onClick={onSelect}>이 조정안 선택하기</Button>
+    <p className="flow-card-title"><Icon name="spark" size={16} />{c.explanation === "보호자 직접 비교" ? "직접 조정한 안의 비교 근거" : "AI가 이 안을 비교한 이유"}</p>
+    <p className="flow-card-text">{c.explanation}</p>
+    {onSelect && <Button variant="secondary" disabled={disabled || !option.canConfirm} onClick={onSelect}>이 조정안 선택하기</Button>}
   </Card>;
 }
+
 export function ServerPlanHistory({ family, goalId }: { family: ServerFamily; goalId: string }) {
   const api = useMemo(() => reviewApi(family), [family]); const [history, setHistory] = useState<ChangeHistory>(); const [error, setError] = useState("");
   useEffect(() => { const controller = new AbortController(); api.history(goalId, undefined, controller.signal).then(setHistory).catch((e) => { if (!controller.signal.aborted) setError(e.message); }); return () => controller.abort(); }, [api, goalId]);
