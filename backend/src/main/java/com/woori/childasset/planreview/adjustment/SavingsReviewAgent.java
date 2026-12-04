@@ -90,6 +90,10 @@ public class SavingsReviewAgent {
                             .build();
             var prompt = new Prompt(history, settings);
             var reply = model.call(prompt);
+            var returnedTools = reply.getResult().getOutput().getToolCalls();
+            org.slf4j.LoggerFactory.getLogger(SavingsReviewAgent.class).info(
+                    "BE4 review {} turn {} expected tool {}, returned tools {}",
+                    reviewId, turn + 1, allowed, returnedTools.stream().map(call -> call.name()).toList());
             if (!reply.hasToolCalls()) {
                 if (tools.lookedUp && tools.candidates.isEmpty()) break;
                 history = new ArrayList<>(history);
@@ -99,9 +103,7 @@ public class SavingsReviewAgent {
                                     + " text does not run the comparison."));
                 continue;
             }
-            if (reply.getResult().getOutput().getToolCalls().size() != 1
-                    || !allowed.equals(
-                            reply.getResult().getOutput().getToolCalls().getFirst().name()))
+            if (returnedTools.size() != 1 || !allowed.equals(returnedTools.getFirst().name()))
                 throw new IllegalStateException("단계에 맞는 도구 한 개가 필요합니다.");
             history =
                     new ArrayList<>(manager.executeToolCalls(prompt, reply).conversationHistory());

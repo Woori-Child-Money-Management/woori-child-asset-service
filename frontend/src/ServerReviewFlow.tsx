@@ -23,7 +23,6 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
   const [selected, setSelected] = useState("");
   const [edits, setEdits] = useState<Record<string, number>>({});
   const [decision, setDecision] = useState<ReviewDecision>();
-  const [mockProduct, setMockProduct] = useState(mockProducts[0]);
   const [retry, setRetry] = useState(0);
   const applying = useRef<{ id: string; key: string } | undefined>(undefined);
   useEffect(() => {
@@ -148,20 +147,15 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
           </select>
         </label>
       )}
-      <label className="direct-select-label">납입액을 줄일 모의 상품
-        <select value={mockProduct} onChange={(e) => setMockProduct(e.target.value)} disabled={busyOrPreparing}>
-          {mockProducts.map((product) => <option key={product}>{product}</option>)}
-        </select>
-      </label>
       <WonField label="변경 후 자녀의 월 납입 총액" value={amount}
         hint={target?.confirmedMonthlyContributionKrw != null ? `현재 총액 ${money(target.confirmedMonthlyContributionKrw)}보다 적게 입력해 주세요.` : undefined}
         onError={setError} onChange={(value) => {
           if (!busyOrPreparing) { setAmount(value); setSelected(""); setEdits({}); setDecision(undefined); }
         }} />
-      <Notice>상품 선택은 화면 시연용이에요. 실제 감액안은 입력한 월 납입 총액으로 에이전트가 계산해요.</Notice>
+      <Notice>입력한 총액에 맞춰 기존 상품의 납입액을 얼마나 줄일 수 있는지 계산해요.</Notice>
       {preparing && <Notice><span role="status">AI가 상품 조건을 확인하고 감액안을 계산하고 있어요.</span></Notice>}
-      {currentReview?.proposalStatus === "FAILED" && <Notice warning>비교에 실패했어요. 다시 계산할 수 있어요.</Notice>}
-      {currentReview?.proposalStatus === "NO_OPTIONS" && <Notice>조건을 충족하는 조정안이 없어요. 금액을 바꿔 다시 비교해 주세요.</Notice>}
+      {currentReview?.proposalStatus === "FAILED" && <Notice warning>감액안 계산에 실패했어요. 같은 금액으로 다시 시도할 수 있어요.</Notice>}
+      {currentReview?.proposalStatus === "NO_OPTIONS" && <Notice>기존 상품의 납입 조건으로는 입력한 총액에 맞추기 어려워요. 금액을 바꿔 다시 비교해 주세요.</Notice>}
       {readyOptions.map((candidate, index) => (
         <OptionCard key={candidate.optionId} option={candidate} index={index} disabled={busy}
           selected={nextOption?.optionId === candidate.optionId}
@@ -171,7 +165,7 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
       ))}
       <Button variant="secondary" disabled={busy} onClick={() => showStage("surplus-proposal")}>제안 선택으로 돌아가기</Button>
       <Notice>최종 확정 전까지 기존 계획은 유지돼요.</Notice>
-      {footer(busyOrPreparing ? "감액안 계산 중…" : nextOption ? "감액 결과 미리보기" : "AI 조정안 비교하기",
+      {footer(busyOrPreparing ? "감액안 계산 중…" : nextOption ? "감액 결과 미리보기" : "감액안 계산하기",
         () => {
           if (nextOption) { setSelected(nextOption.optionId); showStage("replan-products"); }
           else void execute(calculate);
@@ -202,8 +196,6 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
     {decrease && !canApply && <Notice>변경한 계획은 모임장이 확정할 수 있어요.</Notice>}
   </>;
 }
-
-const mockProducts = ["WON 미래나무 펀드 · 시연용", "WON 든든 채권펀드 · 시연용"];
 
 function AvailabilityCard({ event, average }: { event: ReviewEvent; average?: number }) {
   const trend = event.availabilityTrend;

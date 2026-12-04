@@ -67,19 +67,20 @@ public class ExistingPlanReviewService implements Planning {
         for(var row:rows) {
             if(!"PLANNED".equals(row.get("item_status"))) throw conflict("실제 실행된 계약은 이 시연 경로에서 조정할 수 없어요.");
             var item=json.readValue(row.get("option_snapshot").toString(),SimulationItem.class);
-            if(item.forecast().assetClass()==AssetClass.INSURANCE) throw conflict("보험 계약 조정은 지원하지 않아요.");
             items.put(row.get("id").toString(),item);
         }
         return items;
     }
     private long minimum(SimulationItem item) {
+        if (item.forecast().assetClass() == AssetClass.INSURANCE) return item.forecast().monthlyAmountKrw();
         Object min=item.conditions().value("min_monthly_krw");
         return min instanceof Number n ? n.longValue() : item.forecast().assetClass()==AssetClass.CASH ? 0 : item.forecast().monthlyAmountKrw();
     }
     public Conditions conditions(Plan plan) {
         var source=items(plan);
         requireUnchangedTerms(simulation(plan),source);
-        return new Conditions(source.entrySet().stream().map(e->new Item(e.getKey(),e.getValue().forecast().monthlyAmountKrw(),minimum(e.getValue()),1,
+        return new Conditions(source.entrySet().stream().map(e->new Item(e.getKey(),e.getValue().forecast().monthlyAmountKrw(),minimum(e.getValue()),
+            e.getValue().forecast().assetClass() == AssetClass.INSURANCE ? 0 : 1,
             !e.getValue().forecast().receiptDate().isAfter(plan.goalDate()),"미실행 시연 계획 · 기존 상품/옵션과 납입기간 유지 · "+e.getValue().forecast().catalogKey())).toList(),
             simulation(plan).input().target().remainingMonths());
     }
@@ -98,6 +99,14 @@ public class ExistingPlanReviewService implements Planning {
             var old=e.getValue();var f=old.forecast();long value=changes.getOrDefault(e.getKey(),f.monthlyAmountKrw());
             if(value<minimum(old) || value>f.monthlyAmountKrw()) return Optional.empty();
             before.put(e.getKey(),f.monthlyAmountKrw());after.put(e.getKey(),value);sum=Math.addExact(sum,value);
+            if (f.assetClass() == AssetClass.INSURANCE) {
+                expected = Math.addExact(expected, f.expectedReceiptKrw());
+                previous = Math.addExact(previous, f.expectedReceiptKrw());
+                pessimistic = Math.addExact(pessimistic, f.scenarios().pessimistic());
+                optimistic = Math.addExact(optimistic, f.scenarios().optimistic());
+                adjusted.put(optionId(original, old), old);
+                continue;
+            }
             var outcome=calculator.calculate(new ProductForecastCalculator.Input(optionId(original,old),
                 f.assetClass(),value,original.input().businessDate(),plan.goalDate(),old.input().paymentMonths(),old.conditions(),old.refundQuote()));
             var prior=calculator.calculate(new ProductForecastCalculator.Input(optionId(original,old),f.assetClass(),f.monthlyAmountKrw(),original.input().businessDate(),plan.goalDate(),old.input().paymentMonths(),old.conditions(),old.refundQuote()));
@@ -126,6 +135,8 @@ public class ExistingPlanReviewService implements Planning {
     }
     private void requireUnchangedTerms(Simulation original, Map<String,SimulationItem> source) {
         for(var item:source.values()) {
+            // Insurance is carried forward from the confirmed snapshot without changing its contract.
+            if (item.forecast().assetClass() == AssetClass.INSURANCE) continue;
             var product=catalog.findForDemoReview(item.forecast().productId()).orElseThrow(()->conflict("상품 정보를 다시 확인해 주세요."));
             var option=product.options().stream().filter(o->o.optionId().equals(optionId(original,item))).findFirst().orElseThrow(()->conflict("상품 옵션이 변경됐어요."));
             var current=resolver.resolve(product,option,com.woori.childasset.portfolio.product.application.EffectiveProductConditions.Mode.DEMO,original.input().businessDate());

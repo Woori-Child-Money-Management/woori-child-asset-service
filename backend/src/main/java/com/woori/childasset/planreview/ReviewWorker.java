@@ -87,7 +87,8 @@ public class ReviewWorker {
             while (root.getCause() != null && root.getCause() != root) root = root.getCause();
             String stage = root instanceof org.springframework.web.server.ResponseStatusException problem
                     ? problem.getStatusCode() + ":" + problem.getReason() : root.getClass().getSimpleName();
-            org.slf4j.LoggerFactory.getLogger(ReviewWorker.class).warn("BE4 review {} failed: {}", id, stage);
+            org.slf4j.LoggerFactory.getLogger(ReviewWorker.class).warn(
+                    "BE4 review {} failed: {} ({})", id, stage, root.getMessage());
             finish(id, token, "FAILED", "CALCULATION_FAILED");
         }
     }
