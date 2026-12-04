@@ -47,7 +47,3 @@ be1:
       ANALYSIS: analysis-2026.12
       FAMILY_SHARE: share-2026.12
     collection-validity: 365d
-
-be4:
-  approval:
-    single-guardian: ${BE4_SINGLE_GUARDIAN:false}

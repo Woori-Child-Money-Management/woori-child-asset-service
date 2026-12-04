@@ -140,12 +140,13 @@ public class ExistingPlanReviewService implements Planning {
     public int apply(UUID family, Plan expected, Compared option, Set<UUID> guardians) {
         plans.lockFamily(family);
         if(!current(family,expected.childId()).equals(expected)) throw conflict("기준 계획이 변경됐어요.");
+        if (guardians.size() != 1) throw conflict("모임장의 확정이 필요해요.");
         for(UUID actor:guardians) {
+            access.requirePlanOwner(actor, family);
             access.requireChild(actor,family,expected.childId(),true);
             String scope=db.queryForObject("SELECT scope_key FROM finance_analyses WHERE id=?",String.class,expected.financeVersion());
             access.requireScope(actor,family,scope);
         }
-        if(guardians.isEmpty()) throw conflict("보호자 확인이 필요해요.");
         requireUnchangedTerms(simulation(expected),items(expected));
         var goal=plans.findGoal(expected.goalId()).orElseThrow();
         var sim=plans.findSimulation(option.simulationId()).orElseThrow();

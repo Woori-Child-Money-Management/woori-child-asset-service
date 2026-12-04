@@ -2,6 +2,8 @@ package com.woori.childasset.portfolio.plan.application;
 
 import static com.woori.childasset.portfolio.recommendation.application.RecommendationException.Code.*;
 
+import com.woori.childasset.family.api.FamilyAccessApi;
+import com.woori.childasset.family.api.FamilyPermission;
 import com.woori.childasset.portfolio.context.application.ContextException;
 import com.woori.childasset.portfolio.context.application.RecommendationContext;
 import com.woori.childasset.portfolio.context.application.RecommendationContext.BudgetBasis;
@@ -39,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PlanConfirmationService {
     private final PlanRepository plans;
+    private final FamilyAccessApi families;
     private final ObjectProvider<PlanAuthorization> authorizations;
     private final ObjectProvider<RecommendationSource> sources;
     private final RecommendationContextService contexts;
@@ -47,11 +50,12 @@ public class PlanConfirmationService {
     private final ProductEvaluationService products;
     private final Clock clock;
 
-    public PlanConfirmationService(PlanRepository plans, ObjectProvider<PlanAuthorization> authorizations,
+    public PlanConfirmationService(PlanRepository plans, FamilyAccessApi families, ObjectProvider<PlanAuthorization> authorizations,
                                    ObjectProvider<RecommendationSource> sources, RecommendationContextService contexts,
                                    RecommendationPolicyRepository policies, RecommendationRunRepository runs,
                                    ProductEvaluationService products, ObjectProvider<Clock> clocks) {
         this.plans = plans;
+        this.families = families;
         this.authorizations = authorizations;
         this.sources = sources;
         this.contexts = contexts;
@@ -69,6 +73,7 @@ public class PlanConfirmationService {
         var authorization = authorization();
         var goal = authorizedGoal(authorization, actorId, goalId);
         plans.lockFamily(goal.familyId());
+        families.requirePermission(actorId, goal.familyId(), FamilyPermission.APPROVE_PLAN);
         var lockedGoal = authorizedGoal(authorization, actorId, goalId);
         if (!goal.equals(lockedGoal)) {
             throw new RecommendationException(STALE_CONTEXT);

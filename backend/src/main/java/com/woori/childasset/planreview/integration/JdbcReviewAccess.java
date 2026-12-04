@@ -30,6 +30,10 @@ public class JdbcReviewAccess implements ReviewPartners.Access {
         if (db.queryForObject("SELECT COUNT(*) FROM children WHERE id=? AND family_id=?",Integer.class,child.toString(),family.toString())!=1)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
+    @Override
+    public void requirePlanOwner(UUID user, UUID family) {
+        families.requirePermission(user, family, FamilyPermission.APPROVE_PLAN);
+    }
     public void requireGoal(UUID user, UUID goal) {
         var ids=db.queryForList("SELECT c.family_id FROM goals g JOIN children c ON c.id=g.child_id WHERE g.id=?",String.class,goal.toString());
         if(ids.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);

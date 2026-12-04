@@ -84,7 +84,9 @@ public class ReviewWorkflow {
                 event,
                 review,
                 options,
-                options.isEmpty() ? null : store.approval(eventId, review.reviewId()));
+                options.isEmpty() ? null : store.approval(eventId, review.reviewId()),
+                review == null ? null : review.proposalStatus(),
+                options.isEmpty() ? Map.of() : store.productNames(review));
     }
 
     @Transactional
@@ -165,7 +167,7 @@ public class ReviewWorkflow {
     @Transactional
     public Event keep(UUID user, UUID eventId) {
         Event event = store.event(eventId, true);
-        connected(access).requireFamily(user, event.familyId(), true);
+        connected(access).requirePlanOwner(user, event.familyId());
         checkScope(user, event);
         if (event.status().equals("KEPT")) return event;
         requireOpen(event);

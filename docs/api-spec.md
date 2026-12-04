@@ -36,6 +36,7 @@ BE1 추가 오류 코드 제안: `409 ALREADY_IN_FAMILY/FAMILY_FULL`, `422 INVIT
 | F02 | `GET /me` | — | `200 {guardianId, displayName, status, families:[{familyId, role, membershipStatus}]}`. `status=ACTIVE` 호환 유지, 활성·LEFT 소속 이력 제공. 정지 계정 관리 제외 |
 | F03 | `POST /families` | 빈 객체 | `201 FamilyDetail`. 생성자를 모임장으로 연결 |
 | F04 | `GET /families/{familyId}` | — | `200 FamilyDetail`. 활성 가족 구성 여부 확인 |
+| 보호자 관계 등록 | `PUT /families/{familyId}/members/me/relationship` | `relationship: MOTHER\|FATHER` | `200 FamilyDetail`. 활성 구성원 본인의 관계만 저장. 이름 입력 없음 |
 | F05 | `POST /families/{familyId}/invitations` | `inviteeEmail` | `201 {invitationId, status, expiresAt, inviteToken}`. OWNER만, 72시간 초대, 토큰 원문 최초 한 번 반환 제안. FE 링크 공유, 메일·푸시 발송 제외 |
 | F06 | `POST /family-invitations/accept` | `token` | `200 {invitationId, familyId, membershipStatus}`. 초대 대상·만료 검증. 동의는 별도로 등록 |
 | F07 | `DELETE /families/{familyId}/members/me` | — | `204`. OWNER 탈퇴 시 남은 보호자 승계, 마지막 보호자 탈퇴 시 비활성. 탈퇴자의 동의·연결 및 해당 수신자 공유 철회, 이전 가족 접근 차단 |
@@ -60,7 +61,7 @@ BE1 추가 오류 코드 제안: `409 ALREADY_IN_FAMILY/FAMILY_FULL`, `422 INVIT
 
 ### 3.1 서비스 HTTP
 
-분석 결과와 거래별 최종 포함·제외 내역은 보호자가 최종 확정하는 H05에서만 DB에 함께 저장한다. H01~H04는 확정 전 검토를 처리한다. 검토 상태는 서버의 임시 상태로 취급하며 `finance_analyses` 및 `finance_analysis_decisions`에 작성 중 행을 만들지 않는다. 임시 상태가 만료되면 분석을 다시 시작한다. 수집 실행·월별 품질 등 원천 수집 기록은 별도다.
+분석 결과와 거래별 최종 포함·제외 내역은 모임장이 최종 확정하는 H05에서만 DB에 함께 저장한다. H01~H04는 확정 전 검토를 처리한다. 검토 상태는 서버의 임시 상태로 취급하며 `finance_analyses` 및 `finance_analysis_decisions`에 작성 중 행을 만들지 않는다. 임시 상태가 만료되면 분석을 다시 시작한다. 수집 실행·월별 품질 등 원천 수집 기록은 별도다.
 
 | ID | Method / URI | 요청 | 성공 응답과 조건 |
 | --- | --- | --- | --- |
@@ -228,7 +229,7 @@ A03 실행을 기준으로 한다. 유효한 행만 `items`에 포함하고, 편
 | R03 | `GET /review-events/{eventId}` | `childId?` | `200 ReviewEventDetail`. 자녀 미지정 시 가족 안내, 지정 시 선택 자녀의 현재 검토 포함. 계산 작업을 생성하지 않음 |
 | R04 | `POST /review-events/{eventId}/calculate` | `childId`, `revisedMonthlyBudgetKrw` (필수. 부모가 입력한 변경 후 월 납입 총액. 0 이상이고 현재 월 납입 합계보다 작은 원 단위 정수) | `202 {reviewId,childId,planId,baseRevisionNo,proposalStatus:"PREPARING"}`. 열린 하락 이벤트와 대상 자녀·기준 버전 검증. 같은 입력 금액으로 이미 완료된 동일 검토는 `200`으로 재사용하는 안을 제안 |
 | R05 | `POST /review-events/{eventId}/reviews/{reviewId}/options/preview` | `baseRevisionNo`, `items[{planItemId,newMonthlyAmountKrw}]` | `200 {optionId, comparison, canConfirm}`. 보호자가 편집한 감액안의 A09 재검증 경로 제안 |
-| R06 | `POST /review-events/{eventId}/apply` | `optionId`, `Idempotency-Key` | `200 {approvalStatus:"PENDING",expiresAt}` 또는 `200 {approvalStatus:"APPLIED",planId,revisionNo,changeId}`. 마지막 승인에서 계획·이력·이벤트 종료를 함께 커밋 |
+| R06 | `POST /review-events/{eventId}/apply` | `optionId`, `Idempotency-Key` | `200 {approvalStatus:"APPLIED",planId,revisionNo,changeId}`. 모임장의 한 번의 확정으로 계획·이력·이벤트 종료를 함께 커밋 |
 | R07 | `POST /review-events/{eventId}/keep` | 빈 객체, `Idempotency-Key` | `200 {eventId,status:"KEPT"}`. 적용과 직렬화, 종료 후 늦은 계산 발행 차단 |
 | R08 | `GET /goals/{goalId}/plan-changes` | `limit?`, `cursor?` | `200 {items: PlanChange[], nextCursor}`. 커밋된 변경만 최신순, 같은 시각은 변경 ID로 순서 고정 |
 
@@ -246,7 +247,7 @@ A03 실행을 기준으로 한다. 유효한 행만 `items`에 포함하고, 편
 | BE2 → BE3 | 최초 추천에는 가족·요청 보호자, 사용이 허용된 자녀 정보, 목표금액·목표일·설정 월 예산, 접근 가능한 확정 분석 ID·범위를 전달한다. 확정된 `goalId`·`planId`는 최초 추천의 필수 입력에 포함하지 않는다. 이미 저장된 계획을 조회·변경할 때는 해당 `goalId`·`planId`를 사용한다. |
 | BE2 → BE4 | 가족·범위·조회 구간 기준 최초 확정 분석 ID, 기준월·월 가용금액, 월별 `{month, scopeKey, calculationVersion, availableKrw, status, confirmedAt}`. 완료·미완료·누락 및 보정 반영을 구분 |
 | BE3 → BE2·BE4 | A07 현재 확정 계획 스냅샷. BE4는 A08 조건 조회와 A09 감액 비교를 사용. 기준 `planId`·버전이 바뀌면 이전 비교 무효 |
-| BE2/BE4 → BE3 | 최초 G05의 유효한 모임장 확인 또는 변경 R06의 마지막 유효 승인에서 BE3 확정 기능을 호출. 자녀·목표·계획 또는 계획·이력·이벤트 종료를 호출자의 공통 DB 트랜잭션으로 커밋 |
+| BE2/BE4 → BE3 | 최초 G05의 유효한 모임장 확인 또는 변경 R06의 모임장 확정에서 BE3 확정 기능을 호출. 자녀·목표·계획 또는 계획·이력·이벤트 종료를 호출자의 공통 DB 트랜잭션으로 커밋 |
 | BE4 → BE2 | 가족·권한 기준 활성 이벤트 요약을 D01에 제공. 호출 실패와 활성 이벤트 없음은 구분 |
 
 BE1은 DB-05 연결 및 동의·권한을 관리하고, BE2는 독립 Mock HTTP 조회·원천 검증·정규화·저장 및 분석을 담당한다. BE2가 사용하는 `AllowedSource`는 `connectionId`, `institutionCode`, `sector`, `subjectKey`, `dataTypes`, `accountKeys`, `cardKeys`를 포함한다. 키 집합에는 연결의 Mock 계좌·카드 키(DB-05 `resource_keys`)를 명시적으로 담는다. 빈 집합은 허용 키 없음이며 BE2는 범위 밖으로 처리한다(DEC-BE1-003). `subjectKey`는 Mock 내부 식별값이고 인증수단이 아니다. BE3/BE4에는 필요한 권한 결과만 제공한다.
@@ -258,7 +259,7 @@ BE1은 DB-05 연결 및 동의·권한을 관리하고, BE2는 독립 Mock HTTP 
 | 쟁점 | 초안 기준과 결정할 내용 | 담당 |
 | --- | --- | --- |
 | 최초 추천·확정 식별자 | BE2가 발급한 `compositionRef`를 BE3 `draft_key`로 사용한다. 작성안 전용 추천·미리보기 요청은 `expectedDraftVersion`을 받는다. 공식 목표와 계획 번호는 최종 저장 성공 응답에서 반환한다. | BE2·BE3·FE2 |
-| A06/A07 권한과 소유 경계 | PDF는 소유 협의 상태다. 최신 공통 요구사항과 BE2는 BE3 확정/조회 계약을 재사용한다. A06을 FE에 노출할지와 무관하게 G05의 모임장 확인과 R06의 마지막 유효 승인을 우회할 수 없도록 호출 권한과 트랜잭션 경계를 확정한다. | BE2·BE3·BE4 |
+| A06/A07 권한과 소유 경계 | PDF는 소유 협의 상태다. 최신 공통 요구사항과 BE2는 BE3 확정/조회 계약을 재사용한다. A06을 FE에 노출할지와 무관하게 G05의 모임장 확인과 R06의 모임장 확정을 우회할 수 없도록 호출 권한과 트랜잭션 경계를 확정한다. | BE2·BE3·BE4 |
 | A07 전망·버전 필드 | PDF `PlanDetail.expectedAmountKrw`는 필수, `shortfallKrw`는 선택이다. 공통 요구사항과 대시보드는 부족액 필수 키와 계산 불가 `null`을 요구한다. 통합 계약에서 nullable 범위, `revision`과 BE4 `revisionNo` 매핑, 확정 월 납입 합계와 상품 설명·우대조건 필드를 확인한다. | BE2·BE3·FE2 |
 | 예산과 감액 제약 | G02·G04·A03의 설정 예산 상한은 최신 월 가용금액에서 대상 목표 외의 확정 월 납입액을 차감한 금액이다. A05는 원본 추천의 설정 예산으로 배분을 검증한다. 최종 확정의 계약 의무액 집계와 A09 전액 중단 허용은 후속 합의다. | BE2·BE3·BE4 |
 | 인증·FE 계약 | F12~F14 및 F01/F05/F09 추가 필드, CSRF 응답·Cookie 속성, 동일 Origin HTTPS, FE 단일 갱신·다중 탭 경합, 오류·실패 제한, 로그아웃과 계정 전환의 캐시 정리. | BE1·FE·인프라 |
@@ -286,7 +287,7 @@ BE1은 DB-05 연결 및 동의·권한을 관리하고, BE2는 독립 Mock HTTP 
 - [BE1 기능 명세](features/family-and-mydata/README.md), [인증](features/family-and-mydata/auth.md), [동의](features/family-and-mydata/consent.md), [공개 인터페이스](features/family-and-mydata/finance-access-api.md)
 - [BE2 기능 명세](features/household-finance/README.md), [가구 재무 분석](features/household-finance/finance-analysis/README.md), [목표 관리](features/household-finance/goal-management/README.md), [대시보드](features/household-finance/portfolio-dashboard/README.md)
 - BE3 통합 개발 설계서 v1.2.1, 5.1~5.8(첨부 PDF 17~38쪽)
-- [BE4 기능 명세](features/plan-review/README.md), [검토 요청](features/plan-review/adjustment-review/review-request.md), [공동 확인](features/plan-review/approval-and-history/guardian-decision.md), [적용 및 이력](features/plan-review/approval-and-history/application-and-history.md)
+- [BE4 기능 명세](features/plan-review/README.md), [검토 요청](features/plan-review/adjustment-review/review-request.md), [모임장 확정](features/plan-review/approval-and-history/guardian-decision.md), [적용 및 이력](features/plan-review/approval-and-history/application-and-history.md)
 
 ## 부록 A. BE3 원본 DTO 필드 사전
 

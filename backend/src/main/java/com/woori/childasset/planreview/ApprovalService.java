@@ -43,8 +43,6 @@ public class ApprovalService {
     private final ReviewStore store;
     private final TransactionTemplate tx;
 
-    @org.springframework.beans.factory.annotation.Value("${be4.approval.single-guardian:false}")
-    private boolean singleGuardian;
 
     public ApprovalService(ReviewWorkflow flow, ReviewStore store, TransactionTemplate tx) {
         this.flow = flow;
@@ -119,7 +117,7 @@ public class ApprovalService {
         if (key == null || key.isBlank() || key.length() > 200)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key 필요");
         Event event = store.event(eventId, true);
-        connected(flow.accessProvider()).requireFamily(user, event.familyId(), true);
+        connected(flow.accessProvider()).requirePlanOwner(user, event.familyId());
         Option option = store.option(optionId);
         Review review = store.review(option.reviewId());
         if (!eventId.equals(review.eventId())) throw missing();
@@ -149,14 +147,8 @@ public class ApprovalService {
                         .orElse(null);
         if (old != null && old.status().equals("APPLIED")) return applied(eventKey);
         validate(user, event, review);
-        Set<UUID> guardians =
-                connected(flow.accessProvider())
-                        .currentApprovers(event.familyId(), review.childId());
-        if (!guardians.contains(user) || guardians.size() > 2)
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        // The local presentation policy permits one currently authorized guardian to confirm.
-        if (singleGuardian) guardians = Set.of(user);
-        var ordered = guardians.stream().map(UUID::toString).sorted().toList();
+        var guardians = Set.of(user);
+        var requiredApproverIds = List.of(userKey);
         Round active = round("open_event_key", eventKey);
         boolean same =
                 active != null
@@ -165,10 +157,10 @@ public class ApprovalService {
                         && Arrays.asList(
                                         store.mapper()
                                                 .readValue(active.guardians(), String[].class))
-                                .equals(ordered);
+                                .equals(requiredApproverIds);
         if (old != null && (!same || !old.id().equals(active.id()) || !now.isBefore(old.expires())))
             throw conflict("새 확인이 필요합니다.");
-        if (active != null && !now.isBefore(active.expires())) {
+        if (same && !now.isBefore(active.expires())) {
             // 만료 회차 종료를 커밋한 후 컨트롤러에서 409를 반환한다.
             flow.invalidateRounds(eventId);
             return new Decision("EXPIRED", active.expires(), null, null, null);
@@ -185,7 +177,7 @@ public class ApprovalService {
                             id,
                             eventKey,
                             optionKey,
-                            store.mapper().writeValueAsString(ordered),
+                            store.mapper().writeValueAsString(requiredApproverIds),
                             review.snapshot().financeVersion(),
                             eventKey,
                             now,
@@ -210,16 +202,6 @@ public class ApprovalService {
                             optionKey,
                             active.id(),
                             now);
-        int count =
-                store.jdbc()
-                        .queryForObject(
-                                "SELECT COUNT(*) FROM plan_change_approvals WHERE"
-                                        + " approval_round_id=?",
-                                Integer.class,
-                                active.id());
-        if (count < guardians.size())
-            return new Decision("PENDING", active.expires(), null, null, null);
-
         Plan plan = review.snapshot();
         int version =
                 connected(flow.planningProvider())

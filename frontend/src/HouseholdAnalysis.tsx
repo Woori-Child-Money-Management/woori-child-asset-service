@@ -53,7 +53,6 @@ export function AnalysisSummaryCard({
         </div>
         <details className="scope-details">
           <summary>집계 기준</summary>
-          {serverMonths && <p>분석 기간 {serverMonths.join(" · ")}</p>}
           <p>
             본인 계좌 간·부부 간 이체로 표시된 모의 거래는 소득·지출에서 제외해요. 동일 거래 ID는 한
             번만 집계해요.

@@ -67,7 +67,8 @@ public class SecurityConfig {
                                 DashboardController.DETAIL_PATH, "/api/v1/products", "/api/v1/products/*").authenticated()
                         .requestMatchers(HttpMethod.PATCH, InitialPlanController.DRAFT_PATH).authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/me/investment-profile").authenticated()
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/me/investment-profile").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/me/investment-profile",
+                                "/api/v1/families/*/members/me/relationship").authenticated()
                         .requestMatchers(HttpMethod.DELETE, InitialPlanController.GOAL_PATH).authenticated()
                         .requestMatchers(BE1_PATHS).authenticated()
                         .anyRequest().denyAll())

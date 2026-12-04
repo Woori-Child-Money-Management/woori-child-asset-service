@@ -50,6 +50,7 @@ DB-01~51은 기존 우리 서비스 기준이다. DB-01~06은 BE1, DB-07~13은 B
 | status | VARCHAR(20) | NO | - |
 | joined_at | DATETIME(6) | NO | - |
 | left_at | DATETIME(6) | YES | - |
+| guardian_relationship | VARCHAR(6) | YES | CHECK: MOTHER 또는 FATHER |
 
 
 ## DB-04 — family_invitations (가족 초대)
@@ -1114,6 +1115,7 @@ Table family_members {
   status varchar(20) [not null]
   joined_at datetime(6) [not null]
   left_at datetime(6) [null]
+  guardian_relationship varchar(6) [null, note: 'MOTHER 또는 FATHER']
 
   indexes {
     (family_id, user_id) [pk]

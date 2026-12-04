@@ -48,8 +48,9 @@ public class RecommendationRunRepository {
                          SavingsPreference savings, Instant now, AllocationResult allocation,
                          ProductEvaluationResult products, PortfolioEvaluationResult ranking) {
         var target = new java.util.LinkedHashMap<String, Object>(Map.of(
-                "target", context.target(), "savingsPreference", savings,
+                "target", context.target(),
                 "businessDate", context.businessDate(), "policy", allocation.policy()));
+        if (savings != null) target.put("savingsPreference", savings);
         if (draftVersion != null) target.put("draftVersion", draftVersion);
         var insurance = context.insurance();
         jdbc.update("""

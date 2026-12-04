@@ -17,9 +17,10 @@ import { mockApi, type AnalysisMode } from "./services";
 import { financeApi, type ConfirmedAnalysis, type DashboardSummary, type GoalDraft, type RegisteredChild, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
 import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
+import { ChildCount } from "./FamilyRegistration";
 import Home from "./Home";
 import PlanFlow from "./PlanFlow";
-import InitialDraftRecommendation from "./InitialDraftRecommendation";
+import InitialDraftRecommendation, { type ServerPlanStage } from "./InitialDraftRecommendation";
 import ServerProductCatalog from "./ServerProductCatalog";
 import ServerOnboarding from "./ServerOnboarding";
 import { childrenWithoutActiveGoal } from "./server-goals";
@@ -131,9 +132,9 @@ const analysisGatedScreens: Screen[] = [
   "approval",
   "dashboard",
 ];
-export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
+export default function App({ serverFamily, startAtHome = false }: { serverFamily?: ServerFamily; startAtHome?: boolean }) {
   const [s, setS] = useState<State>(() => serverFamily
-    ? { ...structuredClone(initialState), screen: "splash" }
+    ? { ...structuredClone(initialState), screen: startAtHome ? "home" : "splash" }
     : loadState());
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -143,10 +144,12 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
   const [demoOpen, setDemoOpen] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
   const [serverDrafts, setServerDrafts] = useState<Record<string, GoalDraft>>({});
+  const [pendingChildren, setPendingChildren] = useState<State["children"]>([]);
   const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
   const [serverReviewEvent, setServerReviewEvent] = useState<string>();
   const [serverDetail, setServerDetail] = useState<string>();
-  const [catalogFrom, setCatalogFrom] = useState<"home" | "goal">("home");
+  const [serverPlanBusy, setServerPlanBusy] = useState(false);
+  const [serverPlanStage, setServerPlanStage] = useState<ServerPlanStage>("portfolio");
   const [serverSaving, setServerSaving] = useState(false);
   const [serverJoining, setServerJoining] = useState(false);
   const [serverSurvey, setServerSurvey] = useState<{ signature: string; profile: InvestmentProfile }>();
@@ -158,11 +161,12 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
   const navigation = useRef<Screen[]>([]);
   const connectionReturn = useRef<Screen>("family");
   const screen = s.screen;
+  const displayScreen = serverFamily && screen === "portfolio" ? serverPlanStage : screen;
   const update = (patch: Partial<State>, affectsPlan = false) =>
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
-    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal"].includes(requested)) return;
+    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal"].includes(requested)) return;
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
@@ -172,7 +176,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
     if (gated && !serverFamily && !canAnalyzeParent(view, view.parent)) {
       next = view.registrationCompleted ? "family" : "connect";
       notify("마이데이터 연결과 분석 동의를 먼저 해주세요.");
-    } else if (gated && !analysisConfirmed(view)) {
+    } else if (gated && !analysisConfirmed(view) && !(serverFamily && startAtHome && wanted === "dashboard")) {
       next = "household-analysis";
       notify("가구 재무 분석을 먼저 확정해 주세요.");
     }
@@ -188,6 +192,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
       navigation.current = navigation.current.slice(0, returnIndex);
     else if (next !== screen) navigation.current.push(screen);
     setError("");
+    if (serverFamily && next === "portfolio" && screen !== "portfolio") setServerPlanStage("portfolio");
     if (serverFamily && requested !== "invite") setServerJoining(false);
     setPromptOpen(false);
     update({ ...patch, screen: next });
@@ -199,13 +204,21 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
       if (screen === "survey" && s.survey.index > 0) update({ survey: { ...s.survey, index: s.survey.index - 1 } });
       else if (screen === "survey") go("survey-intro");
       else if (screen === "survey-intro" || screen === "survey-result") go("goal");
-      else if (screen === "portfolio") go("survey-result");
+      else if (screen === "portfolio") {
+        if (serverPlanStage === "complete") go("home");
+        else if (serverPlanStage === "approval" || serverPlanStage === "products") {
+          setServerPlanStage(serverPlanStage === "approval" ? "products" : "portfolio");
+          window.scrollTo(0, 0);
+        } else go("survey-result");
+      }
       else if (screen === "surplus-proposal") go("home");
       else if (screen === "start") go("splash");
       else if (screen === "invite") go("start");
       else if (screen === "connect") go("invite");
       else if (screen === "household-analysis") go("connect");
-      else if (screen === "products") go(catalogFrom);
+      else if (screen === "products") go("home");
+      else if (screen === "child-count") go("household-analysis");
+      else if (screen === "child" && navigation.current.at(-1) === "child-count") go("child-count");
       else if (["dashboard", "goal", "child"].includes(screen)) go("home");
       else go("household-analysis");
       return;
@@ -259,6 +272,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
   }, [toast]);
   useEffect(() => {
     if (
+      !serverFamily &&
       screen === "home" &&
       s.registrationCompleted &&
       canAnalyzeParent(s, s.parent) &&
@@ -270,6 +284,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
       setS((prev) => ({ ...prev, planningPromptSeen: true }));
     }
   }, [
+    serverFamily,
     screen,
     s.registrationCompleted,
     s.planningPromptSeen,
@@ -420,11 +435,6 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
   const serverTarget = serverFamily ? s.children.find((child) => child.id === targetChildId(s)) ?? s.children[0] : undefined;
   const serverDraft = serverTarget ? serverDrafts[serverTarget.id] : undefined;
 
-  function openServerCatalog(from: "home" | "goal") {
-    setCatalogFrom(from);
-    go("products");
-  }
-
   function openServerGoal(analysis: ConfirmedAnalysis, registered: RegisteredChild[], dashboard: DashboardSummary) {
     const children = registered.map((child) => ({ id: child.childId, name: child.displayName, birth: child.birthDate }));
     serverChildIds.current = new Set(children.map((child) => child.id));
@@ -432,9 +442,9 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
     setServerDashboard(dashboard);
     const eligible = childrenWithoutActiveGoal(registered, dashboard)
       .map((child) => ({ id: child.childId, name: child.displayName, birth: child.birthDate }));
-    go(eligible.length ? "goal" : children.length ? "home" : "child", {
-      children: eligible.length ? eligible : children,
-      childCount: eligible.length || children.length,
+    go(eligible.length ? "goal" : children.length ? "home" : "child-count", {
+      children: eligible.length ? eligible : children.length ? children : pendingChildren,
+      childCount: eligible.length || children.length || pendingChildren.length || 1,
       registrationCompleted: true,
       planOptions: { ...initialState.planOptions, childId: eligible[0]?.id ?? "" },
       goal: { ...initialState.goal },
@@ -448,7 +458,29 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
     if (children.length && !eligible.length) notify("등록된 자녀에게 이미 활성 목표가 있어요. 기존 계획을 확인하거나 새 자녀 목표를 설정해 주세요.");
   }
 
+  function startPendingGoals(children: State["children"], childId = children[0]?.id) {
+    if (!childId) return;
+    const draft = serverDrafts[childId];
+    go("goal", {
+      children, childCount: children.length,
+      planOptions: { ...initialState.planOptions, childId },
+      goal: draft ? { ...initialState.goal, name: draft.goal.goalName, amount: draft.goal.targetAmountKrw, months: draft.goal.durationMonths }
+        : { ...initialState.goal },
+      planDesign: { ...currentDesign(initialState), budgetInput: draft ? String(draft.goal.monthlyBudgetKrw) : "" },
+    });
+  }
+
   async function selectServerGoal(childId?: string) {
+    if (serverFamily && pendingChildren.length && (!childId || pendingChildren.some((child) => child.id === childId))) {
+      setError("");
+      try {
+        setServerDashboard(await financeApi(serverFamily.guardianId, serverFamily.familyId).dashboard());
+        startPendingGoals(pendingChildren, childId);
+      } catch (problem) {
+        setError(problem instanceof Error ? problem.message : "가구 잔여 예산을 확인할 수 없어요.");
+      }
+      return;
+    }
     if (!childId) {
       go("child", { children: [], child: { name: "", birth: "", saved: false },
         goal: { ...initialState.goal }, planDesign: currentDesign(initialState) });
@@ -622,12 +654,12 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
     );
   }
   return (
-    <div className={`app-shell app-screen-${screen}`}>
+    <div className={`app-shell app-screen-${displayScreen}`}>
       {isSignup ? (
         <div className="signup-top">
           <SignupHeader title={titles[screen]} onBack={back} />
-          {!s.registrationCompleted &&
-            s.parent === s.invitation.from &&
+          {((serverFamily && screen === "child-count") ||
+            (!s.registrationCompleted && s.parent === s.invitation.from)) &&
             registrationStep[screen] !== undefined && (
               <SignupProgress
                 step={registrationStep[screen]! + 1}
@@ -642,11 +674,11 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
             <Icon name="spark" size={18} />
           </button>
         ) : (
-          <button className="icon-button" aria-label="뒤로 가기" onClick={back}>
+          <button className="icon-button" aria-label="뒤로 가기" onClick={back} disabled={serverPlanBusy}>
             <Icon name="back" />
           </button>
         )}
-        <strong>{titles[screen]}</strong>
+        <strong>{titles[displayScreen]}</strong>
         {!serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
           DEMO
         </button>}
@@ -681,7 +713,7 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
       )}
       <main
         key={screen}
-        className={`main screen-${screen} ${[...onboardingScreens, ...surveyScreens, "assets", "household-analysis"].includes(screen) ? "compact-screen" : ""}`}
+        className={`main screen-${displayScreen} ${[...onboardingScreens, ...surveyScreens, "assets", "household-analysis"].includes(screen) ? "compact-screen" : ""}`}
       >
         {storageFailed && (
           <Notice warning>
@@ -691,8 +723,8 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
         {screen === "home" && !serverFamily && <Home {...props} />}
         {serverFamily && (screen === "home" || screen === "dashboard") && (
           <ServerDashboard openReview={(id) => { setServerReviewEvent(id); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
-            openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal}
-            openAnalysis={() => go("household-analysis")} openCatalog={() => openServerCatalog("home")}
+            openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal} pendingChildren={pendingChildren}
+            openAnalysis={() => go("household-analysis")}
             back={() => go("home")} />
         )}
         {serverFamily && screen === "products" &&
@@ -709,10 +741,12 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
         {serverFamily && ["start", "invite", "connect"].includes(screen) &&
           <ServerOnboarding {...props} family={serverFamily} joinInvitation={serverJoining} />}
         {!serverFamily && ["start", "assets"].includes(screen) && <Registration {...props} />}
+        {serverFamily && screen === "child-count" && <ChildCount {...props} />}
         {serverFamily && screen === "child" && (
-          <ChildInformation {...props} onContinue={(child) => {
-            go("goal", { children: [child], childCount: 1,
-              planOptions: { ...initialState.planOptions, childId: child.id } });
+          <ChildInformation {...props} onContinue={(children) => {
+            setPendingChildren(children);
+            go("home", { children, childCount: children.length });
+            setPromptOpen(true);
           }} />
         )}
         {serverFamily && screen === "goal" && (
@@ -722,23 +756,17 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
                 remaining: serverDraft.budget.remainingKrw } : serverDashboard
                   ? { committed: serverDashboard.householdMonthlyContributionKrw, remaining: serverDashboard.remainingKrw }
                   : undefined} />
-            <details className="scope-details server-flow-links"><summary>다른 메뉴</summary>
-              {serverDraft && <>
-                <p>목표일 {serverDraft.targetDate}</p>
-                <Button variant="secondary" onClick={() => go(s.survey.completed ? "survey-result" : "survey-intro")}>투자 성향 설문으로 계속하기</Button>
-              </>}
-              <Button variant="text" onClick={() => openServerCatalog("goal")}>상품 둘러보기</Button>
-              <Button variant="text" onClick={() => go("home")}>홈으로 돌아가기</Button>
-              <Button variant="text" onClick={() => selectServerGoal()}>새 자녀 목표 설정하기</Button>
-            </details>
           </>
         )}
         {serverFamily && screen === "portfolio" && <>
           {serverDraft && serverSurvey && serverSurvey.signature === JSON.stringify(surveyProfileInput(s.survey))
             ? <InitialDraftRecommendation key={`${serverDraft.compositionRef}:${serverDraft.draftVersion}:${serverSurvey.profile.profileVersion}`}
-              draft={serverDraft} family={serverFamily} childName={serverTarget?.name} profile={serverSurvey.profile} onRetake={() => go("survey-intro")} />
+              draft={serverDraft} family={serverFamily} childName={serverTarget?.name} profile={serverSurvey.profile}
+              stage={serverPlanStage} setStage={setServerPlanStage} onBusyChange={setServerPlanBusy} footer={footer} onHome={() => go("home")}
+              onPrevious={() => go("survey-result")}
+              onConfirmed={() => setPendingChildren((children) => children.filter((child) => child.id !== serverTarget?.id))}
+              onNextChild={pendingChildren.some((child) => child.id !== serverTarget?.id) ? () => void selectServerGoal() : undefined} />
             : <><Notice>목표 작성안과 설문 결과 저장을 먼저 마쳐 주세요.</Notice><Button onClick={() => go("goal")}>목표 설정으로 돌아가기</Button></>}
-          <Button variant="secondary" className="server-home-action" onClick={() => go("home")}>홈에서 내 계획 확인하기</Button>
         </>}
         {!serverFamily && onboardingScreens.includes(screen) && !["home", "start"].includes(screen) && (
           <Onboarding
@@ -845,8 +873,12 @@ export default function App({ serverFamily }: { serverFamily?: ServerFamily }) {
             </p>
             <Button
               onClick={() => {
-                update(startPlanFor(s, s.children[0]?.id ?? ""), true);
-                go("goal");
+                if (serverFamily) {
+                  startPendingGoals(pendingChildren);
+                } else {
+                  update(startPlanFor(s, s.children[0]?.id ?? ""), true);
+                  go("goal");
+                }
               }}
             >
               {s.children[0] ? `${s.children[0].name} 목표 설정하기` : "자녀별 목표 설정하기"}

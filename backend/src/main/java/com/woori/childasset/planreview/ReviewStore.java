@@ -56,10 +56,23 @@ public class ReviewStore {
             int confirmedCount) {}
 
     public record Detail(
-            Event event, Review review, List<Option> options, ApprovalState approval, String preparationStatus) {
+            Event event, Review review, List<Option> options, ApprovalState approval, String preparationStatus, Map<String, String> productNames) {
         public Detail(Event event, Review review, List<Option> options, ApprovalState approval) {
-            this(event, review, options, approval, review == null ? null : review.proposalStatus());
+            this(event, review, options, approval, review == null ? null : review.proposalStatus(), Map.of());
         }
+    }
+
+    Map<String, String> productNames(Review review) {
+        return db.query("""
+                SELECT i.id, p.name FROM plan_revision_items i
+                JOIN product_options o ON o.id = i.product_option_id
+                JOIN products p ON p.id = o.product_id
+                WHERE i.plan_id = ? AND i.revision_no = ?
+                """, rows -> {
+                    Map<String, String> names = new HashMap<>();
+                    while (rows.next()) names.put(rows.getString("id"), rows.getString("name"));
+                    return Map.copyOf(names);
+                }, review.planId().toString(), review.baseRevisionNo());
     }
 
     ApprovalState approval(UUID event, UUID review) {

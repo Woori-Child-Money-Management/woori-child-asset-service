@@ -84,14 +84,14 @@ public class RecommendationService {
     }
 
     public RecommendationResult runDraft(RecommendationSource.RequestContext supplied, UUID actorId,
-                                         int draftVersion, SavingsPreference savings) {
+                                         int draftVersion) {
         requireActor(actorId);
-        if (savings == null || savings.mode() == null || savings.termMonths() <= 0 || draftVersion < 1) {
+        if (draftVersion < 1) {
             throw ContextException.invalid("draftRecommendation");
         }
         var context = contexts.create(actorId, supplied.context());
         return generate(context, supplied.verifiedFacts(), context.target().draftKey(), draftVersion,
-                savings, Mode.DEMO, () -> {});
+                null, Mode.DEMO, () -> {});
     }
 
     private RecommendationResult generate(RecommendationContext context, ProductEvaluationService.VerifiedFacts facts,

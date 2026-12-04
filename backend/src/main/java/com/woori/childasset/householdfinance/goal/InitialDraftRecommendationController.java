@@ -3,8 +3,6 @@ package com.woori.childasset.householdfinance.goal;
 import com.woori.childasset.portfolio.adjustment.api.PortfolioAdjustmentController;
 import com.woori.childasset.portfolio.adjustment.application.PortfolioAdjustmentService;
 import com.woori.childasset.portfolio.context.application.ContextException;
-import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationService.SavingsMode;
-import com.woori.childasset.portfolio.evaluation.application.ProductEvaluationService.SavingsPreference;
 import com.woori.childasset.portfolio.recommendation.application.RecommendationService;
 import java.security.Principal;
 import java.util.Map;
@@ -44,7 +42,7 @@ public class InitialDraftRecommendationController {
         UUID actor = actor(principal);
         return drafts.withRecommendationDraft(actor, familyId, compositionRef, request.expectedDraftVersion(),
                 draft -> Map.of("data", recommendations.runDraft(contexts.load(actor, familyId, draft), actor,
-                        draft.draftVersion(), new SavingsPreference(SavingsMode.FLEXIBLE, 12))));
+                        draft.draftVersion())));
     }
 
     @PostMapping(SIMULATIONS)

@@ -1,5 +1,4 @@
 /* Server-backed content using develop's recommendation and product-editor presentation. */
-.server-portfolio .server-recommend-start > .button,
 .server-portfolio .recommend-portfolio > .button {
   width: 100%;
   margin-top: var(--space-medium);
@@ -50,24 +49,15 @@
   margin-top: var(--space-medium);
 }
 .server-review-confirm,
-.server-flow-links,
 .server-catalog .direct-editable-product {
   margin-block: var(--space-medium);
 }
-.server-flow-links > .button {
-  width: 100%;
-  margin-top: var(--space-small);
-}
-.server-catalog .direct-editable-product > .button,
-.server-home-action {
+.server-catalog .direct-editable-product > .button {
   width: 100%;
   margin-top: var(--space-medium);
 }
 .server-complete .complete-sheet {
   margin-bottom: var(--space-medium);
-}
-.screen-portfolio:has(.server-complete) > .server-home-action {
-  margin: var(--space-medium) auto;
 }
 .app-shell:has(.server-complete) > .stepper {
   display: none;

@@ -3,7 +3,7 @@ export type ReviewComparison = {
   targetDate: string; beforeMonthlyKrw: number; afterMonthlyKrw: number; remainingCutKrw: number;
   beforeExpectedAmountKrw: number | null; afterExpectedAmountKrw: number | null;
   beforeShortfallKrw: number | null; afterShortfallKrw: number | null;
-  changes: { planItemId: string; beforeMonthlyKrw: number; afterMonthlyKrw: number }[];
+  changes: { planItemId: string; productName?: string | null; beforeMonthlyKrw: number; afterMonthlyKrw: number }[];
   violations: string[]; explanation: string;
 };
 export type ReviewOption = { optionId: string; canConfirm: boolean; comparison: ReviewComparison };

@@ -41,10 +41,11 @@ type ReviewTransaction = {
 export type Transactions = { items: ReviewTransaction[]; nextCursor: string | null };
 export type RegisteredChild = { childId: string; displayName: string; birthDate: string };
 export type ServerFamily = { guardianId: string; familyId: string };
+export type GuardianRelationship = "MOTHER" | "FATHER";
 export type ServerFamilyDetail = {
   familyId: string;
   myRole: "OWNER" | "GUARDIAN";
-  members: { guardianId: string; displayName: string; role: string; membershipStatus: string }[];
+  members: { guardianId: string; displayName: string; role: string; membershipStatus: string; relationship: GuardianRelationship | null }[];
   pendingInvitation: { invitationId: string; status: string; expiresAt: string } | null;
 };
 export type ServerConsent = {
@@ -77,6 +78,10 @@ export type ServerProductOption = {
   paymentTermMonths: number | null;
   minMonthlyKrw: number | null;
   maxMonthlyKrw: number | null;
+  maxTotalKrw: number | null;
+  baseAnnualRate: number | null;
+  rules: Record<string, unknown>;
+  fieldProvenance: Record<string, { status: string }>;
   active: boolean;
 };
 
@@ -90,7 +95,9 @@ export type ServerProductSummary = {
 };
 
 export type ServerProductDetail = {
-  summary: ServerProductSummary & { options: ServerProductOption[] };
+  summary: ServerProductSummary & { options: ServerProductOption[]; saleStatus: string };
+  terms: Record<string, unknown>;
+  sourceAttributeStatus: Record<string, string>;
   sourceVerified: boolean;
 };
 
@@ -101,13 +108,25 @@ export type ServerProductPage = {
   totalElements: number;
 };
 
+export type DraftForecastItem = {
+  productId: string; catalogKey: string; optionCode: string; monthlyAmountKrw: number; paymentMonths: number;
+  assetClass?: ProductAssetClass;
+  principalKrw?: number;
+  expectedReceiptKrw?: number;
+  receiptDate?: string;
+};
+
 export type DraftCandidate = {
   candidateId: string;
   rank: number;
   expectedAmountKrw: number;
   canApply: boolean;
-  items: { productId: string; catalogKey: string; optionCode: string; monthlyAmountKrw: number; paymentMonths: number;
-    assetClass?: ProductAssetClass }[];
+  recommendationReasons?: {
+    allocationReasonCodes: string[];
+    productReasonCodes: string[];
+    rankingReasonCodes: string[];
+  };
+  items: DraftForecastItem[];
 };
 export type DraftRecommendation = {
   runId: string;
@@ -118,6 +137,7 @@ export type DraftPreview = {
   simulationId: string;
   canConfirm: boolean;
   allocatedKrw: number;
+  items?: DraftForecastItem[];
   expectedAmountKrw: number | null;
   shortfallKrw: number | null;
   violations: { code: string; message: string }[];
@@ -153,7 +173,7 @@ export type DashboardSummary = {
   activeReviewEvent: { eventId: string; status: string; direction: "INCREASE" | "DECREASE"; detectedMonth: string } | null;
 };
 export type DashboardDetail = DashboardChild & {
-  items: { productId: string; productName: string; providerName: string; monthlyAmountKrw: number;
+  items: { productId: string; productName: string; providerName: string; assetClass: ProductAssetClass; monthlyAmountKrw: number;
     allocationPercent: number; termMonths: number | null }[];
 };
 
@@ -195,6 +215,8 @@ export function financeApi(guardianId: string, familyId: string) {
 
   return {
     family: (signal?: AbortSignal) => request<ServerFamilyDetail>(familyPath, { signal }),
+    saveRelationship: (relationship: GuardianRelationship) =>
+      request<ServerFamilyDetail>(familyPath + "/members/me/relationship", { method: "PUT", body: { relationship } }),
     invite: (inviteeEmail: string) => request<{ invitationId: string; inviteToken: string; expiresAt: string }>(
       familyPath + "/invitations", { body: { inviteeEmail } }),
     acceptInvitation: (token: string) => request<{ familyId: string }>("/api/v1/family-invitations/accept", { body: { token } }),

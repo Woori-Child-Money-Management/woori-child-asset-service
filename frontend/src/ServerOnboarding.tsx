@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, ConsentGroup, ConsentRow, Icon, Notice, SignupField } from "./components";
-import { financeApi, type ServerConnection, type ServerConsent, type ServerFamily, type ServerFamilyDetail } from "./be2FinanceApi";
+import { financeApi, type ServerConnection, type ServerConsent, type GuardianRelationship, type ServerFamily, type ServerFamilyDetail } from "./be2FinanceApi";
 import type { FlowProps } from "./Registration";
 import { saveConsentSelection } from "./server-consents";
 
@@ -32,8 +32,11 @@ function ServerInvitationAccept({ api, footer }: Props & { api: Api }) {
   return <>
     <h1 className="signup-title">가족 초대를<br /><span>확인해 주세요</span></h1>
     <p className="signup-lead">초대받은 보호자의 개발용 계정으로 참여해요.</p>
-    <SignupField label="초대 토큰" value={token} onChange={(event) => setToken(event.target.value)} />
-    <Notice>초대 수락과 금융정보 공유 동의는 별개예요. 이미 다른 가족에 속한 계정은 서버에서 참여를 제한해요.</Notice>
+    <section className="invite-response">
+      <strong>가족 초대가 도착했어요.</strong>
+      <p>수락은 가족 연결에만 해당하며 금융정보 공유 동의는 별도로 받아요.</p>
+      <SignupField label="초대 토큰" value={token} onChange={(event) => setToken(event.target.value)} />
+    </section>
     {error && <Notice warning>{error}</Notice>}
     {footer(busy ? "초대 확인 중…" : "가족 초대 수락하기", () => void accept(), busy || !token.trim())}
   </>;
@@ -42,6 +45,7 @@ function ServerInvitationAccept({ api, footer }: Props & { api: Api }) {
 function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) {
   const [detail, setDetail] = useState<ServerFamilyDetail>();
   const [error, setError] = useState("");
+  const [relationshipDraft, setRelationshipDraft] = useState<GuardianRelationship>();
   const [email, setEmail] = useState("");
   const [invitation, setInvitation] = useState<{ inviteToken: string; expiresAt: string }>();
   const [busy, setBusy] = useState(false);
@@ -55,6 +59,21 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   }, [api, retry]);
   const me = detail?.members.find((member) => member.guardianId === family.guardianId);
   const partner = detail?.members.find((member) => member.guardianId !== family.guardianId);
+  const relationship = relationshipDraft ?? me?.relationship;
+  async function saveRelationship() {
+    if (!detail || !relationship || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.saveRelationship(relationship);
+      go("invite");
+    } catch (reason) {
+      setError(message(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function invite() {
     if (busy || !email.trim()) return;
     setBusy(true); setError("");
@@ -67,48 +86,61 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     <h1 className="signup-title">{s.screen === "start" ? <>먼저 보호자님을<br /><span>알려주세요</span></>
       : <>아이의 내일을<br /><span>함께 볼 가족을</span><br />초대해요</>}</h1>
     <p className="signup-lead">{s.screen === "start"
-      ? "다음 단계에서 가족과 함께 준비할 수 있어요."
-      : "초대를 수락하면 같은 계획을 함께 볼 수 있어요."}</p>
+      ? "다음 단계에서 배우자를 초대해 함께 준비할 수 있어요."
+      : "초대를 수락하면 같은 계획과 알림을 함께 받아요."}</p>
     {!detail && !error && <p role="status">가족 정보를 불러오고 있어요.</p>}
     {error && <Notice warning>{error}</Notice>}
     {!detail && error && <Button variant="secondary" onClick={() => setRetry(retry + 1)}>다시 조회하기</Button>}
     {detail && s.screen === "start" && <div className="signup-fields">
-      <SignupField label="이름" readOnly value={me?.displayName ?? "보호자"} />
       <div className="signup-choice">
-        <span className="signup-field-label">가족 내 역할</span>
-        <div className="goal-chips"><span className="server-role-chip">{detail.myRole === "OWNER" ? "대표 보호자" : "보호자"}</span></div>
+        <span className="signup-field-label">아이와의 관계</span>
+        <div className="goal-chips" role="radiogroup" aria-label="아이와의 관계">
+          {(["MOTHER", "FATHER"] as const).map((option) => (
+            <button key={option} type="button" role="radio" aria-checked={relationship === option}
+              className={relationship === option ? "active" : ""} disabled={busy}
+              onClick={() => setRelationshipDraft(option)}>
+              {option === "MOTHER" ? "엄마" : "아빠"}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="signup-info"><Icon name="shield" size={18} /><p>시연용 계정으로 참여하고 있어요. 보호자 정보는 조회만 가능해요.</p></div>
     </div>}
-    {detail && s.screen === "invite" && <section className="invite-code-card" aria-label="가족 연결 정보">
-      <span className="invite-code-label">우리 가족</span>
-      <p className="invite-code-value">{partner ? "가족 연결 완료" : "가족을 초대해요"}</p>
-      <div className="home-rows">{detail.members.map((member) => <div className="key-value-row" key={member.guardianId}>
-        <span>{member.displayName}</span><strong>{member.guardianId === family.guardianId ? "나" : "연결 완료"}</strong>
-      </div>)}</div>
-    </section>}
-    {s.screen === "invite" && detail && !partner && <div className="signup-fields">
-      <SignupField label="초대할 보호자의 시연 계정 이메일" value={email} type="email"
-        onChange={(event) => setEmail(event.target.value)} placeholder="등록된 시연 계정 이메일" />
-      <Button variant="secondary" disabled={busy || !email.trim()} onClick={() => void invite()}>
-        {busy ? "초대 발급 중…" : "초대 링크 발급하기"}
-      </Button>
-      {invitation && <section className="invite-code-card">
+    {s.screen === "invite" && detail && <>
+      <section className="invite-code-card" aria-label="배우자 초대 정보">
         <span className="invite-code-label">가족 초대 링크</span>
-        <SignupField label="초대 링크" readOnly value={`${window.location.origin}/?be2=live&invite=${encodeURIComponent(invitation.inviteToken)}`} />
-        <p className="small muted">만료 {new Date(invitation.expiresAt).toLocaleString("ko-KR")}</p>
-      </section>}
-    </div>}
-    <details className="scope-details"><summary>시연 안내</summary>
-      <p>로그인·본인인증은 준비 중이에요. 현재 보호자 계정의 가족 정보를 사용해요.</p>
-      <p>가족·동의·분석·계획은 서버와 DB에서 조회하고 저장해요. 실제 상품 가입·거래는 이루어지지 않아요.</p>
-      {detail?.members.filter((member) => member.guardianId !== family.guardianId).map((member) => <p key={member.guardianId}>
-        <a href={`/?be2=live&family=${encodeURIComponent(family.familyId)}&guardian=${encodeURIComponent(member.guardianId)}`}>{member.displayName} 계정으로 시연하기</a>
-      </p>)}
-      <p>가족 전체 분석에는 각 보호자 계정에서 수집·분석·공유 동의를 먼저 저장해 주세요.</p>
-    </details>
-    {s.screen === "start" && detail && <Button variant="text" onClick={() => go("household-analysis")}>저장된 분석부터 이어보기</Button>}
-    {footer("다음", () => go(s.screen === "start" ? "invite" : "connect"), !detail || busy)}
+        <p className="invite-code-value">{partner ? "가족이 되었어요" : invitation || detail.pendingInvitation?.status === "PENDING"
+          ? "초대 수락을 기다리고 있어요" : "아직 초대하지 않았어요"}</p>
+        {!partner && <>
+          <SignupField label="초대할 보호자의 시연 계정 이메일" value={email} type="email"
+            onChange={(event) => setEmail(event.target.value)} placeholder="등록된 시연 계정 이메일" />
+          <div className="invite-code-actions">
+            <button type="button" disabled={busy || !email.trim()} onClick={() => void invite()}>
+              {busy ? "초대 발급 중…" : "초대 링크 발급하기"}
+            </button>
+          </div>
+          {invitation && <>
+            <label className="invite-link">
+              <span>초대 링크</span>
+              <input readOnly value={`${window.location.origin}/?be2=live&invite=${encodeURIComponent(invitation.inviteToken)}`}
+                onFocus={(event) => event.currentTarget.select()} />
+            </label>
+            <p className="signup-note">만료 {new Date(invitation.expiresAt).toLocaleString("ko-KR")}</p>
+          </>}
+        </>}
+      </section>
+      {!partner && <button type="button" className="invite-later" onClick={() => go("connect")}>나중에 초대할게요</button>}
+    </>}
+    {s.screen === "invite" && partner && (
+      <p className="small muted">
+        <a href={`/?be2=live&family=${encodeURIComponent(family.familyId)}&guardian=${encodeURIComponent(partner.guardianId)}`}>
+          {partner.displayName} 계정으로 시연하기
+        </a>
+      </p>
+    )}
+    {s.screen === "start" && me?.relationship && <Button variant="text" onClick={() => go("household-analysis")}>저장된 분석부터 이어보기</Button>}
+    {s.screen === "start"
+      ? footer(busy ? "저장 중…" : "다음", () => void saveRelationship(), !detail || !relationship || busy)
+      : footer("다음 · 마이데이터 연결", () => go("connect"), !detail || busy)}
   </>;
 
 }
@@ -158,7 +190,7 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
     {error && <Notice warning>{error}</Notice>}
     {!loaded && error && <Button variant="secondary" onClick={() => setRetry(retry + 1)}>다시 조회하기</Button>}
     {loaded && <>
-      <section className="connect-card">
+      <section className="connect-card preview-hidden">
         <span className="connect-card-icon"><Icon name="wallet" size={20} /></span>
         <span className="connect-card-text"><strong>내 금융정보</strong><small>은행 거래 · 카드 청구내역</small></span>
         <span className={`connect-status ${sources.some((source) => source.status === "CONNECTED") ? "is-on" : ""}`}>
@@ -166,6 +198,9 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
         </span>
       </section>
       <ConsentGroup>
+        <ConsentRow all title={<span className="connect-edited-consent">전체 동의</span>}
+          checked={selected.collection && selected.analysis && (!partnerId || selected.share)} disabled={busy}
+          onChange={(checked) => setSelected({ collection: checked, analysis: checked, share: checked && Boolean(partnerId) })} />
         <ConsentRow title="[필수] 은행·카드 금융정보 수집" checked={selected.collection} disabled={busy}
           description="동의한 은행 거래와 카드 청구내역을 불러와요."
           onChange={(collection) => setSelected({ ...selected, collection })} />
@@ -182,10 +217,12 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
         </select>
       </label>}
       <section className="connect-scope" aria-label="공유 범위">
-        <div><strong>가족에게 보여요</strong><p>{!selected.share ? "공유 동의 후 표시돼요" : level === "DETAIL" ? "분석 결과 요약 · 거래 상세" : "월 적립 여력 · 분석 결과 요약"}</p></div>
-        <div><strong className="is-muted">공유하지 않아요</strong><p>{selected.share && level === "DETAIL" ? "동의하지 않은 금융정보" : "계좌 상세 · 거래내역"}</p></div>
+        <div><strong>배우자에게 보여요</strong><p>{!selected.share ? "공유 동의 후 표시돼요"
+          : level === "DETAIL" ? <>분석 결과 요약<br />거래 상세</> : <>월 적립 여력<br />분석 결과 요약</>}</p></div>
+        <div><strong className="is-muted">보이지 않아요</strong><p>{selected.share && level === "DETAIL" ? "동의하지 않은 금융정보"
+          : <>계좌 상세<br />거래내역</>}</p></div>
       </section>
-      <details className="scope-details"><summary>연결 기관과 동의 확인</summary>
+      <details className="demo-options"><summary>연결 기관과 동의 확인</summary>
         {sources.map((source) => <p key={source.connectionId}>{source.institutionName || source.institutionCode} · {source.status === "CONNECTED" ? "연결 완료" : "연결 가능"}</p>)}
         {!sources.length && <p>조회 가능한 연결이 없어요.</p>}
         <p>현재 유효 동의 {consents.filter((c) => c.status === "ACTIVE").length}개</p>

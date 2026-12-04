@@ -16,7 +16,10 @@ final class FamilyViews {
     record FamilyDetail(UUID familyId, FamilyRole myRole, List<Member> members,
                         @JsonInclude(JsonInclude.Include.ALWAYS) PendingInvitation pendingInvitation) {}
 
-    record Member(UUID guardianId, String displayName, FamilyRole role, String membershipStatus) {}
+    record Member(UUID guardianId, String displayName, FamilyRole role, String membershipStatus,
+                  @JsonInclude(JsonInclude.Include.ALWAYS) GuardianRelationship relationship) {}
+
+    record RelationshipRequest(String relationship) {}
 
     /** status is PENDING or EXPIRED (computed from expiresAt). Never carries the token. */
     record PendingInvitation(UUID invitationId, String status, Instant expiresAt) {}

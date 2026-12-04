@@ -31,8 +31,8 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
 }) {
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
   const [period, setPeriod] = useState<"BASELINE" | "FOLLOW_UP">("BASELINE");
+  const [canConfirm, setCanConfirm] = useState(false);
   const [confirmed, setConfirmed] = useState<ConfirmedAnalysis | null>(null);
-  const [registeredChildren, setRegisteredChildren] = useState<RegisteredChild[] | null>(null);
   const [draft, setDraft] = useState<AnalysisDraft | null>(null);
   const [choices, setChoices] = useState<Record<string, Selection["action"]>>({});
   const [transactions, setTransactions] = useState<Record<string, Transactions>>({});
@@ -46,8 +46,13 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   useEffect(() => {
     active.current = true;
     const controller = new AbortController();
-    api.latest(controller.signal)
-      .then(({ analysis }) => { if (!controller.signal.aborted) setConfirmed(analysis); })
+    Promise.all([api.latest(controller.signal), api.family(controller.signal)])
+      .then(([{ analysis }, family]) => {
+        if (!controller.signal.aborted) {
+          setConfirmed(analysis);
+          setCanConfirm(family.myRole === "OWNER");
+        }
+      })
       .catch((reason: unknown) => { if (!controller.signal.aborted) setError(message(reason)); })
       .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => {
@@ -99,12 +104,6 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     }));
   }
 
-  async function readChildren() {
-    setRegisteredChildren(null);
-    const { items } = await api.children();
-    if (active.current) setRegisteredChildren(items);
-  }
-
   async function release(transfer: string) {
     if (!draft) return;
     const updated = await api.release(draft, transfer);
@@ -112,7 +111,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   }
 
   async function confirm() {
-    if (!draft) return;
+    if (!draft || !canConfirm) return;
     const body = {
       expectedDraftVersion: draft.draftVersion,
       decisions: Object.entries(choices).sort(([a], [b]) => a.localeCompare(b)).map(([groupId, action]) => ({ groupId, action })),
@@ -134,32 +133,21 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
       <BigNumber size="hero"
         value={confirmed ? (confirmed.monthlyAvailableKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : "—"}
         unit="만 원 / 월" />
-      <details className="scope-details"><summary>시연 분석 기간 선택</summary>
+      {confirmed && (
+        <section aria-label="서버 확정 결과">{renderSummary(confirmed)}</section>
+      )}
+      <details className="analysis-card scope-details"><summary>시연 분석 기간 선택</summary>
         <label className="direct-select-label">은행·카드 원천 조회 기간<select value={period} disabled={busy || !!draft} onChange={(e) => { setPeriod(e.target.value as "BASELINE" | "FOLLOW_UP"); startKey.current = null; }}>
           <option value="BASELINE">최초 기준 · 2025년 10~12월</option><option value="FOLLOW_UP">후속 변화 · 2026년 1~3월</option>
         </select></label>
         <p>실제 DB의 해당 기간 내역을 다시 수집해요. 후속 관리는 최초 분석·계획 확정 후 다음 기간의 분석을 확정하면 시작해요.</p>
         <p>검토 항목은 포함·제외를 직접 선택해 주세요. 가족 전체 분석에는 각 보호자의 동의와 공유가 필요해요.</p>
+        {!draft && confirmed && onContinue && (
+          <Button variant="text" disabled={busy} onClick={() => void execute(start)}>새 분석 시작하기</Button>
+        )}
       </details>
       {error && <div role="alert"><Notice warning>{error}</Notice></div>}
-      {confirmed && (
-        <section aria-label="서버 확정 결과">{renderSummary(confirmed)}</section>
-      )}
       {!draft && (!confirmed || !onContinue) && footer(busy ? "서버 확인 중…" : "가구 재무 분석하기", () => void execute(start), busy)}
-      {!draft && confirmed && (
-        <details className="analysis-card scope-details">
-          <summary>분석 관리 · 등록 자녀</summary>
-          <Button variant="text" disabled={busy} onClick={() => void execute(start)}>새 분석 시작하기</Button>
-          <Button variant="text" disabled={busy} onClick={() => void execute(readChildren)}>등록 자녀 조회</Button>
-          {registeredChildren?.length === 0 && <p>등록된 자녀가 없어요.</p>}
-          {registeredChildren && registeredChildren.length > 0 && (
-            <ul aria-label="등록 자녀">
-              {registeredChildren.map((child) =>
-                <li key={child.childId}>{child.displayName} · {child.birthDate}</li>)}
-            </ul>
-          )}
-        </details>
-      )}
       {!draft && confirmed && onContinue && footer("다음", () => void execute(async () => {
         const [{ items }, dashboard] = await Promise.all([api.children(), api.dashboard()]);
         if (active.current) onContinue(confirmed, items, dashboard);
@@ -219,7 +207,8 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
             <input type="checkbox" checked={excludeRemaining} disabled={busy}
               onChange={(event) => setExcludeRemaining(event.target.checked)} /><span>남은 검토 항목을 제외하고 확정할게요</span>
           </label>
-          {footer(busy ? "서버 처리 중…" : "이 결과로 확정하기", () => void execute(confirm), busy)}
+          {!canConfirm && <Notice>가구 재무 분석은 모임장이 확정할 수 있어요.</Notice>}
+          {footer(busy ? "서버 처리 중…" : "가구 재무 분석 확정하기", () => void execute(confirm), busy || !canConfirm)}
         </>
       )}
     </>

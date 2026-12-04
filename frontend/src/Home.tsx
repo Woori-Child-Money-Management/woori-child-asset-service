@@ -662,7 +662,7 @@ function HomePlanCard({ plan, onView }: { plan: SavedPlan; onView: () => void })
   );
 }
 
-function HomeNews({
+export function HomeNews({
   items,
 }: {
   items: { key: string; icon: string; title: string; meta: string }[];

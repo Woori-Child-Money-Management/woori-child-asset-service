@@ -19,13 +19,13 @@
 | `VIEW_FAMILY` 가족·자녀·목표·대시보드 조회 | ✅ | ✅ | BE1·BE2·BE4 |
 | `INVITE_GUARDIAN` 보호자 초대 | ✅ | ❌ | BE1 |
 | `START_ANALYSIS` 재무 분석 시작 | ✅ | ✅ | BE2 |
-| `CONFIRM_ANALYSIS` 재무 분석 확정 | ✅ | ✅ (BE2 협의) | BE2 |
+| `CONFIRM_ANALYSIS` 재무 분석 확정 | ✅ | ❌ | BE2 |
 | `MANAGE_CHILD_GOAL` 자녀·목표 작성 | ✅ | ❌ (최초 구성은 모임장만, 요구사항 1.3) | BE2 |
 | `CONFIGURE_INITIAL_PLAN` 최초 포트폴리오 구성·편집 | ✅ | ❌ (요구사항 4.6) | BE3 |
-| `APPROVE_PLAN` 변경 공동 확인 | ✅ | ✅ | BE4 |
+| `APPROVE_PLAN` 계획 최종 확정 및 유지 결정 | ✅ | ❌ | BE4 |
 | `REQUEST_REVIEW` 감액 검토 요청 | ✅ | ✅ | BE4 |
 
-G05 최초 확정은 모임장 전용 `CONFIGURE_INITIAL_PLAN`을 사용한다. R06의 두 보호자는 서로 다른 인증 주체로 확인한다. 초대 보호자의 분석 확정 및 최초 이후 목표 수정 권한은 BE2 협의. 권한은 원천 금융정보 열람과 별개다. 다른 보호자의 원천·요약 조회는 [동의](consent.md)의 `FAMILY_SHARE`로 판정한다.
+G05 최초 확정은 모임장 전용 `CONFIGURE_INITIAL_PLAN`을 사용한다. H05 분석 확정과 R06 변경안 적용은 현재 모임장 권한을 검증한다. 초대 보호자의 최초 이후 목표 수정 권한은 BE2 협의. 권한은 원천 금융정보 열람과 별개다. 다른 보호자의 원천·요약 조회는 [동의](consent.md)의 `FAMILY_SHARE`로 판정한다.
 
 ## 3. API
 
@@ -40,7 +40,7 @@ G05 최초 확정은 모임장 전용 `CONFIGURE_INITIAL_PLAN`을 사용한다. 
 
 ```json
 { "familyId": "uuid", "myRole": "OWNER",
-  "members": [ { "guardianId": "uuid", "displayName": "보호자A", "role": "OWNER", "membershipStatus": "ACTIVE" } ],
+  "members": [ { "guardianId": "uuid", "displayName": "보호자A", "role": "OWNER", "membershipStatus": "ACTIVE", "relationship": null } ],
   "pendingInvitation": { "invitationId": "uuid", "status": "PENDING", "expiresAt": "…" } }
 ```
 
@@ -50,6 +50,12 @@ G05 최초 확정은 모임장 전용 `CONFIGURE_INITIAL_PLAN`을 사용한다. 
 ### F04 `GET /api/v1/families/{familyId}`
 
 - 요청자가 해당 가족의 활성 구성원이 아니면 `403 FORBIDDEN`이다. 존재하지 않는 가족도 `403`으로 응답해 존재 여부를 드러내지 않는다.
+
+### 보호자 관계 등록 `PUT /api/v1/families/{familyId}/members/me/relationship`
+
+- 요청은 `{"relationship":"MOTHER"}` 또는 `{"relationship":"FATHER"}`다. 이름은 계정의 기존 정보를 사용한다.
+- 활성 구성원이 본인의 관계를 등록하거나 수정한다. 미등록 관계는 `null`이고 가족 내 권한은 기존 `role`로 관리한다.
+- 성공 시 `200 FamilyDetail`을 반환한다. 관계 값이 누락되거나 지원 범위를 벗어나면 `400 INVALID_INPUT`, 활성 구성원이 아니면 `403 FORBIDDEN`이다.
 
 ### F05 `POST /api/v1/families/{familyId}/invitations`
 
@@ -102,7 +108,7 @@ G05 최초 확정은 모임장 전용 `CONFIGURE_INITIAL_PLAN`을 사용한다. 
 - 남은 보호자가 탈퇴자를 수신자로 지정한 활성 FAMILY_SHARE도 철회한다.
 - 탈퇴자의 `CONNECTED` 연결을 `DISCONNECTED`로 바꾸고 disconnected_at 기록. 수집 실행 FK를 보존하기 위해 행 삭제 금지.
 - 해당 가족의 모든 `PENDING` 초대를 `CANCELED`로 바꾼다.
-- 결과적으로 `accessVersion`이 바뀌어 진행 중인 공동 확인이 무효화된다.
+- 결과적으로 `accessVersion`이 바뀌어 진행 중인 계획 검토이 무효화된다.
 
 응답은 `204`다.
 
