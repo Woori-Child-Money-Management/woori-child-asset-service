@@ -16,6 +16,7 @@ import { mockApi, type AnalysisMode } from "./services";
 import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import Home from "./Home";
+import { Capsule, WonServiceGuide } from "./WonServices";
 import PlanFlow from "./PlanFlow";
 import ReplanFlow from "./ReplanFlow";
 import { createDecreaseDraft, decreasePreview, finishReplan, increasePreview, isLegacyIncreaseFixture, mockSurplusEvent } from "./replan";
@@ -58,6 +59,8 @@ const titles: Record<Screen, string> = {
   approval: "계획 한눈에 보기",
   dashboard: "내 계획 한눈에 보기",
   complete: "모의 저장 결과",
+  "won-service": "우리WON과 준비하기",
+  capsule: "금융 타임캡슐",
 };
 
 const registrationStep: Partial<Record<Screen, number>> = {
@@ -194,6 +197,8 @@ export default function App() {
       portfolio: "survey-result",
       products: "portfolio",
       approval: "products",
+      "won-service": "home",
+      capsule: "home",
     };
     if (["dashboard", "complete"].includes(screen)) {
       update({ screen: "home" });
@@ -515,6 +520,8 @@ export default function App() {
           </Notice>
         )}
         {screen === "home" && <Home {...props} />}
+        {screen === "won-service" && <WonServiceGuide {...props} />}
+        {screen === "capsule" && <Capsule {...props} />}
         {(surveyScreens as readonly Screen[]).includes(screen) && <SurveyFlow {...props} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} />}
         {["surplus-proposal", "replan-compare", "replan-products", "replan-complete"].includes(

@@ -88,6 +88,13 @@ export function Icon({
         <path d="M3 10a9 9 0 1 1 2 8M3 3v7h7" />
       </>
     ),
+    bank: <path d="M3 21h18M5 21V10m4.5 11V10m5 11V10M19 21V10M12 3l9 5H3l9-5Z" />,
+    mail: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="m3 7 9 6 9-6" />
+      </>
+    ),
     heart: <path d="M20 4c-3-3-7-1-8 2-1-3-5-5-8-2-5 5 3 12 8 16 5-4 13-11 8-16Z" />,
   };
   return (
