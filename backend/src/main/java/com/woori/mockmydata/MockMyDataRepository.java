@@ -37,10 +37,11 @@ final class MockMyDataRepository {
 
     Page<BankAccount> accounts(Request request) {
         return byOwner(request, "BANK", owner -> page(request,
-                "account_key, currency_code",
+                "account_key, currency_code, account_num",
                 "FROM mock_bank_accounts WHERE subject_id=:subject AND institution_id=:institution "
                         + "AND account_key IN (:keys)",
-                "id", params(owner, request), new DataClassRowMapper<>(BankAccount.class), null));
+                "id", params(owner, request), (rs, row) -> new BankAccount(rs.getString("account_key"),
+                        rs.getString("currency_code"), rs.getString("account_num")), null));
     }
 
     Page<BankTransaction> transactions(Request request, String accountKey) {
@@ -59,20 +60,21 @@ final class MockMyDataRepository {
 
     Page<Card> cards(Request request) {
         return byOwner(request, "CARD", owner -> page(request,
-                "card_key",
+                "card_key, card_num",
                 "FROM mock_cards WHERE subject_id=:subject AND institution_id=:institution AND card_key IN (:keys)",
-                "id", params(owner, request), new DataClassRowMapper<>(Card.class), null));
+                "id", params(owner, request), (rs, row) -> new Card(rs.getString("card_key"), rs.getString("card_num")), null));
     }
 
     Page<CardStatement> statements(Request request, String cardKey) {
         return byOwner(request, "CARD", owner -> {
             long card = resourceId(owner, request, cardKey, "mock_cards", "card_key");
-            return page(request, "statement_key, billing_month, billed_total_krw, payment_account_hint",
+            return page(request, "statement_key, billing_month, billed_total_krw, payment_account_hint, paid_out_date",
                     "FROM mock_card_statements WHERE card_id=:id AND billing_month BETWEEN :from AND :to",
                     "billing_month, id", Map.of("id", card, "from", request.from(), "to", request.to()),
                     (rs, row) -> new CardStatement(rs.getString("statement_key"),
                             YearMonth.from(rs.getObject("billing_month", LocalDate.class)),
-                            rs.getObject("billed_total_krw", Long.class), rs.getString("payment_account_hint")),
+                            rs.getObject("billed_total_krw", Long.class), rs.getString("payment_account_hint"),
+                            rs.getObject("paid_out_date", LocalDate.class)),
                     coverage(request, owner, "CARD_STATEMENTS", cardKey));
         });
     }

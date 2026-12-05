@@ -647,7 +647,7 @@ class FinanceAnalysisStartTests {
         var secondTransaction = new BankTransaction("row-2", null, MAR.atDay(3), null, "IN", "TRANSFER", null,
                 "KRW", 450L, null, "시연 업체 급여", null, null, null);
         var second = new BankSource(BANK_DETAIL, new BankAccount("second", "KRW"), secondTransaction);
-        var card = new CardSource(CARD_DETAIL, new Card("card"), new CardStatement("statement", JAN, 100L, null),
+        var card = new CardSource(CARD_DETAIL, new Card("card"), new CardStatement("statement", JAN, 100L, null, null),
                 List.of(new CardItem("card-item", null, null, "시연 가맹점", LocalDate.of(2025, 12, 28), "KRW",
                         300L, 100L, 1, 3, null, null)));
         return new Result(original.runId(), original.familyId(), original.from(), original.to(), original.quality(),

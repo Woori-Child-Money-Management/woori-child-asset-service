@@ -27,6 +27,20 @@ const reviewCategories = [
   { code: "FIXED_EXPENSE", label: "고정지출", totalLabel: "고정 지출", totalKey: "monthlyAvgFixedExpenseKrw" },
 ] as const;
 
+const exclusionReasons: Record<string, string> = {
+  CARD_DUPLICATE: "중복",
+  DUPLICATE: "중복",
+  INTERNAL_TRANSFER: "내부이체",
+  FULL_CANCELLATION: "전액 취소",
+  REPLACED_BY_ADJUSTED_AMOUNT: "청구액 조정",
+  NON_INCOME: "소득 외 입금",
+  IRREGULAR_INCOME: "비정기 소득",
+  VARIABLE_EXPENSE: "변동 지출",
+  NO_RECURRING_MATCH: "정기성 미확인",
+  FOREIGN_CURRENCY: "외화",
+  DATA_CONFLICT: "데이터 충돌",
+};
+
 const reviewReasons: Record<string, string> = {
   CARD_DUPLICATE_SUSPECTED: "카드 청구내역과 중복될 수 있어 은행 출금은 제외만 할 수 있어요.",
   DUPLICATE_SUSPECTED: "같은 거래가 중복 수집됐을 가능성이 있어 제외만 할 수 있어요.",
@@ -209,13 +223,17 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     const actions: Selection["action"][] = group.decisionMode === "EXCLUDE_ONLY" ? ["EXCLUDE"] : ["INCLUDE", "EXCLUDE"];
     const reason = group.reasonCodes.map((code) => reviewReasons[code]).find(Boolean)
       ?? (group.decisionMode === "EXCLUDE_ONLY" ? "중복이나 정정 거래로 표시되어 제외만 할 수 있어요." : undefined);
+    const exclusion = group.reasonCodes.map((code) => exclusionReasons[code]).find(Boolean);
     const decisionLabel = choices[group.groupId] === "INCLUDE" ? "포함"
-      : choices[group.groupId] === "EXCLUDE" ? "제외" : classification[group.classification];
+      : choices[group.groupId] === "EXCLUDE" ? "제외 (사용자 선택)"
+      : group.classification === "EXCLUDED" && exclusion ? `제외 (${exclusion})` : classification[group.classification];
     return <details className="analysis-card server-review-group" key={group.groupId}
       open={group.classification === "REVIEW_REQUIRED" ? true : undefined}>
       <summary><strong>{group.label}</strong><span className="analysis-pill">{decisionLabel}</span></summary>
       <p className="small muted">{group.itemCount}건{group.totalKrw !== null && ` · 기간 합계 ${money(group.totalKrw)}`}</p>
       {group.classification === "REVIEW_REQUIRED" && reason && <p className="small muted">{reason}</p>}
+      {group.reasonCodes.includes("CARD_DUPLICATE") &&
+        <p className="small muted">카드 청구 상세와 중복되는 은행 출금이에요.</p>}
       {canSelect && <div className="server-review-actions" role="group" aria-label={`${group.label} 반영 여부`}>
         {actions.map((action) => (
           <button key={action} type="button" aria-pressed={selected === action}

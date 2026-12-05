@@ -167,8 +167,8 @@
           "trans_type": "02",
           "trans_class": "자동이체",
           "currency_code": "KRW",
-          "trans_amt": 90710,
-          "balance_amt": 14479720,
+          "trans_amt": 130610,
+          "balance_amt": 14439820,
           "trans_memo": "우리카드 카드대금"
         },
         {
@@ -178,7 +178,7 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 2500000,
-          "balance_amt": 16979720,
+          "balance_amt": 16939820,
           "trans_memo": "한들회사 11월 급여"
         },
         {
@@ -188,7 +188,7 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 300000,
-          "balance_amt": 16679720,
+          "balance_amt": 16639820,
           "trans_memo": "안심라이프 11월 보험료"
         },
         {
@@ -197,8 +197,8 @@
           "trans_type": "02",
           "trans_class": "자동이체",
           "currency_code": "KRW",
-          "trans_amt": 70940,
-          "balance_amt": 16608780,
+          "trans_amt": 113840,
+          "balance_amt": 16525980,
           "trans_memo": "우리카드 카드대금"
         }
       ]
@@ -305,13 +305,23 @@
           "trans_memo": "별빛빌라 10월 월세"
         },
         {
+          "trans_dtime": "20261012141500",
+          "trans_no": "MB-2026-10-SIDE",
+          "trans_type": "03",
+          "trans_class": "계좌이체",
+          "currency_code": "KRW",
+          "trans_amt": 180000,
+          "balance_amt": 6180000,
+          "trans_memo": "다온교육 용역비"
+        },
+        {
           "trans_dtime": "20261025090000",
           "trans_no": "MB-2026-10-058",
           "trans_type": "02",
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 250000,
-          "balance_amt": 5750000,
+          "balance_amt": 5930000,
           "trans_memo": "그린빌 10월 관리비"
         },
         {
@@ -321,7 +331,7 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 1800000,
-          "balance_amt": 3950000,
+          "balance_amt": 4130000,
           "trans_memo": "별빛빌라 11월 월세"
         },
         {
@@ -331,7 +341,7 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 250000,
-          "balance_amt": 3700000,
+          "balance_amt": 3880000,
           "trans_memo": "그린빌 11월 관리비"
         }
       ]
@@ -509,8 +519,8 @@
           "trans_type": "02",
           "trans_class": "자동이체",
           "currency_code": "KRW",
-          "trans_amt": 66600,
-          "balance_amt": 9649600,
+          "trans_amt": 216600,
+          "balance_amt": 9499600,
           "trans_memo": "신한카드 카드대금"
         },
         {
@@ -520,7 +530,7 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 2500000,
-          "balance_amt": 12149600,
+          "balance_amt": 11999600,
           "trans_memo": "푸른상사 10월 급여"
         },
         {
@@ -530,7 +540,7 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 150000,
-          "balance_amt": 11999600,
+          "balance_amt": 11849600,
           "trans_memo": "동네텔 10월 통신비"
         },
         {
@@ -539,8 +549,8 @@
           "trans_type": "02",
           "trans_class": "자동이체",
           "currency_code": "KRW",
-          "trans_amt": 69000,
-          "balance_amt": 11930600,
+          "trans_amt": 249000,
+          "balance_amt": 11600600,
           "trans_memo": "신한카드 카드대금"
         },
         {
@@ -550,7 +560,7 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 2500000,
-          "balance_amt": 14430600,
+          "balance_amt": 14100600,
           "trans_memo": "푸른상사 11월 월급"
         },
         {
@@ -560,7 +570,7 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 150000,
-          "balance_amt": 14280600,
+          "balance_amt": 13950600,
           "trans_memo": "동네텔 11월 통신비"
         },
         {
@@ -569,8 +579,8 @@
           "trans_type": "02",
           "trans_class": "자동이체",
           "currency_code": "KRW",
-          "trans_amt": 73000,
-          "balance_amt": 14207600,
+          "trans_amt": 273000,
+          "balance_amt": 13677600,
           "trans_memo": "신한카드 카드대금"
         }
       ]
@@ -730,34 +740,14 @@
           "trans_memo": "푸른숲 돌봄센터 9월 수강료"
         },
         {
-          "trans_dtime": "20260918090000",
-          "trans_no": "DC-2026-09-044",
-          "trans_type": "02",
-          "trans_class": "자동이체",
-          "currency_code": "KRW",
-          "trans_amt": 150000,
-          "balance_amt": 3650000,
-          "trans_memo": "한국전력 9월 전기요금"
-        },
-        {
           "trans_dtime": "20261008090000",
           "trans_no": "DC-2026-10-052",
           "trans_type": "02",
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 600000,
-          "balance_amt": 3050000,
+          "balance_amt": 3200000,
           "trans_memo": "푸른숲 돌봄센터 10월 수강료"
-        },
-        {
-          "trans_dtime": "20261018090000",
-          "trans_no": "DC-2026-10-055",
-          "trans_type": "02",
-          "trans_class": "자동이체",
-          "currency_code": "KRW",
-          "trans_amt": 180000,
-          "balance_amt": 2870000,
-          "trans_memo": "한국전력 10월 전기요금"
         },
         {
           "trans_dtime": "20261108090000",
@@ -766,18 +756,8 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 600000,
-          "balance_amt": 2270000,
+          "balance_amt": 2600000,
           "trans_memo": "푸른숲 돌봄센터 11월 수강료"
-        },
-        {
-          "trans_dtime": "20261118090000",
-          "trans_no": "DC-2026-11-066",
-          "trans_type": "02",
-          "trans_class": "자동이체",
-          "currency_code": "KRW",
-          "trans_amt": 200000,
-          "balance_amt": 2070000,
-          "trans_memo": "한국전력 11월 전기요금"
         }
       ]
     }
@@ -923,7 +903,7 @@
               "charge_month": "202610",
               "charge_day": "20",
               "paid_out_date": "20261020",
-              "charge_amt": 90710
+              "charge_amt": 130610
             }
           ],
           "bill_detail_list": [
@@ -934,6 +914,14 @@
               "currency_code": "KRW",
               "merchant_name": "이마트 마포점",
               "paid_amt": 66910
+            },
+            {
+              "card_id": "DEMO26S-MX",
+              "paid_dtime": "20261005",
+              "trans_no": "BE2-S-MX-2026-10-RECURRING",
+              "currency_code": "KRW",
+              "merchant_name": "온새미홈",
+              "paid_amt": 39900
             },
             {
               "card_id": "DEMO26S-MX",
@@ -951,7 +939,7 @@
               "charge_month": "202611",
               "charge_day": "20",
               "paid_out_date": "20261120",
-              "charge_amt": 70940
+              "charge_amt": 113840
             }
           ],
           "bill_detail_list": [
@@ -962,6 +950,14 @@
               "currency_code": "KRW",
               "merchant_name": "연희동 푸른마트",
               "paid_amt": 53740
+            },
+            {
+              "card_id": "DEMO26S-MX",
+              "paid_dtime": "20261105",
+              "trans_no": "BE2-S-MX-2026-11-RECURRING",
+              "currency_code": "KRW",
+              "merchant_name": "온새미홈",
+              "paid_amt": 42900
             },
             {
               "card_id": "DEMO26S-MX",
@@ -1079,10 +1075,18 @@
               "charge_month": "202609",
               "charge_day": "20",
               "paid_out_date": "20260921",
-              "charge_amt": 66600
+              "charge_amt": 216600
             }
           ],
           "bill_detail_list": [
+            {
+              "card_id": "DEMO26S-DX",
+              "paid_dtime": "20260903",
+              "trans_no": "BE2-S-DX-2026-09-ELECTRIC",
+              "currency_code": "KRW",
+              "merchant_name": "한국전력 전기요금",
+              "paid_amt": 150000
+            },
             {
               "card_id": "DEMO26S-DX",
               "paid_dtime": "20260906",
@@ -1107,10 +1111,18 @@
               "charge_month": "202610",
               "charge_day": "20",
               "paid_out_date": "20261020",
-              "charge_amt": 69000
+              "charge_amt": 249000
             }
           ],
           "bill_detail_list": [
+            {
+              "card_id": "DEMO26S-DX",
+              "paid_dtime": "20261002",
+              "trans_no": "BE2-S-DX-2026-10-ELECTRIC",
+              "currency_code": "KRW",
+              "merchant_name": "한국전력 전기요금",
+              "paid_amt": 180000
+            },
             {
               "card_id": "DEMO26S-DX",
               "paid_dtime": "20261007",
@@ -1135,10 +1147,18 @@
               "charge_month": "202611",
               "charge_day": "20",
               "paid_out_date": "20261120",
-              "charge_amt": 73000
+              "charge_amt": 273000
             }
           ],
           "bill_detail_list": [
+            {
+              "card_id": "DEMO26S-DX",
+              "paid_dtime": "20261103",
+              "trans_no": "BE2-S-DX-2026-11-ELECTRIC",
+              "currency_code": "KRW",
+              "merchant_name": "한국전력 전기요금",
+              "paid_amt": 200000
+            },
             {
               "card_id": "DEMO26S-DX",
               "paid_dtime": "20261108",

@@ -64,9 +64,7 @@ class MyDataAssetDiscovery {
     }
 
     private Result discover(Institution institution, AllowedSource source) {
-        var assets = mock.listAssetKeys(Be2Grants.grant(source)).stream()
-                .map(key -> "•••• " + key.substring(Math.max(0, key.length() - 4)))
-                .toList();
+        var assets = mock.listMaskedAssetNumbers(Be2Grants.grant(source));
         return new Result(institution, assets);
     }
 
