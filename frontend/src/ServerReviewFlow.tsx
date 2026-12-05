@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AccentTitle, AgentBubble, AgentCaption, AgentCard, AgentChoices, AgentCompareRow, AgentFlow, AgentNumber, AgentProductRow, AgentTag, AgentTrendBars, Button, KeyValueRow, Notice } from "./components";
+import { AccentTitle, AgentBubble, AgentCaption, AgentCard, AgentChoices, AgentCompareRow, AgentFlow, AgentNumber, AgentProductRow, AgentProgress, AgentTag, AgentTrendBars, Button, KeyValueRow, Notice } from "./components";
 import { financeApi, type DashboardSummary, type ServerFamily } from "./be2FinanceApi";
 import { reviewApi, type ReviewDecision, type ReviewEvent, type ReviewOption, type ChangeHistory } from "./be4ReviewApi";
 import { man, money } from "./model";
@@ -107,10 +107,24 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
   const ownerNotice = decrease && !canApply && <Notice>변경한 계획은 모임장이 확정할 수 있어요.</Notice>;
 
   if (reviewingResult) return <AgentFlow>
-    <AccentTitle lines={["줄어든 월 납입액을", "최종 확인해요"]} />
+    <AccentTitle lines={["월 납입 부담을 줄인", "계획을 확인해요"]} />
     {errorNotice}{pendingNotice}
-    {option && <OptionCard option={option} householdMonthly={household?.householdMonthlyContributionKrw} />}
-    {option && <AgentCard title="상품별 금액 직접 조정">
+    {option && target?.goal && option.comparison.afterExpectedAmountKrw != null && (() => {
+      const goal = target.goal!;
+      const expected = option.comparison.afterExpectedAmountKrw!;
+      const ratio = goal.targetAmountKrw > 0 ? (expected / goal.targetAmountKrw) * 100 : 0;
+      return <AgentCard title={`${target.displayName}의 ${goal.goalName}`}
+        aside={<span className="agent-caption">목표 {money(goal.targetAmountKrw)}</span>}>
+        <AgentNumber label="목표일 예상 금액" value={man(expected).replace("만", "")} unit="만 원"
+          caption={option.comparison.beforeExpectedAmountKrw != null ? `지금 계획이면 ${money(option.comparison.beforeExpectedAmountKrw)}` : undefined} />
+        <AgentProgress ratio={ratio} left={`목표의 ${Math.round(ratio * 10) / 10}%`}
+          right={expected < goal.targetAmountKrw ? `${money(goal.targetAmountKrw - expected)} 부족` : "목표 달성"} />
+      </AgentCard>;
+    })()}
+    {option && <OptionCard option={option} householdMonthly={household?.householdMonthlyContributionKrw}
+      showForecast={!(target?.goal && option.comparison.afterExpectedAmountKrw != null)} />}
+    {option && <details className="agent-card agent-edit">
+      <summary>금액 직접 고치기</summary>
       {option.comparison.changes.map((change, index) => (
         <WonField key={change.planItemId} label={`${change.productName ?? `변경 상품 ${index + 1}`} 월 납입액`}
           value={String(edits[change.planItemId] ?? change.afterMonthlyKrw)}
@@ -121,7 +135,7 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
         const next = await api.preview(eventId, currentReview.reviewId, edits);
         setEvent(await api.detail(eventId, child)); setSelected(next.optionId); setEdits({});
       })}>바꾼 금액으로 다시 계산하기</Button>
-    </AgentCard>}
+    </details>}
     {ownerNotice}
     <AgentCaption>시연용 계산이에요. 실제 가입·거래는 일어나지 않아요.</AgentCaption>
     {footer(busy ? "처리 중…" : "이 안으로 계획 확정하기", () => void execute(apply),
@@ -217,9 +231,9 @@ function AvailabilityCard({ event, average }: { event: ReviewEvent; average?: nu
   </AgentCard>;
 }
 
-function OptionCard({ option, index, selected, onSelect, disabled, householdMonthly }: {
+function OptionCard({ option, index, selected, onSelect, disabled, householdMonthly, showForecast = true }: {
   option: ReviewOption; index?: number; selected?: boolean; onSelect?: () => void; disabled?: boolean;
-  householdMonthly?: number;
+  householdMonthly?: number; showForecast?: boolean;
 }) {
   const c = option.comparison;
   const amount = (value: number | null) => value == null ? "—" : money(value);
@@ -227,9 +241,11 @@ function OptionCard({ option, index, selected, onSelect, disabled, householdMont
     title={index !== undefined ? `조정안 ${index + 1}` : "바꾸면 이렇게 돼요"}
     aside={index !== undefined && selected ? <AgentTag>선택됨</AgentTag> : undefined}>
     <AgentCompareRow label="월 납입액" before={man(c.beforeMonthlyKrw)} after={money(c.afterMonthlyKrw)} accent />
-    <AgentCompareRow label="목표일 예상 금액"
-      before={c.beforeExpectedAmountKrw == null ? undefined : man(c.beforeExpectedAmountKrw)} after={amount(c.afterExpectedAmountKrw)} />
-    <AgentCompareRow label="목표까지 부족" after={amount(c.afterShortfallKrw)} />
+    {showForecast && <>
+      <AgentCompareRow label="목표일 예상 금액"
+        before={c.beforeExpectedAmountKrw == null ? undefined : man(c.beforeExpectedAmountKrw)} after={amount(c.afterExpectedAmountKrw)} />
+      <AgentCompareRow label="목표까지 부족" after={amount(c.afterShortfallKrw)} />
+    </>}
     {householdMonthly != null && householdMonthly > c.beforeMonthlyKrw && <AgentCompareRow label="가구 전체 월 납입액"
       after={money(householdMonthly - c.beforeMonthlyKrw + c.afterMonthlyKrw)} />}
     <div>
@@ -237,7 +253,9 @@ function OptionCard({ option, index, selected, onSelect, disabled, householdMont
         name={change.productName ?? `변경 상품 ${i + 1}`} tag="감액"
         before={man(change.beforeMonthlyKrw)} after={money(change.afterMonthlyKrw)} accent />)}
     </div>
-    <p className="agent-note"><b>{c.explanation === "보호자 직접 비교" ? "직접 조정한 안" : "AI가 이 안을 고른 이유"}</b> · {c.explanation}</p>
+    {c.explanation === "보호자 직접 비교"
+      ? <p className="agent-note">직접 고친 금액으로 비교했어요.</p>
+      : <details className="agent-why"><summary>AI가 이 안을 고른 이유</summary><p>{c.explanation}</p></details>}
     {onSelect && <Button variant="secondary" disabled={disabled || !option.canConfirm} onClick={onSelect}>이 조정안 선택하기</Button>}
   </AgentCard>;
 }

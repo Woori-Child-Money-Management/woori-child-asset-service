@@ -397,3 +397,56 @@
   font-size: 15px;
   color: var(--color-ink);
 }
+
+/* 접는 영역: 금액 직접 고치기, AI 설명 */
+:root .app-shell .agent-flow details.agent-edit {
+  display: block;
+  padding: 18px 20px;
+}
+:root .agent-edit > summary,
+:root .agent-why > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 24px;
+  font-size: 15px;
+  color: var(--color-ink);
+}
+:root .agent-why > summary {
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-primary);
+}
+:root .agent-edit > summary::-webkit-details-marker,
+:root .agent-why > summary::-webkit-details-marker {
+  display: none;
+}
+:root .agent-edit > summary::after,
+:root .agent-why > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin: 0 4px 4px;
+}
+:root :is(.agent-edit, .agent-why)[open] > summary::after {
+  transform: rotate(-135deg);
+  margin-bottom: -4px;
+}
+:root .app-shell .agent-edit[open] > summary {
+  margin-bottom: 14px;
+}
+:root .app-shell .agent-edit .field {
+  margin: 0 0 14px;
+}
+:root .agent-why > p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
