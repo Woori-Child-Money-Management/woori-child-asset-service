@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AccentTitle, AgentBubble, AgentCaption, AgentCard, AgentChoices, AgentCompareRow, AgentFlow, AgentNumber, AgentProductRow, AgentProgress, AgentTag, AgentTrendBars, Button, KeyValueRow, Notice } from "./components";
 import { financeApi, type DashboardSummary, type ServerFamily } from "./be2FinanceApi";
 import { reviewApi, type ReviewDecision, type ReviewEvent, type ReviewOption, type ChangeHistory } from "./be4ReviewApi";
@@ -89,8 +89,23 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
           before={man(change.beforeMonthlyKrw)} after={money(change.afterMonthlyKrw)} accent />
       ))}
     </AgentCard> : <Notice>홈에서 저장된 감액 이력을 확인해 주세요.</Notice>)}
-    {!unchanged && <AgentBubble>계획에 반영했어요.<br />가족 보호자도 바뀐 계획을 볼 수 있어요.</AgentBubble>}
-    {footer("홈에서 변경 계획 확인하기", back)}
+    {unchanged && household && <AgentCard>
+      <AgentNumber label="지금 월 납입액" value={man(household.householdMonthlyContributionKrw).replace("만", "")} unit="만 원 / 월"
+        caption="상품과 납입액은 그대로예요" />
+      {eligibleChildren.map((row) => {
+        const expected = row.forecast?.expectedAmountKrw;
+        const ratio = row.goal && row.goal.targetAmountKrw > 0 && expected != null ? (expected / row.goal.targetAmountKrw) * 100 : null;
+        return <Fragment key={row.childId}>
+          <div className="agent-divider" />
+          <AgentCompareRow label={`${row.displayName}의 ${row.goal?.goalName ?? "목표"}`}
+            after={ratio == null ? "—" : `목표의 ${Math.round(ratio * 10) / 10}%`} accent />
+        </Fragment>;
+      })}
+    </AgentCard>}
+    <AgentBubble>{unchanged
+      ? <>이번 제안은 닫을게요.<br />변화가 또 생기면 홈에서 알려드릴게요.</>
+      : <>계획에 반영했어요.<br />가족 보호자도 바뀐 계획을 볼 수 있어요.</>}</AgentBubble>
+    {footer(unchanged ? "홈으로 돌아가기" : "홈에서 변경 계획 확인하기", back)}
   </AgentFlow>;
   const decrease = event?.direction === "DECREASE";
   const comparing = stage === "replan-compare";
@@ -155,12 +170,21 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
         </label>
       )}
       <WonField label="바꾼 뒤 월 납입액" value={amount}
-        hint={target?.confirmedMonthlyContributionKrw != null ? `지금 ${money(target.confirmedMonthlyContributionKrw)}보다 적게 정해요` : undefined}
+        hint={preparing ? "계산하는 동안은 금액을 바꿀 수 없어요"
+          : target?.confirmedMonthlyContributionKrw != null ? `지금 ${money(target.confirmedMonthlyContributionKrw)}보다 적게 정해요` : undefined}
         onError={setError} onChange={(value) => {
           if (!busyOrPreparing) { setAmount(value); setSelected(""); setEdits({}); setDecision(undefined); }
         }} />
     </AgentCard>
-    {preparing && <AgentBubble><span role="status">상품 조건을 확인하고 감액안을 계산하고 있어요.</span></AgentBubble>}
+    {preparing && <>
+      <AgentBubble><span role="status"><span className="agent-dots" aria-hidden="true"><i /><i /><i /></span>
+        상품 조건을 확인하고 있어요.<br />감액안을 계산하는 데 몇 초 걸려요.</span></AgentBubble>
+      <AgentCard title="바꾸면 이렇게 돼요" className="agent-skeleton">
+        {[70, 110, 90].map((width) => <div className="agent-row" key={width} aria-hidden="true">
+          <i style={{ width }} /><i style={{ width: 96 }} />
+        </div>)}
+      </AgentCard>
+    </>}
     {currentReview?.proposalStatus === "FAILED" && <Notice warning>감액안 계산에 실패했어요. 같은 금액으로 다시 시도할 수 있어요.</Notice>}
     {currentReview?.proposalStatus === "NO_OPTIONS" && <Notice>기존 상품의 납입 조건으로는 입력한 총액에 맞추기 어려워요. 금액을 바꿔 다시 비교해 주세요.</Notice>}
     {readyOptions.map((candidate, index) => (
