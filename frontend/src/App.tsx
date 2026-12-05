@@ -19,7 +19,7 @@ import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import { ChildCount } from "./FamilyRegistration";
 import Home from "./Home";
-import DemoControl from "./DemoControl";
+import { resetLocalDemoSession } from "./demo-session";
 import { Capsule, WonServiceGuide } from "./WonServices";
 import ServerCapsule from "./ServerCapsule";
 import PlanFlow from "./PlanFlow";
@@ -74,7 +74,6 @@ const titles: Record<Screen, string> = {
   complete: "모의 저장 결과",
   "won-service": "우리WON과 준비하기",
   capsule: "금융 타임캡슐",
-  "demo-control": "시연 초기화",
 };
 
 const registrationStep: Partial<Record<Screen, number>> = {
@@ -138,7 +137,14 @@ const analysisGatedScreens: Screen[] = [
   "approval",
   "dashboard",
 ];
-export default function App({ serverFamily, startAtHome = false }: { serverFamily?: ServerFamily; startAtHome?: boolean }) {
+type AppProps = { serverFamily?: ServerFamily; startAtHome?: boolean };
+export default function App(props: AppProps) {
+  const [session, setSession] = useState(0);
+  return <AppSession key={session} {...props} startAtHome={session === 0 && props.startAtHome}
+    onReset={() => setSession(value => value + 1)} />;
+}
+
+function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & { onReset: () => void }) {
   const [s, setS] = useState<State>(() => serverFamily
     ? { ...structuredClone(initialState), screen: startAtHome ? "home" : "splash" }
     : loadState());
@@ -183,7 +189,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
-    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal", "won-service", "capsule", "demo-control"].includes(requested)) return;
+    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal", "won-service", "capsule"].includes(requested)) return;
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
@@ -241,7 +247,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
       else if (screen === "invite") go("start");
       else if (screen === "connect") go("invite");
       else if (screen === "household-analysis") go("connect");
-      else if (["products", "won-service", "capsule", "demo-control"].includes(screen)) go("home");
+      else if (["products", "won-service", "capsule"].includes(screen)) go("home");
       else if (screen === "child-count") go("household-analysis");
       else if (screen === "child" && navigation.current.at(-1) === "child-count") go("child-count");
       else if (["dashboard", "goal", "child"].includes(screen)) go("home");
@@ -274,7 +280,6 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
       approval: "products",
       "won-service": "home",
       capsule: "home",
-      "demo-control": "home",
     };
     if (["dashboard", "complete"].includes(screen)) {
       update({ screen: "home" });
@@ -605,6 +610,23 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
       setServerSaving(false);
     }
   }
+  const resetDemoSession = () => {
+    if (savingRef.current || saving || serverSaving || serverPlanBusy) return;
+    if (!serverFamily) {
+      try {
+        // Reset this demo only; keep separately authored capsule records.
+        const reset = resetLocalDemoSession(s);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(reset));
+      } catch {
+        setError("시연 상태를 초기화하지 못했어요. 브라우저 저장 공간을 확인해 주세요.");
+        return;
+      }
+    }
+    // Remount the whole session, including every child component and ref.
+    // No server writes and no clearing of the live capsule storage.
+    onReset();
+    window.scrollTo(0, 0);
+  };
   const loadDemo = (demo: "new" | "registered" | "existing" | "reset") => {
     if (savingRef.current) return;
     requestId.current++;
@@ -707,7 +729,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
           </button>
         )}
         <strong>{screen === "household-analysis" && analysisDetailsOpen ? "소득·지출 내역" : titles[displayScreen]}</strong>
-        {screen === "home" && <button type="button" className="demo-pill" onClick={() => go("demo-control")}>시연 초기화</button>}
+        {screen === "home" && <button type="button" className="demo-pill" onClick={resetDemoSession} disabled={saving || serverSaving || serverPlanBusy}>시연 초기화</button>}
         {screen !== "home" && !serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
           DEMO
         </button>}
@@ -750,7 +772,6 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
           </Notice>
         )}
         {screen === "home" && !serverFamily && <Home {...props} />}
-        {screen === "demo-control" && <DemoControl go={go} footer={footer} />}
         {screen === "won-service" && <WonServiceGuide {...props} />}
         {screen === "capsule" && (serverFamily
           ? <ServerCapsule key={`${serverFamily.familyId}:${serverFamily.guardianId}`} family={serverFamily}

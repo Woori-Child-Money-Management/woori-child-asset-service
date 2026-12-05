@@ -258,3 +258,25 @@ test("저장 실패나 손상된 기록은 타임캡슐 저장 성공으로 처�
   assert.throws(() => saveCapsuleNote({ getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); } }, family, "child", "편지", "date"));
   assert.throws(() => readCapsuleNotes({ getItem: () => "broken-json" }, family));
 });
+
+
+import { resetLocalDemoSession } from "../src/demo-session";
+import { initialState } from "../src/model";
+test("시연 초기화는 임시 입력과 진행을 비우고 저장한 편지를 유지한다", () => {
+  const before = createDemoState("existing");
+  before.screen = "portfolio";
+  before.goal.name = "시연 중 수정한 목표";
+  before.capsuleNotes = { child: { text: "남겨둔 편지", savedAt: "2026-12-05" } };
+  const next = resetLocalDemoSession(before);
+  assert.equal(next.screen, "splash");
+  assert.deepEqual(next.goal, initialState.goal);
+  assert.deepEqual(next.survey, initialState.survey);
+  assert.deepEqual(next.planOptions, initialState.planOptions);
+  assert.deepEqual(next.plans, initialState.plans);
+  assert.deepEqual(next.replanDraft, initialState.replanDraft);
+  assert.deepEqual(next.capsuleNotes, before.capsuleNotes);
+  next.goal.name = "새 시연";
+  next.capsuleNotes!.child.text = "새 편지";
+  assert.equal(before.goal.name, "시연 중 수정한 목표");
+  assert.equal(before.capsuleNotes.child.text, "남겨둔 편지");
+});

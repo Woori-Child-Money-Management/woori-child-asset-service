@@ -30,8 +30,7 @@ export type Screen =
   | "approval"
   | "dashboard"
   | "won-service"
-  | "capsule"
-  | "demo-control";
+  | "capsule";
 export type WonService = "account" | "teenteen" | "invest";
 export type Profile = "안정형" | "균형형" | "성장형";
 export type Category = "예금" | "적금" | "펀드" | "보험";
