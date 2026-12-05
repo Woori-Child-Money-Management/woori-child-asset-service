@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { HomeNews, HomeTodos } from './Home';
-import { BigNumber, Button, Card, ForecastNotice, Icon, KeyValueRow, Pill, RatioBar } from './components';
+import { AiBanner, BigNumber, Button, Card, Tabs, ForecastNotice, Icon, KeyValueRow, Pill, RatioBar } from './components';
 import { investmentTypes } from './investment-policy';
 import { wonServices } from './WonServices';
 import type { DashboardSummary, InvestmentProfile } from './be2FinanceApi';
@@ -14,12 +15,13 @@ export default function ServerHome({ summary, pendingChildren, selectedChildId, 
   openAnalysis: () => void; openReview: (id: string) => void; openService: (key: WonService) => void;
   openCapsule: (id: string) => void; profile: InvestmentProfile | null; footer: FlowProps['footer'];
 }) {
+  const [tab, setTab] = useState<"현황" | "알림" | "AI 코치">("현황");
   const children = serverHomeChildren(summary, pendingChildren);
   const selected = selectedServerHomeChild(children, selectedChildId);
   const plan = selected?.plan;
   const goal = plan?.goal;
   const event = summary.activeReviewEvent;
-  const nextChild = children.find(child => !child.plan?.planId || !child.plan.goal);
+  const nextChild = selected && (!selected.plan?.planId || !selected.plan.goal) ? selected : undefined;
   const confirmedCount = summary.children.filter(child => child.planId).length;
   const expected = plan?.forecast?.expectedAmountKrw;
   const ratio = goal && goal.targetAmountKrw > 0 && expected != null ? expected / goal.targetAmountKrw : null;
@@ -27,9 +29,6 @@ export default function ServerHome({ summary, pendingChildren, selectedChildId, 
   const date = goal?.targetDate.split('-');
   const targetDate = date ? `${date[0]}년 ${Number(date[1])}월` : '';
   const todos = [
-    ...(event ? [{ key: event.eventId, ai: true,
-      title: event.direction === 'DECREASE' ? '최근 3개월, 월 가용금액이 줄었어요' : '월 가용금액이 늘었어요',
-      description: '가족의 월 납입 계획을 다시 살펴보세요.', onClick: () => openReview(event.eventId) }] : []),
     ...(!event && summary.overBudget ? [{ key: 'over-budget', icon: 'chart', title: '납입 계획이 가용금액을 넘었어요',
       description: '분석 결과와 월 납입 계획을 다시 확인해 주세요.', onClick: openAnalysis }] : []),
     ...(nextChild ? [{ key: 'next-child', icon: 'goal', title: `${nextChild.name} 목표를 세워요`,
@@ -74,6 +73,14 @@ export default function ServerHome({ summary, pendingChildren, selectedChildId, 
       </div>}
     </section>
     <section className="home-sheet">
+      <div className="home-todos" aria-label="AI 코치 새 제안">
+        <h2>새 제안 <b>{event ? 1 : 0}</b></h2>
+        {event ? <AiBanner
+          title={event.direction === 'DECREASE' ? '최근 3개월, 월 가용금액이 줄었어요' : '월 가용금액이 늘었어요'}
+          description="가족의 월 납입 계획을 다시 살펴보세요."
+          onClick={() => openReview(event.eventId)} />
+          : <p className="small muted">새 제안이 없어요.</p>}
+      </div>
       <HomeTodos todos={todos} />
       <Card className="home-card integrated-family-summary">
         <div className="home-card-head"><span className="home-card-heading">매달 모을 수 있는 돈</span>
@@ -101,6 +108,23 @@ export default function ServerHome({ summary, pendingChildren, selectedChildId, 
       {selected?.plan && <button type="button" className="home-capsule" onClick={() => openCapsule(selected.id)}>
         <Icon name="mail" size={26} /><span><strong>돈과 함께, 마음도 차곡차곡</strong><small>{selected.name}에게 남기는 금융 타임캡슐</small></span><Icon name="arrow" size={18} />
       </button>}
+      <div id="server-home-tabs" className="home-tabs">
+        <Tabs options={["현황", "알림", "AI 코치"]} value={tab} onChange={setTab} />
+      </div>
+      <Card className="home-card">
+        <div className="home-card-head">
+          <span className="home-card-title">
+            <span className="home-news-icon"><Icon name={tab === "현황" ? "chart" : tab === "알림" ? "bell" : "spark"} size={18} /></span>
+            {tab === "현황" ? "적립 현황" : tab === "알림"
+              ? plan?.planId ? "계획을 시연용으로 저장했어요." : "아직 확정한 계획이 없어요."
+              : "우리 가족의 속도로 준비해요."}
+          </span>
+        </div>
+        <p className="home-card-note">{tab === "현황" ? "시연에서는 실제 상품 가입·납입·투자 내역을 집계하지 않아요."
+          : tab === "알림" ? plan?.planId ? "선택한 포트폴리오는 계획 상세에서 다시 볼 수 있어요." : "계획을 확정하면 여기에서 확인할 수 있어요."
+          : "가족 상황이 달라지면 월 가용금액과 납입 계획을 다시 살펴보세요."}</p>
+        {event && tab !== "현황" && <Button variant="text" onClick={() => openReview(event.eventId)}>가계 변화 확인하기</Button>}
+      </Card>
       <HomeNews items={news} />
       <p className="home-card-note server-home-disclaimer">시연용 계획이에요. 실제 상품 가입·납입·거래는 이루어지지 않아요.</p>
     </section>

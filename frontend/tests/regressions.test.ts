@@ -280,3 +280,12 @@ test("시연 초기화는 임시 입력과 진행을 비우고 저장한 편지�
   assert.equal(before.goal.name, "시연 중 수정한 목표");
   assert.equal(before.capsuleNotes.child.text, "남겨둔 편지");
 });
+
+import { duplicateChildName } from "../src/child-names";
+test("자녀 이름은 입력 목록과 기존 가족 모두에서 중복을 막고 동일 자녀는 허용한다", () => {
+  const child = { id: "one", name: "지우", birth: "2018-01-01" };
+  assert.equal(duplicateChildName([child, { ...child, id: "two", name: " 지 우 " }]), "지 우");
+  assert.equal(duplicateChildName([{ ...child, id: "new" }], [child]), "지우");
+  assert.equal(duplicateChildName([child], [child]), null);
+  assert.equal(duplicateChildName([{ ...child, id: "new", name: "지안" }], [child]), null);
+});

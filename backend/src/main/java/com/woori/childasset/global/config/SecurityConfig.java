@@ -57,7 +57,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, FinanceAnalysisController.DRAFT_PATH,
                                 FinanceAnalysisController.TRANSACTIONS_PATH,
                                 FinanceAnalysisController.LATEST_CONFIRMED_PATH, ChildController.PATH).authenticated()
-                        .requestMatchers(HttpMethod.POST, FinanceAnalysisController.PATH, "/api/v1/families/*/demo-finance-analyses",
+                        .requestMatchers(HttpMethod.POST, FinanceAnalysisController.PATH, "/api/v1/families/*/demo-finance-analyses", "/api/v1/families/*/demo-reset",
                                 FinanceAnalysisController.TRANSFER_RELEASE_PATH,
                                 FinanceAnalysisController.CONFIRM_PATH, InitialPlanController.PATH, InitialPlanController.CONFIRM_PATH,
                                 InitialDraftRecommendationController.RECOMMENDATIONS,

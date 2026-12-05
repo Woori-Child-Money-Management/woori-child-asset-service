@@ -215,6 +215,7 @@ export function financeApi(guardianId: string, familyId: string) {
   }
 
   return {
+    resetDemo: () => request<{ reset: boolean }>(familyPath + "/demo-reset", { body: {} }),
     family: (signal?: AbortSignal) => request<ServerFamilyDetail>(familyPath, { signal }),
     saveRelationship: (relationship: GuardianRelationship) =>
       request<ServerFamilyDetail>(familyPath + "/members/me/relationship", { method: "PUT", body: { relationship } }),

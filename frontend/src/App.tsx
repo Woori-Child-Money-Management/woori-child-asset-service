@@ -1,3 +1,4 @@
+import { duplicateChildName } from "./child-names";
 import ServerReviewFlow, { type ServerReviewStage } from "./ServerReviewFlow";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -163,6 +164,7 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
   const [storageFailed, setStorageFailed] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
+  const [goalReminderPending, setGoalReminderPending] = useState(false);
   const [serverDrafts, setServerDrafts] = useState<Record<string, GoalDraft>>({});
   const [pendingChildren, setPendingChildren] = useState<State["children"]>([]);
   const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
@@ -298,6 +300,14 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
       setStorageFailed(true);
     }
   }, [s, serverFamily]);
+  useEffect(() => {
+    if (!serverFamily || screen !== "home" || !goalReminderPending || !pendingChildren.length) return;
+    const timer = setTimeout(() => {
+      setGoalReminderPending(false);
+      setPromptOpen(true);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [serverFamily, screen, goalReminderPending, pendingChildren.length]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 4000);
@@ -447,14 +457,16 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
     }
   };
   const isSignup = signupScreens.includes(screen);
-  const footer = (label: string, action: () => void, disabled = false, subtitle?: string) =>
+  const footer = (label: string, action: () => void, disabled = false, subtitle?: string, secondary?: { label: string; action: () => void }) =>
     createPortal(
       isSignup ? (
         <div className="bottom-bar signup-bottom-bar">
+          {secondary && <Button variant="text" disabled={disabled} onClick={secondary.action}>{secondary.label}</Button>}
           <SignupFooter label={label} onClick={action} disabled={disabled} note={subtitle} />
         </div>
       ) : (
       <div className="bottom-bar">
+        {secondary && <Button variant="text" disabled={disabled} onClick={secondary.action}>{secondary.label}</Button>}
         {subtitle && <small>{subtitle}</small>}
         <Button disabled={disabled} onClick={action}>
           {label}
@@ -473,13 +485,12 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
     serverChildIds.current = new Set(children.map((child) => child.id));
     serverRegistered.current = children;
     setServerDashboard(dashboard);
-    const eligible = childrenWithoutActiveGoal(registered, dashboard)
-      .map((child) => ({ id: child.childId, name: child.displayName, birth: child.birthDate }));
-    go(eligible.length ? "goal" : children.length ? "home" : "child-count", {
-      children: eligible.length ? eligible : children.length ? children : pendingChildren,
-      childCount: eligible.length || children.length || pendingChildren.length || 1,
+    const inputChildren = pendingChildren.length ? pendingChildren : [{ id: crypto.randomUUID(), name: "", birth: "" }];
+    go("child-count", {
+      children: inputChildren,
+      childCount: inputChildren.length,
       registrationCompleted: true,
-      planOptions: { ...initialState.planOptions, childId: eligible[0]?.id ?? "" },
+      planOptions: { ...initialState.planOptions, childId: inputChildren[0]?.id ?? "" },
       goal: { ...initialState.goal },
       planDesign: currentDesign(initialState),
       confirmedAnalysis: {
@@ -488,14 +499,36 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
         surplus: analysis.monthlyAvailableKrw,
       },
     });
-    if (children.length && !eligible.length) notify("등록된 자녀에게 이미 활성 목표가 있어요. 기존 계획을 확인하거나 새 자녀 목표를 설정해 주세요.");
+
   }
 
-  function startPendingGoals(children: State["children"], childId = children[0]?.id) {
+  async function serverAnalysisPatch(): Promise<Partial<State>> {
+    if (!serverFamily) return {};
+    const { analysis } = await financeApi(serverFamily.guardianId, serverFamily.familyId).latest();
+    if (!analysis) throw new Error("가구 재무 분석을 먼저 확정해 주세요.");
+    return { confirmedAnalysis: {
+      status: "CONFIRMED", version: 1, included: [], assets: 0, confirmedAt: analysis.confirmedAt,
+      income: analysis.monthlyAvgIncomeKrw, expenses: analysis.monthlyAvgFixedExpenseKrw,
+      surplus: analysis.monthlyAvailableKrw,
+    }, registrationCompleted: true };
+  }
+
+  async function addServerChildren() {
+    try {
+      if (!serverFamily) return;
+      const [patch, dashboard] = await Promise.all([serverAnalysisPatch(), financeApi(serverFamily.guardianId, serverFamily.familyId).dashboard()]);
+      setServerDashboard(dashboard);
+      const children = pendingChildren.length ? pendingChildren : [{ id: crypto.randomUUID(), name: "", birth: "" }];
+      go("child-count", { ...patch, children, childCount: children.length,
+        child: { name: "", birth: "", saved: false }, goal: { ...initialState.goal }, planDesign: currentDesign(initialState) });
+    } catch (problem) { setError(problem instanceof Error ? problem.message : "분석 결과를 확인할 수 없어요."); }
+  }
+
+  function startPendingGoals(children: State["children"], childId = children[0]?.id, patch: Partial<State> = {}) {
     if (!childId) return;
     const draft = serverDrafts[childId];
     go("goal", {
-      children, childCount: children.length,
+      ...patch, children, childCount: children.length,
       planOptions: { ...initialState.planOptions, childId },
       goal: draft ? { ...initialState.goal, name: draft.goal.goalName, amount: draft.goal.targetAmountKrw, months: draft.goal.durationMonths }
         : { ...initialState.goal },
@@ -508,29 +541,28 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
       setError("");
       try {
         setServerDashboard(await financeApi(serverFamily.guardianId, serverFamily.familyId).dashboard());
-        startPendingGoals(pendingChildren, childId);
+        startPendingGoals(pendingChildren, childId, await serverAnalysisPatch());
       } catch (problem) {
         setError(problem instanceof Error ? problem.message : "가구 잔여 예산을 확인할 수 없어요.");
       }
       return;
     }
     if (!childId) {
-      go("child", { children: [], child: { name: "", birth: "", saved: false },
-        goal: { ...initialState.goal }, planDesign: currentDesign(initialState) });
+      await addServerChildren();
       return;
     }
     if (!serverFamily) return;
     setError("");
     try {
       const api = financeApi(serverFamily.guardianId, serverFamily.familyId);
-      const [{ items }, dashboard] = await Promise.all([api.children(), api.dashboard()]);
+      const [{ items }, dashboard, patch] = await Promise.all([api.children(), api.dashboard(), serverAnalysisPatch()]);
       const children = items.map((child) => ({ id: child.childId, name: child.displayName, birth: child.birthDate }));
       serverRegistered.current = children;
       serverChildIds.current = new Set(children.map((child) => child.id));
       setServerDashboard(dashboard);
       if (dashboard.children.some((child) => child.childId === childId && child.goal !== null)) {
         setServerDetail(childId);
-        go("dashboard");
+        go("dashboard", patch);
         return;
       }
       const eligible = childrenWithoutActiveGoal(items, dashboard);
@@ -540,7 +572,7 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
       }
       const draft = serverDrafts[childId];
       go("goal", {
-        children: eligible.map((child) => ({ id: child.childId, name: child.displayName, birth: child.birthDate })),
+        ...patch, children: eligible.map((child) => ({ id: child.childId, name: child.displayName, birth: child.birthDate })),
         planOptions: { ...initialState.planOptions, childId },
         goal: draft ? { ...initialState.goal, name: draft.goal.goalName, amount: draft.goal.targetAmountKrw, months: draft.goal.durationMonths }
           : { ...initialState.goal },
@@ -549,6 +581,13 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "자녀의 목표 상태를 확인할 수 없어요.");
     }
+  }
+
+  async function validateServerChildNames(children: State["children"]) {
+    if (!serverFamily) return;
+    const { items } = await financeApi(serverFamily.guardianId, serverFamily.familyId).children();
+    const duplicate = duplicateChildName(children, items.map(child => ({ id: child.childId, name: child.displayName, birth: child.birthDate })));
+    if (duplicate) throw new Error(`‘${duplicate}’ 이름은 이미 등록되어 있어요. 다른 이름이나 별명을 입력해 주세요.`);
   }
 
   async function saveServerGoal() {
@@ -564,6 +603,7 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
     setServerSaving(true);
     setError("");
     try {
+      if (!existing && !serverChildIds.current.has(serverTarget.id)) await validateServerChildNames([serverTarget]);
       if (serverChildIds.current.has(serverTarget.id)) {
         const dashboard = await api.dashboard();
         setServerDashboard(dashboard);
@@ -610,9 +650,22 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
       setServerSaving(false);
     }
   }
-  const resetDemoSession = () => {
+  const resetDemoSession = async () => {
     if (savingRef.current || saving || serverSaving || serverPlanBusy) return;
-    if (!serverFamily) {
+    if (serverFamily) {
+      savingRef.current = true;
+      setServerSaving(true);
+      setError("");
+      try {
+        await financeApi(serverFamily.guardianId, serverFamily.familyId).resetDemo();
+      } catch (problem) {
+        setError(problem instanceof Error ? problem.message : "시연 데이터를 초기화하지 못했어요. 다시 시도해 주세요.");
+        return;
+      } finally {
+        savingRef.current = false;
+        setServerSaving(false);
+      }
+    } else {
       try {
         // Reset this demo only; keep separately authored capsule records.
         const reset = resetLocalDemoSession(s);
@@ -622,8 +675,7 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
         return;
       }
     }
-    // Remount the whole session, including every child component and ref.
-    // No server writes and no clearing of the live capsule storage.
+    // Remount only after the server reset has committed successfully.
     onReset();
     window.scrollTo(0, 0);
   };
@@ -804,15 +856,21 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
         {!serverFamily && ["start", "assets"].includes(screen) && <Registration {...props} />}
         {serverFamily && screen === "child-count" && <ChildCount {...props} />}
         {serverFamily && screen === "child" && (
-          <ChildInformation {...props} onContinue={(children) => {
+          <ChildInformation {...props} validateNames={validateServerChildNames} onLater={(children) => {
             setPendingChildren(children);
+            setGoalReminderPending(true);
             go("home", { children, childCount: children.length });
-            setPromptOpen(true);
+          }} onContinue={(children) => {
+            setPendingChildren(children);
+            startPendingGoals(children);
           }} />
         )}
         {serverFamily && screen === "goal" && (
           <>
-            <GoalEntry {...props} serverSaving={serverSaving} proceed={() => void saveServerGoal()}
+            <GoalEntry {...props} serverSaving={serverSaving} onLater={() => {
+              setGoalReminderPending(true);
+              go("home");
+            }} proceed={() => void saveServerGoal()}
               serverBudget={serverDraft ? { committed: serverDraft.budget.householdMonthlyContributionKrw,
                 remaining: serverDraft.budget.remainingKrw } : serverDashboard
                   ? { committed: serverDashboard.householdMonthlyContributionKrw, remaining: serverDashboard.remainingKrw }
@@ -930,7 +988,7 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
               <br />
               선호도에 맞는 포트폴리오를 추천해드려요.
               <br />
-              나중에 홈의 자녀별 카드에서 다시 시작할 수 있어요.
+              나중에 홈의 ‘이번 달 할 일’에서 다시 시작할 수 있어요.
             </p>
             <Button
               onClick={() => {
