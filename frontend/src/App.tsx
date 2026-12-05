@@ -19,6 +19,7 @@ import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import { ChildCount } from "./FamilyRegistration";
 import Home from "./Home";
+import { Capsule, WonServiceGuide } from "./WonServices";
 import PlanFlow from "./PlanFlow";
 import InitialDraftRecommendation, { type ServerPlanStage } from "./InitialDraftRecommendation";
 import ServerProductCatalog from "./ServerProductCatalog";
@@ -69,6 +70,8 @@ const titles: Record<Screen, string> = {
   approval: "계획 한눈에 보기",
   dashboard: "내 계획 한눈에 보기",
   complete: "모의 저장 결과",
+  "won-service": "우리WON과 준비하기",
+  capsule: "금융 타임캡슐",
 };
 
 const registrationStep: Partial<Record<Screen, number>> = {
@@ -265,6 +268,8 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
       portfolio: "survey-result",
       products: "portfolio",
       approval: "products",
+      "won-service": "home",
+      capsule: "home",
     };
     if (["dashboard", "complete"].includes(screen)) {
       update({ screen: "home" });
@@ -739,6 +744,8 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
           </Notice>
         )}
         {screen === "home" && !serverFamily && <Home {...props} />}
+        {screen === "won-service" && <WonServiceGuide {...props} />}
+        {screen === "capsule" && <Capsule {...props} />}
         {serverFamily && (screen === "home" || screen === "dashboard") && (
           <ServerDashboard openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal} pendingChildren={pendingChildren}
