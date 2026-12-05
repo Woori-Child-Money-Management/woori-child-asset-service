@@ -132,11 +132,11 @@ const analysisGatedScreens: Screen[] = [
   "approval",
   "dashboard",
 ];
-export default function App({ serverFamily, startAtHome = false, startAtRegistration = false }: {
-  serverFamily?: ServerFamily; startAtHome?: boolean; startAtRegistration?: boolean;
+export default function App({ serverFamily, startAtHome = false, startAtRegistration = false, startAtInvitation = false }: {
+  serverFamily?: ServerFamily; startAtHome?: boolean; startAtRegistration?: boolean; startAtInvitation?: boolean;
 }) {
   const [s, setS] = useState<State>(() => serverFamily
-    ? { ...structuredClone(initialState), screen: startAtHome ? "home" : startAtRegistration ? "start" : "splash" }
+    ? { ...structuredClone(initialState), screen: startAtInvitation ? "invite" : startAtHome ? "home" : startAtRegistration ? "start" : "splash" }
     : loadState());
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -154,7 +154,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const [serverPlanBusy, setServerPlanBusy] = useState(false);
   const [serverPlanStage, setServerPlanStage] = useState<ServerPlanStage>("portfolio");
   const [serverSaving, setServerSaving] = useState(false);
-  const [serverJoining, setServerJoining] = useState(false);
+  const [serverJoining, setServerJoining] = useState(startAtInvitation);
   const [serverFreshAnalysis, setServerFreshAnalysis] = useState(false);
   const [serverSurvey, setServerSurvey] = useState<{ signature: string; profile: InvestmentProfile }>();
   const serverChildIds = useRef(new Set<string>());

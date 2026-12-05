@@ -4,6 +4,8 @@ import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,9 +33,12 @@ class FamilyController {
     private final FamilyService families;
     private final InvitationService invitations;
 
-    FamilyController(FamilyService families, InvitationService invitations) {
+    private final boolean localDemo;
+
+    FamilyController(FamilyService families, InvitationService invitations, Environment environment) {
         this.families = families;
         this.invitations = invitations;
+        this.localDemo = environment.acceptsProfiles(Profiles.of("local"));
     }
 
     @PostMapping("/api/v1/families")
@@ -50,7 +55,7 @@ class FamilyController {
     @PostMapping("/api/v1/families/{familyId}/invitations")
     ResponseEntity<ApiResponse<InviteResponse>> invite(Principal principal, @PathVariable UUID familyId,
                                                        @RequestBody InviteRequest request) {
-        var body = invitations.invite(CurrentGuardian.require(principal), familyId, request.inviteeEmail());
+        var body = invitations.invite(CurrentGuardian.require(principal), familyId, request.inviteeEmail(), localDemo);
         return ResponseEntity.status(HttpStatus.CREATED).header("Cache-Control", "no-store").body(ApiResponse.of(body));
     }
 

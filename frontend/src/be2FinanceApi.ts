@@ -41,6 +41,13 @@ type ReviewTransaction = {
 };
 export type Transactions = { items: ReviewTransaction[]; nextCursor: string | null };
 export type RegisteredChild = { childId: string; displayName: string; birthDate: string };
+export type ServerIssuedInvitation = {
+  invitationId: string;
+  inviteToken: string;
+  expiresAt: string;
+  demoInviteeGuardianId?: string;
+};
+
 export type ServerFamily = { guardianId: string; familyId: string };
 export type GuardianRelationship = "MOTHER" | "FATHER";
 export type ServerFamilyDetail = {
@@ -229,7 +236,7 @@ export function financeApi(guardianId: string, familyId: string) {
     family: (signal?: AbortSignal) => request<ServerFamilyDetail>(familyPath, { signal }),
     saveRelationship: (relationship: GuardianRelationship) =>
       request<ServerFamilyDetail>(familyPath + "/members/me/relationship", { method: "PUT", body: { relationship } }),
-    invite: (inviteeEmail: string) => request<{ invitationId: string; inviteToken: string; expiresAt: string }>(
+    invite: (inviteeEmail: string) => request<ServerIssuedInvitation>(
       familyPath + "/invitations", { body: { inviteeEmail } }),
     acceptInvitation: (token: string) => request<{ familyId: string }>("/api/v1/family-invitations/accept", { body: { token } }),
     receivedInvitations: (signal?: AbortSignal) =>

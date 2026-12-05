@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, ConsentGroup, ConsentRow, Notice, SignupField } from "./components";
-import { financeApi, type DiscoveredInstitution, type InstitutionGroup, type ServerConnection, type GuardianRelationship, type ServerFamily, type ServerFamilyDetail } from "./be2FinanceApi";
+import { financeApi, type DiscoveredInstitution, type InstitutionGroup, type ServerConnection, type GuardianRelationship, type ServerFamily, type ServerFamilyDetail, type ServerIssuedInvitation } from "./be2FinanceApi";
 import type { FlowProps } from "./Registration";
 import { saveConsentSelection } from "./server-consents";
 
 type Props = FlowProps & { family: ServerFamily; joinInvitation?: boolean };
 type Api = ReturnType<typeof financeApi>;
 const message = (error: unknown) => error instanceof Error ? error.message : "서버 정보를 확인할 수 없어요.";
+
+function invitationLink(invitation: ServerIssuedInvitation, familyId: string) {
+  const query = new URLSearchParams({ be2: "live", invite: invitation.inviteToken, family: familyId });
+  if (invitation.demoInviteeGuardianId) query.set("guardian", invitation.demoInviteeGuardianId);
+  return `${window.location.origin}${window.location.pathname}?${query}`;
+}
 
 function openJoinedFamily(guardianId: string, familyId: string) {
   const query = new URLSearchParams({ be2: "live", guardian: guardianId, family: familyId, joined: "1" });
@@ -100,7 +106,7 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   const [error, setError] = useState("");
   const [relationshipDraft, setRelationshipDraft] = useState<GuardianRelationship>();
   const [email, setEmail] = useState("");
-  const [invitation, setInvitation] = useState<{ inviteToken: string; expiresAt: string }>();
+  const [invitation, setInvitation] = useState<ServerIssuedInvitation>();
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -195,7 +201,7 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
           {invitation && <>
             <label className="invite-link">
               <span>초대 링크</span>
-              <input readOnly value={`${window.location.origin}/?be2=live&invite=${encodeURIComponent(invitation.inviteToken)}`}
+              <input readOnly value={invitationLink(invitation, family.familyId)}
                 onFocus={(event) => event.currentTarget.select()} />
             </label>
             <p className="signup-note">만료 {new Date(invitation.expiresAt).toLocaleString("ko-KR")}</p>
