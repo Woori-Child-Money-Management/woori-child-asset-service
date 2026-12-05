@@ -3814,3 +3814,224 @@
   line-height: 1.6;
   color: var(--color-muted);
 }
+
+/* ───────── 홈 재구성 (시안 A · 2026-12) ───────── */
+:root .home-goal {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+:root .app-shell .home-goal-eyebrow {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 400;
+  color: color-mix(in srgb, var(--color-on-primary) 85%, transparent);
+}
+:root .home-goal h1.home-goal-title {
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+:root .home-goal-bar {
+  margin-top: 20px;
+  height: 12px;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--color-on-primary) 25%, transparent);
+  overflow: hidden;
+}
+:root .home-goal-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-on-primary);
+}
+:root .home-goal-ends {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--color-on-primary) 85%, transparent);
+}
+:root .home-todos-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-right: 4px;
+}
+:root .home-todos-head h2 {
+  font-size: 19px;
+}
+:root .home-todos-head > span {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .home-todo-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+}
+:root .app-shell .home-todo > span:not(.home-todo-icon) {
+  flex: 1;
+}
+:root .app-shell .home-card-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .home-services {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-small);
+}
+:root .app-shell .home-service {
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 18px;
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+:root .home-service svg,
+:root .home-capsule > svg:first-child {
+  color: var(--color-primary);
+}
+:root .app-shell .home-capsule {
+  width: 100%;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: left;
+}
+:root .home-capsule > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+:root .home-capsule strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .home-capsule small {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .home-capsule > svg:last-child {
+  color: var(--color-muted);
+}
+
+/* 우리WON과 준비하기 안내 · 금융 타임캡슐 */
+:root .won-service-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 12px 0 20px;
+}
+:root .app-shell .won-service-tabs button {
+  min-height: 44px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .app-shell .won-service-tabs button.active {
+  border-color: var(--color-primary);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .won-detail-sub {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .app-shell .won-detail-title {
+  margin: 0 0 20px;
+  font-size: var(--text-page);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+:root .app-shell .won-detail-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+:root .won-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+:root .won-steps li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+:root .won-step-number {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .app-shell .won-detail-description {
+  margin: -8px 0 20px;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+:root .capsule-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .app-shell .capsule-field textarea {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  line-height: 1.6;
+  resize: vertical;
+  box-sizing: border-box;
+}
+:root .capsule-field small {
+  align-self: flex-end;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
