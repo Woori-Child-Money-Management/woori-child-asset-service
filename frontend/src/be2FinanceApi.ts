@@ -220,6 +220,10 @@ export function financeApi(guardianId: string, familyId: string) {
     invite: (inviteeEmail: string) => request<{ invitationId: string; inviteToken: string; expiresAt: string }>(
       familyPath + "/invitations", { body: { inviteeEmail } }),
     acceptInvitation: (token: string) => request<{ familyId: string }>("/api/v1/family-invitations/accept", { body: { token } }),
+    receivedInvitations: (signal?: AbortSignal) =>
+      request<{ invitationId: string; expiresAt: string }[]>("/api/v1/family-invitations/received", { signal }),
+    acceptReceivedInvitation: (invitationId: string) =>
+      request<{ familyId: string }>(`/api/v1/family-invitations/${encodeURIComponent(invitationId)}/accept`, { body: {} }),
     consents: (signal?: AbortSignal) => request<{ items: ServerConsent[] }>(familyPath + "/finance-consents/me", { signal }),
     connections: (signal?: AbortSignal) => request<{ items: ServerConnection[] }>("/api/v1/finance-connections/me", { signal }),
     registerConsent: (body: { consentType: ServerConsent["consentType"]; policyVersion: string;

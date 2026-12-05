@@ -32,6 +32,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
   const [period, setPeriod] = useState<"BASELINE" | "FOLLOW_UP">("BASELINE");
   const [canConfirm, setCanConfirm] = useState(false);
+  const [connectedGuardianCount, setConnectedGuardianCount] = useState<number>();
   const [confirmed, setConfirmed] = useState<ConfirmedAnalysis | null>(null);
   const [draft, setDraft] = useState<AnalysisDraft | null>(null);
   const [choices, setChoices] = useState<Record<string, Selection["action"]>>({});
@@ -51,6 +52,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
         if (!controller.signal.aborted) {
           setConfirmed(analysis);
           setCanConfirm(family.myRole === "OWNER");
+          setConnectedGuardianCount(family.members.filter((member) => member.membershipStatus === "ACTIVE").length);
         }
       })
       .catch((reason: unknown) => { if (!controller.signal.aborted) setError(message(reason)); })
@@ -130,6 +132,12 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   return (
     <>
       <h1 className="analysis-title">우리 가족이<br />매달 모을 수 있는 돈은</h1>
+      {!draft && connectedGuardianCount !== undefined && (
+        <section className="analysis-card" aria-label="가족 연결 현황">
+          <strong>가족에 연결된 보호자 {connectedGuardianCount}명</strong>
+          <p>실제 분석 범위는 각 보호자의 마이데이터 수집·분석 및 가족 공유 동의에 따라 달라져요.</p>
+        </section>
+      )}
       <BigNumber size="hero"
         value={confirmed ? (confirmed.monthlyAvailableKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : "—"}
         unit="만 원 / 월" />

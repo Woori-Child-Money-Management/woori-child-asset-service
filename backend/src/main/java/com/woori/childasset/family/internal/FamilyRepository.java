@@ -178,6 +178,24 @@ class FamilyRepository {
                 .optional();
     }
 
+    Optional<InvitationRow> findInvitationById(UUID invitationId, boolean forUpdate) {
+        return jdbc.sql("""
+                        SELECT id, family_id, invitee_user_id, status, expires_at
+                        FROM family_invitations WHERE id = ?
+                        """ + (forUpdate ? " FOR UPDATE" : ""))
+                .param(invitationId.toString()).query(FamilyRepository::invitation).optional();
+    }
+
+    List<InvitationRow> pendingInvitationsFor(UUID inviteeId, Instant now) {
+        return jdbc.sql("""
+                        SELECT id, family_id, invitee_user_id, status, expires_at
+                        FROM family_invitations
+                        WHERE invitee_user_id = ? AND status = 'PENDING' AND expires_at > ?
+                        ORDER BY created_at DESC, id DESC
+                        """)
+                .params(inviteeId.toString(), toDb(now)).query(FamilyRepository::invitation).list();
+    }
+
     Optional<InvitationRow> latestPendingInvitation(UUID familyId) {
         return jdbc.sql("""
                         SELECT id, family_id, invitee_user_id, status, expires_at

@@ -23,7 +23,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {liveRequested
       ? guardianId && familyId
-        ? <App startAtHome={query.get("be4") === "home"}
+        ? <App startAtHome={query.get("be4") === "home"} startAtRegistration={query.get("joined") === "1"}
             serverFamily={{ guardianId: query.get("guardian") || guardianId, familyId: query.get("family") || familyId }} />
         : <main className="main"><p>서버 분석을 보려면 로컬 시연 보호자와 가족 ID를 설정해 주세요.</p></main>
       : <App />}

@@ -8,6 +8,60 @@ type Props = FlowProps & { family: ServerFamily; joinInvitation?: boolean };
 type Api = ReturnType<typeof financeApi>;
 const message = (error: unknown) => error instanceof Error ? error.message : "서버 정보를 확인할 수 없어요.";
 
+function openJoinedFamily(guardianId: string, familyId: string) {
+  const query = new URLSearchParams({ be2: "live", guardian: guardianId, family: familyId, joined: "1" });
+  window.location.assign(`${window.location.pathname}?${query}`);
+}
+
+export function ReceivedFamilyInvitations({ family }: { family: ServerFamily }) {
+  const { guardianId, familyId } = family;
+  const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
+  const [invitations, setInvitations] = useState<Awaited<ReturnType<Api["receivedInvitations"]>>>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const received = await api.receivedInvitations(controller.signal);
+        if (!controller.signal.aborted) setInvitations(received);
+      } catch {
+        // Retry on the next poll when the server is temporarily unavailable.
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(() => void refresh(), 3000);
+      }
+    }
+    void refresh();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [api]);
+
+  async function accept(invitationId: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const joined = await api.acceptReceivedInvitation(invitationId);
+      openJoinedFamily(guardianId, joined.familyId);
+    } catch (reason) {
+      setError(message(reason));
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <div aria-live="polite" style={{ display: "contents" }}>
+      {invitations.map(({ invitationId, expiresAt }) => (
+        <section className="invite-response" key={invitationId}>
+          <strong>가족 초대가 도착했어요.</strong>
+          <p>만료 {new Date(expiresAt).toLocaleString("ko-KR")}</p>
+          <Button disabled={busy} onClick={() => void accept(invitationId)}>수락하기</Button>
+        </section>
+      ))}
+    </div>
+    {error && <Notice warning>{error}</Notice>}
+  </>;
+}
+
 export default function ServerOnboarding(props: Props) {
   const api = useMemo(() => financeApi(props.family.guardianId, props.family.familyId),
     [props.family.guardianId, props.family.familyId]);
@@ -16,7 +70,7 @@ export default function ServerOnboarding(props: Props) {
   return <ServerFamilyStep key={props.s.screen} {...props} api={api} />;
 }
 
-function ServerInvitationAccept({ api, footer }: Props & { api: Api }) {
+function ServerInvitationAccept({ api, footer, family }: Props & { api: Api }) {
   const [token, setToken] = useState(() => new URLSearchParams(window.location.search).get("invite") ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -25,8 +79,7 @@ function ServerInvitationAccept({ api, footer }: Props & { api: Api }) {
     setBusy(true); setError("");
     try {
       const result = await api.acceptInvitation(token.trim());
-      const query = new URLSearchParams({ be2: "live", family: result.familyId });
-      window.location.assign(`${window.location.pathname}?${query}`);
+      openJoinedFamily(family.guardianId, result.familyId);
     } catch (reason) { setError(message(reason)); setBusy(false); }
   }
   return <>
@@ -52,11 +105,24 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    api.family(controller.signal).then((value) => {
-      if (!controller.signal.aborted) { setDetail(value); setError(""); }
-    }).catch((reason: unknown) => { if (!controller.signal.aborted) setError(message(reason)); });
-    return () => controller.abort();
-  }, [api, retry]);
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh(initial: boolean) {
+      let waitingForPartner = s.screen === "invite";
+      try {
+        const value = await api.family(controller.signal);
+        if (controller.signal.aborted) return;
+        setDetail(value);
+        if (initial) setError("");
+        waitingForPartner &&= !value.members.some((member) => member.guardianId !== family.guardianId);
+      } catch (reason) {
+        if (!controller.signal.aborted && initial) setError(message(reason));
+      } finally {
+        if (waitingForPartner && !controller.signal.aborted) timer = setTimeout(() => void refresh(false), 3000);
+      }
+    }
+    void refresh(true);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [api, family.guardianId, retry, s.screen]);
   const me = detail?.members.find((member) => member.guardianId === family.guardianId);
   const partner = detail?.members.find((member) => member.guardianId !== family.guardianId);
   const relationship = relationshipDraft ?? me?.relationship;
@@ -77,7 +143,11 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   async function invite() {
     if (busy || !email.trim()) return;
     setBusy(true); setError("");
-    try { setInvitation(await api.invite(email.trim())); }
+    try {
+      const issued = await api.invite(email.trim());
+      setInvitation(issued);
+      setRetry((value) => value + 1);
+    }
     catch (reason) { setError(message(reason)); }
     finally { setBusy(false); }
   }
@@ -108,8 +178,12 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     {s.screen === "invite" && detail && <>
       <section className="invite-code-card" aria-label="배우자 초대 정보">
         <span className="invite-code-label">가족 초대 링크</span>
-        <p className="invite-code-value">{partner ? "가족이 되었어요" : invitation || detail.pendingInvitation?.status === "PENDING"
-          ? "초대 수락을 기다리고 있어요" : "아직 초대하지 않았어요"}</p>
+        <p className="invite-code-value invite-status-message" role="status">{partner
+          ? detail.myRole === "OWNER"
+            ? "배우자가 초대를 수락했어요. 가족 연결이 완료됐어요."
+            : "초대를 수락했어요. 가족에 참여했어요."
+          : detail.pendingInvitation?.status === "PENDING"
+            ? "초대 수락을 기다리고 있어요" : "아직 초대하지 않았어요"}</p>
         {!partner && <>
           <SignupField label="초대할 보호자의 시연 계정 이메일" value={email} type="email"
             onChange={(event) => setEmail(event.target.value)} placeholder="등록된 시연 계정 이메일" />

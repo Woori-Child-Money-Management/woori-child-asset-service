@@ -76,6 +76,9 @@ G05 최초 확정은 모임장 전용 `CONFIGURE_INITIAL_PLAN`을 사용한다. 
 
 요청 `{ "token": "…" }`
 
+- `GET /api/v1/family-invitations/received`는 현재 보호자에게 온 미만료 `PENDING` 초대의 ID, 상태, 만료 시각을 반환한다.
+- `POST /api/v1/family-invitations/{invitationId}/accept`는 받은 초대를 ID로 수락한다. 링크 수락과 동일한 대상자·만료·가족 상태·정원 검사를 적용한다.
+
 1. `token_hash`로 초대를 찾는다.
 2. 대상 가족 행을 잠그고, 이어서 요청자 `users` 행을 잠근다. 초대/소속을 현재 읽기로 재조회한다.
 3. 다음 중 하나라도 해당하면 `422 INVITATION_INVALID`(제안)다.

@@ -37,6 +37,7 @@ public class SecurityConfig {
     static final String[] BE1_PATHS = {
             "/api/v1/families", "/api/v1/families/*", "/api/v1/families/*/invitations",
             "/api/v1/families/*/members/me", "/api/v1/family-invitations/accept",
+            "/api/v1/family-invitations/received", "/api/v1/family-invitations/*/accept",
             "/api/v1/families/*/finance-consents", "/api/v1/families/*/finance-consents/me",
             "/api/v1/families/*/finance-consents/*/revoke", "/api/v1/finance-connections/me"
     };

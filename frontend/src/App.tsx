@@ -22,7 +22,7 @@ import Home from "./Home";
 import PlanFlow from "./PlanFlow";
 import InitialDraftRecommendation, { type ServerPlanStage } from "./InitialDraftRecommendation";
 import ServerProductCatalog from "./ServerProductCatalog";
-import ServerOnboarding from "./ServerOnboarding";
+import ServerOnboarding, { ReceivedFamilyInvitations } from "./ServerOnboarding";
 import { childrenWithoutActiveGoal } from "./server-goals";
 import { surveyProfileInput } from "./server-survey";
 import ReplanFlow from "./ReplanFlow";
@@ -132,9 +132,11 @@ const analysisGatedScreens: Screen[] = [
   "approval",
   "dashboard",
 ];
-export default function App({ serverFamily, startAtHome = false }: { serverFamily?: ServerFamily; startAtHome?: boolean }) {
+export default function App({ serverFamily, startAtHome = false, startAtRegistration = false }: {
+  serverFamily?: ServerFamily; startAtHome?: boolean; startAtRegistration?: boolean;
+}) {
   const [s, setS] = useState<State>(() => serverFamily
-    ? { ...structuredClone(initialState), screen: startAtHome ? "home" : "splash" }
+    ? { ...structuredClone(initialState), screen: startAtHome ? "home" : startAtRegistration ? "start" : "splash" }
     : loadState());
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -653,6 +655,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
           </ul>
         </div>
         <div className="splash-actions">
+          {serverFamily && <ReceivedFamilyInvitations family={serverFamily} />}
           <Button onClick={startPlan}>우리 아이 계획 시작하기</Button>
           <Button variant="secondary" onClick={joinByInvite}>
             초대 코드로 참여하기
