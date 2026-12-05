@@ -22,15 +22,17 @@ const unavailableMessages = {
 };
 const classification = { INCLUDED: "포함", EXCLUDED: "제외", REVIEW_REQUIRED: "검토 필요" };
 
-export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary, onContinue }: {
+export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary, onContinue, followUpDraftId, onFollowUpConfirmed }: {
   guardianId: string;
   familyId: string;
   footer: FlowProps["footer"];
   renderSummary: (confirmed: ConfirmedAnalysis) => ReactNode;
+  followUpDraftId?: string;
+  onFollowUpConfirmed?: (analysisId: string) => void;
   onContinue?: (confirmed: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void;
 }) {
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
-  const [period, setPeriod] = useState<"BASELINE" | "FOLLOW_UP">("BASELINE");
+  const [period, setPeriod] = useState<"BASELINE" | "FOLLOW_UP">(followUpDraftId ? "FOLLOW_UP" : "BASELINE");
   const [canConfirm, setCanConfirm] = useState(false);
   const [connectedGuardianCount, setConnectedGuardianCount] = useState<number>();
   const [confirmed, setConfirmed] = useState<ConfirmedAnalysis | null>(null);
@@ -48,11 +50,15 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     active.current = true;
     const controller = new AbortController();
     Promise.all([api.latest(controller.signal), api.family(controller.signal)])
-      .then(([{ analysis }, family]) => {
+      .then(async ([{ analysis }, family]) => {
         if (!controller.signal.aborted) {
           setConfirmed(analysis);
           setCanConfirm(family.myRole === "OWNER");
           setConnectedGuardianCount(family.members.filter((member) => member.membershipStatus === "ACTIVE").length);
+          if (followUpDraftId) {
+            const pending = await api.readAnalysisDraft(followUpDraftId, controller.signal);
+            if (!controller.signal.aborted) setDraft(pending);
+          }
         }
       })
       .catch((reason: unknown) => { if (!controller.signal.aborted) setError(message(reason)); })
@@ -61,7 +67,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
       active.current = false;
       controller.abort();
     };
-  }, [api]);
+  }, [api, followUpDraftId]);
 
   async function execute(operation: () => Promise<void>) {
     setBusy(true);
@@ -127,6 +133,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     if (!active.current) return;
     setConfirmed(result);
     replaceDraft(null);
+    if (draft.analysisId === followUpDraftId) onFollowUpConfirmed?.(result.analysisId);
   }
 
   return (

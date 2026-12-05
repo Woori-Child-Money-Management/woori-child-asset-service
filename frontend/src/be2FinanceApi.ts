@@ -165,13 +165,18 @@ export type DashboardChild = {
   forecast: { expectedAmountKrw: number | null; shortfallKrw: number | null } | null;
 };
 export type DashboardSummary = {
-  financeSummary: { monthlyAvailableKrw: number };
+  financeSummary: { analysisId: string; analysisMonths: string[]; monthlyAvailableKrw: number };
   householdMonthlyContributionKrw: number;
   remainingKrw: number;
   overBudget: boolean;
   children: DashboardChild[];
   activeReviewEvent: { eventId: string; status: string; direction: "INCREASE" | "DECREASE"; detectedMonth: string } | null;
 };
+export type FollowUpDemoResult =
+  | { status: "COMPLETED"; analysisId: string; eventId: string | null }
+  | { status: "REVIEW_REQUIRED"; analysisId: string }
+  | { status: "UNAVAILABLE"; reasonCode: Unavailable["reasonCode"] | "INCOMPLETE_PERIOD" };
+
 export type DashboardDetail = DashboardChild & {
   items: { productId: string; productName: string; providerName: string; assetClass: ProductAssetClass; monthlyAmountKrw: number;
     allocationPercent: number; termMonths: number | null }[];
@@ -193,7 +198,7 @@ export function financeApi(guardianId: string, familyId: string) {
     body?: object;
     key?: string;
     signal?: AbortSignal;
-    method?: "PATCH" | "DELETE" | "PUT";
+    method?: "POST" | "PATCH" | "DELETE" | "PUT";
   } = {}): Promise<T> {
     const headers = new Headers({ "X-Demo-Guardian-Id": guardianId });
     if (params.body) headers.set("Content-Type", "application/json");
@@ -271,6 +276,10 @@ export function financeApi(guardianId: string, familyId: string) {
     confirmDraft: (draft: GoalDraft, simulationId: string, key: string) => request<AppliedInitialPlan>(
       `${familyPath}/initial-plans/${encodeURIComponent(draft.compositionRef)}/confirmations`,
       { body: { simulationId, expectedDraftVersion: draft.draftVersion }, key }),
+    runFollowUpDemo: (key: string, signal?: AbortSignal) => request<FollowUpDemoResult>(
+      familyPath + "/demo-finance-analyses?mode=be4-follow-up", { method: "POST", key, signal }),
+    readAnalysisDraft: (id: string, signal?: AbortSignal) => request<AnalysisDraft>(
+      `${analysisPath}/${encodeURIComponent(id)}`, { signal }),
     startPeriod: (key: string, period: "BASELINE" | "FOLLOW_UP") => request<AnalysisDraft | Unavailable>(familyPath + "/demo-finance-analyses", { body: { period }, key }),
     start: (key: string) => request<AnalysisDraft | Unavailable>(analysisPath, { body: {}, key }),
     transactions: (id: string, group: string, cursor?: string | null) => request<Transactions>(

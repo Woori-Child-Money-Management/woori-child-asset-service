@@ -13,7 +13,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.util.Map;
 
 /** Keep domain failures in the BE4 API instead of forwarding to the protected /error route. */
-@RestControllerAdvice(assignableTypes=ReviewController.class)
+@RestControllerAdvice(assignableTypes = {ReviewController.class, LocalFollowUpDemoController.class})
 public class ReviewApiErrors {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<?> status(ResponseStatusException e,HttpServletRequest request){

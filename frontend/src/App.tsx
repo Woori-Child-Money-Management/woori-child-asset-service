@@ -150,6 +150,8 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
   const [serverReviewStage, setServerReviewStage] = useState<ServerReviewStage>("surplus-proposal");
   const [serverReviewEvent, setServerReviewEvent] = useState<string>();
+  const [followUpDraftId, setFollowUpDraftId] = useState<string>();
+  const [followUpConfirmedId, setFollowUpConfirmedId] = useState<string>();
   const [serverDetail, setServerDetail] = useState<string>();
   const [serverPlanBusy, setServerPlanBusy] = useState(false);
   const [serverPlanStage, setServerPlanStage] = useState<ServerPlanStage>("portfolio");
@@ -735,7 +737,9 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         {serverFamily && (screen === "home" || screen === "dashboard") && (
           <ServerDashboard openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal} pendingChildren={pendingChildren}
-            openAnalysis={() => go("household-analysis")}
+            followUpConfirmedId={followUpConfirmedId}
+            openFollowUpDraft={(id) => { setFollowUpDraftId(id); go("household-analysis"); }}
+            openAnalysis={() => { setFollowUpDraftId(undefined); go("household-analysis"); }}
             back={() => go("home")} />
         )}
         {serverFamily && screen === "products" &&
@@ -744,6 +748,12 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           onResultContinue={serverFamily ? () => void saveServerSurvey() : undefined}
           savingResult={serverFamily ? serverSaving : undefined} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily}
+          followUpDraftId={followUpDraftId}
+          onFollowUpConfirmed={(id) => {
+            setFollowUpDraftId(undefined);
+            setFollowUpConfirmedId(id);
+            go("home");
+          }}
           onServerContinue={serverFamily ? openServerGoal : undefined} />}
         {serverFamily && screen === "surplus-proposal" && serverReviewEvent && (
           <ServerReviewFlow key={serverReviewEvent} family={serverFamily} eventId={serverReviewEvent} footer={footer}

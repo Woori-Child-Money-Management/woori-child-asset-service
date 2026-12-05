@@ -1,13 +1,26 @@
 import { HomeNews } from "./Home";
 import { investmentTypes } from "./investment-policy";
 import { ServerPlanHistory } from "./ServerReviewFlow";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AiBanner, BigNumber, Button, Card, DonutChart, ForecastNotice, Icon, KeyValueRow, Notice, Pill, RatioBar, LegendItem, Tabs, TimelineBars } from "./components";
 import { financeApi, type DashboardChild, type DashboardDetail, type DashboardSummary, type ServerFamily, type GuardianRelationship, type RegisteredChild, type ServerFamilyDetail, type ServerConsent, type InvestmentProfile } from "./be2FinanceApi";
 import { money, type Child } from "./model";
 import type { FlowProps } from "./Registration";
+import "./be4-follow-up.css";
 
-export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back, footer, openReview, pendingChildren }: {
+const FOLLOW_UP_MONTH = "2026-03";
+const BASELINE_MONTHS = "2025-10,2025-11,2025-12";
+const FOLLOW_UP_MONTHS = "2026-01,2026-02,2026-03";
+
+const followUpUnavailable = {
+  NO_CONSENT: "마이데이터 수집·분석 동의가 필요해요.",
+  FETCH_FAILED: "1~3월 거래를 불러오지 못했어요. 다시 시도해 주세요.",
+  INCOMPLETE_DATA: "누락된 거래가 있어 후속 분석을 진행할 수 없어요.",
+  INSUFFICIENT_PERIOD: "1~3월의 분석 자료가 충분하지 않아요.",
+  INCOMPLETE_PERIOD: "2026년 1~3월 거래가 모두 준비된 가족으로 시도해 주세요.",
+};
+
+export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back, footer, openReview, pendingChildren, followUpConfirmedId, openFollowUpDraft }: {
   family: ServerFamily;
   pendingChildren: readonly Child[];
   openReview: (eventId: string) => void;
@@ -16,6 +29,8 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   openChild: (childId: string) => void;
   openGoal: (childId?: string) => void;
   openAnalysis: () => void;
+  followUpConfirmedId?: string;
+  openFollowUpDraft: (analysisId: string) => void;
   back: () => void;
 }) {
   const api = useMemo(() => financeApi(family.guardianId, family.familyId), [family.guardianId, family.familyId]);
@@ -28,6 +43,22 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   const [profile, setProfile] = useState<InvestmentProfile | null>(null);
   const [consents, setConsents] = useState<ServerConsent[]>();
   const [featuredPlan, setFeaturedPlan] = useState<DashboardDetail>();
+  const [followUpBusy, setFollowUpBusy] = useState(false);
+  const [followUpIssue, setFollowUpIssue] = useState("");
+  const [followUpDraftId, setFollowUpDraftId] = useState<string>();
+  const [submittedAnalysisId, setSubmittedAnalysisId] = useState<string>();
+  const [expiredFollowUpCheck, setExpiredFollowUpCheck] = useState<{ id: string; retry: number }>();
+  const [followUpRetry, retryFollowUp] = useState(0);
+  const followUpRequest = useRef<AbortController | null>(null);
+  const followUpKey = useRef<string | null>(null);
+  const waitingForAnalysis = submittedAnalysisId ?? followUpConfirmedId;
+  const activeEvent = result && "activeReviewEvent" in result ? result.activeReviewEvent : null;
+  const followUpEventId = activeEvent?.detectedMonth === FOLLOW_UP_MONTH ? activeEvent.eventId : undefined;
+  const followUpCheck = waitingForAnalysis && !followUpEventId
+    ? expiredFollowUpCheck?.id === waitingForAnalysis && expiredFollowUpCheck.retry === followUpRetry
+      ? "retry" : "waiting"
+    : "idle";
+
   const featuredId = result && "children" in result
     ? result.children.find((child) => child.planId && child.goal)?.childId : undefined;
 
@@ -64,6 +95,74 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
       });
     return () => controller.abort();
   }, [api, childId, version]);
+
+  useEffect(() => () => followUpRequest.current?.abort(), [api, childId]);
+
+  useEffect(() => {
+    if (!waitingForAnalysis || followUpEventId || childId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const check = { id: waitingForAnalysis, retry: followUpRetry };
+    let timer: number | undefined;
+    const deadline = window.setTimeout(() => {
+      controller.abort();
+      window.clearTimeout(timer);
+      setExpiredFollowUpCheck(check);
+    }, 40_000);
+
+    async function refresh() {
+      try {
+        const dashboard = await api.dashboard(signal);
+        if (signal.aborted) return;
+        setResult(dashboard);
+        if (dashboard.activeReviewEvent?.detectedMonth === FOLLOW_UP_MONTH) {
+          window.clearTimeout(deadline);
+        } else {
+          timer = window.setTimeout(() => void refresh(), 1_000);
+        }
+      } catch {
+        window.clearTimeout(deadline);
+        if (!signal.aborted) setExpiredFollowUpCheck(check);
+      }
+    }
+
+    void refresh();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      window.clearTimeout(deadline);
+    };
+  }, [api, childId, followUpEventId, followUpRetry, waitingForAnalysis]);
+
+  async function runFollowUp() {
+    if (followUpRequest.current && !followUpRequest.current.signal.aborted) return;
+    const controller = new AbortController();
+    followUpRequest.current = controller;
+    const key = followUpKey.current ??= crypto.randomUUID();
+    setFollowUpBusy(true);
+    setFollowUpIssue("");
+    try {
+      const response = await api.runFollowUpDemo(key, controller.signal);
+      if (controller.signal.aborted) return;
+      if (response.status === "REVIEW_REQUIRED") {
+        setFollowUpDraftId(response.analysisId);
+      } else if (response.status === "UNAVAILABLE") {
+        followUpKey.current = null;
+        setFollowUpIssue(followUpUnavailable[response.reasonCode]);
+      } else {
+        setSubmittedAnalysisId(response.analysisId);
+      }
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        setFollowUpIssue(failure instanceof Error ? failure.message : "후속 분석을 시작하지 못했어요.");
+      }
+    } finally {
+      if (followUpRequest.current === controller) {
+        followUpRequest.current = null;
+        if (!controller.signal.aborted) setFollowUpBusy(false);
+      }
+    }
+  }
 
   if (issue) return <Card><Notice warning>{issue}</Notice>
     <Button onClick={() => { setIssue(""); retry((value) => value + 1); }}>다시 조회하기</Button></Card>;
@@ -135,6 +234,11 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   }
   const featured = result.children.find((child) => child.planId && child.goal);
   const event = result.activeReviewEvent;
+  const analysisMonths = result.financeSummary.analysisMonths.join(",");
+  const atBaseline = analysisMonths === BASELINE_MONTHS;
+  const showFollowUp = import.meta.env.DEV && homeFamily?.myRole === "OWNER"
+    && (atBaseline || analysisMonths === FOLLOW_UP_MONTHS || Boolean(followUpEventId));
+  const canStartFollowUp = atBaseline && !event && !waitingForAnalysis && !followUpDraftId;
   const familyMembers = homeFamily?.members ?? [];
   const connected = consents?.some((consent) => consent.status === "ACTIVE" && consent.consentType === "MYDATA_CONNECTION");
   const investmentType = investmentTypes.find((type) => type.code === profile?.investmentType);
@@ -173,7 +277,19 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
               }}><Icon name="bell" size={20} /></button>
             </div>
           </div>
-          <div className="home-goal"><h1>{featured.displayName}의<br /><span className="home-goal-date">{koreanMonth(featured.goal.targetDate)}</span></h1></div>
+          <div className={showFollowUp ? "home-goal home-goal-with-follow-up" : "home-goal"}>
+            <h1>{featured.displayName}의<br /><span className="home-goal-date">{koreanMonth(featured.goal.targetDate)}</span></h1>
+            {showFollowUp && (
+              <button type="button" className="home-follow-up-button"
+                disabled={followUpBusy || (!followUpEventId && !canStartFollowUp)}
+                onClick={() => {
+                  if (followUpEventId) openReview(followUpEventId);
+                  else void runFollowUp();
+                }}>
+                {followUpBusy ? "분석 중…" : "3개월 후"}
+              </button>
+            )}
+          </div>
           <TimelineBars ratio={null} start="계획 시작" end={featured.goal.goalName} />
           <div className="home-progress">
             <span>적립 현황 미집계</span>
@@ -196,7 +312,23 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
             title={event.direction === "DECREASE" ? "최근 3개월, 월 가용금액이 줄었어요" : "월 가용금액이 늘었어요"}
             description={featured ? `${featured.displayName}의 월 납입 계획을 살펴볼까요?` : "가계 변화를 확인해 보세요."}
             onClick={() => openReview(event.eventId)} />
-            : <p className="small muted">새 제안이 없어요.</p>}
+            : <>
+              <p className="small muted" role="status">
+                {followUpBusy ? "2026년 1~3월 거래를 분석하고 있어요."
+                  : followUpCheck === "waiting" ? "후속 분석을 확정했어요. 새 제안을 확인하고 있어요."
+                  : followUpCheck === "retry" ? "아직 새 제안이 확인되지 않았어요."
+                  : "새 제안이 없어요."}
+              </p>
+              {followUpCheck === "retry" && (
+                <Button variant="text" onClick={() => retryFollowUp((value) => value + 1)}>새 제안 다시 조회</Button>
+              )}
+            </>}
+          {followUpIssue && <p className="small muted" role="alert">{followUpIssue}</p>}
+          {!event && followUpDraftId && (
+            <Notice>후속 분석에 직접 확인이 필요한 거래가 있어요.
+              <Button variant="text" onClick={() => openFollowUpDraft(followUpDraftId)}>거래 내역 확인하기</Button>
+            </Notice>
+          )}
         </div>
         {featured?.goal && (
           <Card className="home-card">
