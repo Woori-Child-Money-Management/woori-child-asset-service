@@ -84,11 +84,12 @@ export function AnalysisSummaryCard({
 }
 
 /** 03 · 가구 재무 분석 확정 */
-export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, startFresh, onServerContinue }:
+export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, startFresh, onServerContinue, onServerViewPlan }:
   FlowProps & { serverFamily?: ServerFamily; startFresh?: boolean;
-    onServerContinue?: (result: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void }) {
+    onServerContinue?: (result: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void;
+    onServerViewPlan?: (childId: string) => void }) {
   if (serverFamily) {
-    return <ServerFinanceAnalysis {...serverFamily} footer={footer} startFresh={startFresh} onContinue={onServerContinue} renderSummary={(result) => (
+    return <ServerFinanceAnalysis {...serverFamily} footer={footer} startFresh={startFresh} onContinue={onServerContinue} onViewPlan={onServerViewPlan} renderSummary={(result) => (
       <AnalysisSummaryCard s={s} badge="" serverMonths={result.analysisMonths}
         data={{ included: [], assets: 0, income: result.monthlyAvgIncomeKrw,
           expenses: result.monthlyAvgFixedExpenseKrw, surplus: result.monthlyAvailableKrw }} />

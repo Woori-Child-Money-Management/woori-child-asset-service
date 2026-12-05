@@ -75,13 +75,14 @@ function previewTotals(draft: AnalysisDraft, choices: Record<string, Selection["
     monthlyAvailableKrw: monthlyAvgIncomeKrw - monthlyAvgFixedExpenseKrw };
 }
 
-export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary, startFresh = false, onContinue }: {
+export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary, startFresh = false, onContinue, onViewPlan }: {
   guardianId: string;
   familyId: string;
   footer: FlowProps["footer"];
   renderSummary: (totals: AnalysisTotals) => ReactNode;
   startFresh?: boolean;
   onContinue?: (confirmed: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void;
+  onViewPlan?: (childId: string) => void;
 }) {
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
   const [canConfirm, setCanConfirm] = useState(false);
@@ -146,6 +147,20 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     } finally {
       if (active.current) setBusy(false);
     }
+  }
+
+  async function openConfirmedPlan() {
+    try {
+      const dashboard = await api.dashboard();
+      const child = dashboard.children.find((item) => item.goal && item.planId);
+      if (child && active.current) {
+        onViewPlan?.(child.childId);
+        return;
+      }
+    } catch (reason) {
+      if (!(reason instanceof FinanceApiError) || reason.code !== "NO_ACCESSIBLE_CONFIRMED") throw reason;
+    }
+    if (active.current) setError("공유된 확정 계획이 아직 없어요. 모임장이 계획을 저장한 뒤 다시 확인해 주세요.");
   }
 
   function replaceDraft(value: AnalysisDraft | null) {
@@ -266,6 +281,15 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
         </>
       )}
     </details>;
+  }
+
+  if (readiness && !readiness.owner && onViewPlan) {
+    return <>
+      <h1 className="analysis-title">모임장이 계획을 준비하고 있어요</h1>
+      <p>모임장이 분석과 포트폴리오 확정을 마치면 저장된 계획을 볼 수 있어요.</p>
+      {error && <div role="alert"><Notice warning>{error}</Notice></div>}
+      {footer("확정 포트폴리오 확인", () => void execute(openConfirmedPlan), busy)}
+    </>;
   }
 
   const estimate = draft ? previewTotals(draft, choices) : null;

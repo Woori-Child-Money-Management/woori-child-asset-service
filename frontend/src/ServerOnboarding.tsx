@@ -9,7 +9,9 @@ type Api = ReturnType<typeof financeApi>;
 const message = (error: unknown) => error instanceof Error ? error.message : "서버 정보를 확인할 수 없어요.";
 
 function invitationLink(invitation: ServerIssuedInvitation, familyId: string) {
-  const query = new URLSearchParams({ be2: "live", invite: invitation.inviteToken, family: familyId });
+  const query = new URLSearchParams({
+    be2: "live", invite: invitation.inviteToken, invitationId: invitation.invitationId, family: familyId,
+  });
   if (invitation.demoInviteeGuardianId) query.set("guardian", invitation.demoInviteeGuardianId);
   return `${window.location.origin}${window.location.pathname}?${query}`;
 }
@@ -19,10 +21,15 @@ function openJoinedFamily(guardianId: string, familyId: string) {
   window.location.assign(`${window.location.pathname}?${query}`);
 }
 
-export function ReceivedFamilyInvitations({ family }: { family: ServerFamily }) {
+export function ReceivedFamilyInvitations({ family, linkedInvitation }: {
+  family: ServerFamily;
+  linkedInvitation?: { invitationId: string; token: string };
+}) {
   const { guardianId, familyId } = family;
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
-  const [invitations, setInvitations] = useState<Awaited<ReturnType<Api["receivedInvitations"]>>>([]);
+  const [invitations, setInvitations] = useState<Awaited<ReturnType<Api["receivedInvitations"]>>>();
+  const visibleInvitations = invitations?.filter(({ invitationId }) =>
+    !linkedInvitation || invitationId === linkedInvitation.invitationId) ?? [];
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -46,7 +53,8 @@ export function ReceivedFamilyInvitations({ family }: { family: ServerFamily }) 
     setBusy(true);
     setError("");
     try {
-      const joined = await api.acceptReceivedInvitation(invitationId);
+      const joined = linkedInvitation ? await api.acceptInvitation(linkedInvitation.token)
+        : await api.acceptReceivedInvitation(invitationId);
       openJoinedFamily(guardianId, joined.familyId);
     } catch (reason) {
       setError(message(reason));
@@ -56,7 +64,10 @@ export function ReceivedFamilyInvitations({ family }: { family: ServerFamily }) 
 
   return <>
     <div aria-live="polite" style={{ display: "contents" }}>
-      {invitations.map(({ invitationId, expiresAt }) => (
+      {linkedInvitation && invitations === undefined && <p role="status">초대를 확인하고 있어요.</p>}
+      {linkedInvitation && invitations && !visibleInvitations.length && !busy &&
+        <Notice warning>수락할 수 있는 초대가 없어요. 모임장에게 새 링크를 요청해 주세요.</Notice>}
+      {visibleInvitations.map(({ invitationId, expiresAt }) => (
         <section className="invite-response" key={invitationId}>
           <strong>가족 초대가 도착했어요.</strong>
           <p>만료 {new Date(expiresAt).toLocaleString("ko-KR")}</p>
@@ -162,7 +173,8 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     <h1 className="signup-title">{s.screen === "start" ? <>먼저 보호자님을<br /><span>알려주세요</span></>
       : <>아이의 내일을<br /><span>함께 볼 가족을</span><br />초대해요</>}</h1>
     <p className="signup-lead">{s.screen === "start"
-      ? "다음 단계에서 배우자를 초대해 함께 준비할 수 있어요."
+      ? detail && detail.myRole !== "OWNER" ? "아이와의 관계를 선택하면 금융기관 연결을 시작할 수 있어요."
+        : "다음 단계에서 배우자를 초대해 함께 준비할 수 있어요."
       : "초대를 수락하면 같은 계획과 알림을 함께 받아요."}</p>
     {!detail && !error && <p role="status">가족 정보를 불러오고 있어요.</p>}
     {error && <Notice warning>{error}</Notice>}
@@ -244,6 +256,7 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
   const [consentSaved, setConsentSaved] = useState(false);
   const [discovered, setDiscovered] = useState<DiscoveredInstitution[] | null>(null);
   const [partnerId, setPartnerId] = useState<string>();
+  const [canShareDetailsWithOwner, setCanShareDetailsWithOwner] = useState(false);
   const [selected, setSelected] = useState({ collection: false, analysis: false, share: false });
   const [level, setLevel] = useState<"SUMMARY" | "DETAIL">("SUMMARY");
   const [busy, setBusy] = useState(false);
@@ -255,7 +268,9 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
       api.institutions(controller.signal), api.connections(controller.signal)])
       .then(([detail, saved, catalog, available]) => {
         if (controller.signal.aborted) return;
-        const partner = detail.members.find((member) => member.guardianId !== family.guardianId)?.guardianId;
+        const otherGuardian = detail.members.find((member) => member.guardianId !== family.guardianId);
+        const partner = otherGuardian?.guardianId;
+        const invitedByOwner = detail.myRole !== "OWNER" && otherGuardian?.role === "OWNER";
         const active = saved.items.filter((consent) => consent.status === "ACTIVE");
         const sharing = active.find((consent) => consent.consentType === "FAMILY_SHARE"
           && consent.scope.recipientGuardianId === partner);
@@ -263,7 +278,9 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
         setReviewingConsent(false); setConsentSaved(false); setDiscovered(null);
         setInstitutionGroups(catalog); setConnections(available.items); setPartnerId(partner);
         setSelected({ collection: false, analysis: false, share: false });
-        setLevel(sharing?.scope.level ?? "SUMMARY"); setLoaded(true); setError("");
+        setCanShareDetailsWithOwner(invitedByOwner);
+        setLevel(invitedByOwner ? "SUMMARY" : sharing?.scope.level ?? "SUMMARY");
+        setLoaded(true); setError("");
       }).catch((reason: unknown) => { if (!controller.signal.aborted) setError(message(reason)); });
     return () => controller.abort();
   }, [api, family.guardianId, retry]);
@@ -378,7 +395,10 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
       <ConsentGroup>
         <ConsentRow all title={<span className="connect-edited-consent">전체 동의</span>}
           checked={selected.collection && selected.analysis && (!partnerId || selected.share)} disabled={busy}
-          onChange={(checked) => setSelected({ collection: checked, analysis: checked, share: checked && Boolean(partnerId) })} />
+          onChange={(checked) => {
+            setSelected({ collection: checked, analysis: checked, share: checked && Boolean(partnerId) });
+            if (!checked && canShareDetailsWithOwner) setLevel("SUMMARY");
+          }} />
         <ConsentRow title="[필수] 은행·카드 금융정보 수집" checked={selected.collection} disabled={busy}
           description="동의한 은행 거래와 카드 청구내역을 불러와요."
           onChange={(collection) => setSelected({ ...selected, collection })} />
@@ -387,7 +407,17 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
           onChange={(analysis) => setSelected({ ...selected, analysis })} />
         <ConsentRow title="[선택] 가족에게 금융정보 공유" checked={selected.share} disabled={busy || !partnerId}
           description={partnerId ? "연결된 보호자에게 선택한 범위로 공유해요." : "가족 초대 수락 후 공유할 수 있어요."}
-          onChange={(share) => setSelected({ ...selected, share })} />
+          onChange={(share) => {
+            setSelected({ ...selected, share });
+            if (!share && canShareDetailsWithOwner) setLevel("SUMMARY");
+          }} />
+        {canShareDetailsWithOwner && <ConsentRow title="[선택] 모임장에게 거래 상세 공유"
+          checked={selected.share && level === "DETAIL"} disabled={busy}
+          description="모임장이 가구 분석에 쓰인 거래의 날짜·금액·적요를 보고 반영 여부를 정할 수 있어요."
+          onChange={(checked) => {
+            setLevel(checked ? "DETAIL" : "SUMMARY");
+            if (checked) setSelected({ ...selected, share: true });
+          }} />}
       </ConsentGroup>
       <section className="connect-scope" aria-label="공유 범위">
         <div><strong>배우자에게 보여요</strong><p>{!selected.share ? "공유 동의 후 표시돼요"

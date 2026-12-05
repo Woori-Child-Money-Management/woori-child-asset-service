@@ -132,8 +132,9 @@ const analysisGatedScreens: Screen[] = [
   "approval",
   "dashboard",
 ];
-export default function App({ serverFamily, startAtHome = false, startAtRegistration = false, startAtInvitation = false }: {
+export default function App({ serverFamily, startAtHome = false, startAtRegistration = false, startAtInvitation = false, receivedInvitation }: {
   serverFamily?: ServerFamily; startAtHome?: boolean; startAtRegistration?: boolean; startAtInvitation?: boolean;
+  receivedInvitation?: { invitationId: string; token: string };
 }) {
   const [s, setS] = useState<State>(() => serverFamily
     ? { ...structuredClone(initialState), screen: startAtInvitation ? "invite" : startAtHome ? "home" : startAtRegistration ? "start" : "splash" }
@@ -657,7 +658,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           </ul>
         </div>
         <div className="splash-actions">
-          {serverFamily && <ReceivedFamilyInvitations family={serverFamily} />}
+          {serverFamily && <ReceivedFamilyInvitations family={serverFamily} linkedInvitation={receivedInvitation} />}
           <Button onClick={startPlan}>우리 아이 계획 시작하기</Button>
           <Button variant="secondary" onClick={joinByInvite}>
             초대 코드로 참여하기
@@ -746,7 +747,8 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           onResultContinue={serverFamily ? () => void saveServerSurvey() : undefined}
           savingResult={serverFamily ? serverSaving : undefined} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily}
-          startFresh={serverFreshAnalysis} onServerContinue={serverFamily ? openServerGoal : undefined} />}
+          startFresh={serverFreshAnalysis} onServerContinue={serverFamily ? openServerGoal : undefined}
+          onServerViewPlan={(childId) => { setServerDetail(childId); go("dashboard"); }} />}
         {serverFamily && screen === "surplus-proposal" && serverReviewEvent && (
           <ServerReviewFlow key={serverReviewEvent} family={serverFamily} eventId={serverReviewEvent} footer={footer}
             stage={serverReviewStage} setStage={setServerReviewStage} onBusyChange={setServerPlanBusy} back={() => go("home")} />
