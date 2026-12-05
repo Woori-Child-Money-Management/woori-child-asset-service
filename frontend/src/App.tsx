@@ -19,6 +19,7 @@ import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import { ChildCount } from "./FamilyRegistration";
 import Home from "./Home";
+import DemoControl from "./DemoControl";
 import { Capsule, WonServiceGuide } from "./WonServices";
 import ServerCapsule from "./ServerCapsule";
 import PlanFlow from "./PlanFlow";
@@ -73,6 +74,7 @@ const titles: Record<Screen, string> = {
   complete: "모의 저장 결과",
   "won-service": "우리WON과 준비하기",
   capsule: "금융 타임캡슐",
+  "demo-control": "시연 초기화",
 };
 
 const registrationStep: Partial<Record<Screen, number>> = {
@@ -181,7 +183,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
-    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal", "won-service", "capsule"].includes(requested)) return;
+    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal", "won-service", "capsule", "demo-control"].includes(requested)) return;
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
@@ -239,7 +241,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
       else if (screen === "invite") go("start");
       else if (screen === "connect") go("invite");
       else if (screen === "household-analysis") go("connect");
-      else if (["products", "won-service", "capsule"].includes(screen)) go("home");
+      else if (["products", "won-service", "capsule", "demo-control"].includes(screen)) go("home");
       else if (screen === "child-count") go("household-analysis");
       else if (screen === "child" && navigation.current.at(-1) === "child-count") go("child-count");
       else if (["dashboard", "goal", "child"].includes(screen)) go("home");
@@ -272,6 +274,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
       approval: "products",
       "won-service": "home",
       capsule: "home",
+      "demo-control": "home",
     };
     if (["dashboard", "complete"].includes(screen)) {
       update({ screen: "home" });
@@ -704,7 +707,8 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
           </button>
         )}
         <strong>{screen === "household-analysis" && analysisDetailsOpen ? "소득·지출 내역" : titles[displayScreen]}</strong>
-        {!serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
+        {screen === "home" && <button type="button" className="demo-pill" onClick={() => go("demo-control")}>시연 초기화</button>}
+        {screen !== "home" && !serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
           DEMO
         </button>}
       </header>
@@ -746,6 +750,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
           </Notice>
         )}
         {screen === "home" && !serverFamily && <Home {...props} />}
+        {screen === "demo-control" && <DemoControl go={go} footer={footer} />}
         {screen === "won-service" && <WonServiceGuide {...props} />}
         {screen === "capsule" && (serverFamily
           ? <ServerCapsule key={`${serverFamily.familyId}:${serverFamily.guardianId}`} family={serverFamily}
