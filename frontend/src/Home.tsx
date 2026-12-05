@@ -396,7 +396,7 @@ function HomeTodos({ todos }: { todos: HomeTodo[] }) {
   );
 }
 
-function HomeNews({
+export function HomeNews({
   items,
 }: {
   items: { key: string; icon: string; title: string; meta: string }[];

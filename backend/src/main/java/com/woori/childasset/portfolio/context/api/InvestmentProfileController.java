@@ -4,7 +4,6 @@ import com.woori.childasset.portfolio.context.application.ContextException;
 import com.woori.childasset.portfolio.context.application.InvestmentProfile;
 import com.woori.childasset.portfolio.context.application.InvestmentProfileService;
 import com.woori.childasset.portfolio.context.application.ProfileInput;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -13,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
+import java.security.Principal;
 import java.util.UUID;
 
 @RestController
@@ -26,24 +26,31 @@ public class InvestmentProfileController {
     }
 
     @GetMapping
-    public Success<ProfileResult> get(@AuthenticationPrincipal UUID userId) {
-        if (userId == null) {
-            throw ContextException.unauthenticated();
-        }
+    public Success<ProfileResult> get(Principal principal) {
+        UUID userId = guardian(principal);
         return new Success<>(new ProfileResult(profiles.findLatest(userId).map(ProfileResponse::from).orElse(null)));
     }
 
     @PutMapping
-    public Success<ProfileResponse> put(@AuthenticationPrincipal UUID userId, @RequestBody ProfileRequest request) {
-        if (userId == null) {
-            throw ContextException.unauthenticated();
-        }
+    public Success<ProfileResponse> put(Principal principal, @RequestBody ProfileRequest request) {
+        UUID userId = guardian(principal);
         var assessment = request.preferenceAssessment() == null ? ProfileInput.PreferenceAssessment.FINAL
                 : parse(ProfileInput.PreferenceAssessment.class, request.preferenceAssessment(), "preferenceAssessment");
         var input = new ProfileInput(parse(ProfileInput.InvestmentType.class, request.investmentType(), "investmentType"),
                 parse(ProfileInput.PreferenceType.class, request.preferenceType(), "preferenceType"),
                 integerScore(request.incomeStabilityScore()), assessment);
         return new Success<>(ProfileResponse.from(profiles.save(userId, input)));
+    }
+
+    private static UUID guardian(Principal principal) {
+        if (principal != null) {
+            try {
+                return UUID.fromString(principal.getName());
+            } catch (IllegalArgumentException ignored) {
+                // Preserve the portfolio module's public authentication error contract.
+            }
+        }
+        throw ContextException.unauthenticated();
     }
 
     private Integer integerScore(JsonNode node) {

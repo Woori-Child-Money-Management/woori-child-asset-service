@@ -44,6 +44,7 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
             working.replays.putAll(current.replays);
             working.confirmations.putAll(current.confirmations);
             working.initial.putAll(current.initial);
+            working.inputs.putAll(current.inputs);
             working.plans.putAll(current.plans);
         }
         T result = operation.apply(working);
@@ -82,7 +83,7 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
         if (state == null || state.initial.get(goalId) == null) {
             return Optional.empty();
         }
-        var input = state.initial.get(goalId).input();
+        var input = state.inputs.get(goalId);
         return find(familyId, goalId).map(plan -> {
             long target = input.target().targetAmountKrw();
             LocalDate date = input.targetDate();
@@ -98,7 +99,7 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
     }
 
     @Override
-    public Optional<Simulation> findSelected(UUID familyId, Composition composition) {
+    public Optional<Simulation> findSelected(UUID familyId, Composition composition, UUID selectedId) {
         return Optional.of(new Simulation(simulationId(composition.id(), composition.version()), composition.version(), 0));
     }
 
@@ -115,6 +116,7 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
         private final Map<ReplayKey, CreateReplay> replays = new HashMap<>();
         private final Map<ConfirmKey, ConfirmationReplay> confirmations = new HashMap<>();
         private final Map<UUID, StoredGoal> initial = new HashMap<>();
+        private final Map<UUID, InitialSave> inputs = new HashMap<>();
         private final Map<UUID, CurrentPlan> plans = new HashMap<>();
         private final Consumer<InitialSave> afterInitialWrite;
 
@@ -155,7 +157,7 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
         @Override
         public List<ActiveGoal> activeGoals() {
             return initial.values().stream().filter(State::isActive)
-                    .map(goal -> new ActiveGoal(goal.input().goalId(), goal.input().child().childId(), goal.planId()))
+                    .map(goal -> new ActiveGoal(goal.goalId(), goal.childId(), goal.planId()))
                     .toList();
         }
 
@@ -167,13 +169,13 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
         @Override
         public Optional<StoredGoal> findActiveGoal(UUID childId) {
             return initial.values().stream().filter(State::isActive)
-                    .filter(goal -> goal.input().child().childId().equals(childId)).findFirst();
+                    .filter(goal -> goal.childId().equals(childId)).findFirst();
         }
 
         @Override
         public void deactivate(UUID goalId, Instant at) {
             var goal = initial.get(goalId);
-            initial.put(goalId, new StoredGoal(goal.input(), goal.planId(), at));
+            initial.put(goalId, goal.deactivated(at));
         }
 
         private static boolean isActive(StoredGoal goal) {
@@ -197,6 +199,7 @@ final class InMemoryGoals implements GoalStore, GoalStore.CurrentPlans, GoalStor
             var plan = new CurrentPlan(UUID.randomUUID(), 1, List.of(regular, contribution - regular));
             children.putIfAbsent(save.child().childId(), save.child());
             initial.put(save.goalId(), new StoredGoal(save, plan.planId(), null));
+            inputs.put(save.goalId(), save);
             plans.put(save.goalId(), plan);
             afterInitialWrite.accept(save);
             return plan;

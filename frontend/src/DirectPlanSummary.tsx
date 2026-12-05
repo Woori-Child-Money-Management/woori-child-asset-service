@@ -49,7 +49,6 @@ export default function DirectPlanSummary({
     return (
       <PlanDashboard
         s={s}
-        update={update}
         go={go}
         footer={footer}
         portfolio={p}
@@ -211,14 +210,13 @@ export default function DirectPlanSummary({
 /** 13 내 계획 한눈에 보기 (design/13-dashboard.html). 확정·모의 저장한 계획을 읽기 전용으로 보여줘요. */
 export function PlanDashboard({
   s,
-  update,
   go,
   footer,
   portfolio: p,
   goalName,
   goalAmount,
   childName,
-}: Pick<FlowProps, "s" | "update" | "go" | "footer"> & {
+}: Pick<FlowProps, "s" | "go" | "footer"> & {
   portfolio: Portfolio;
   goalName: string;
   goalAmount: number;
@@ -330,22 +328,6 @@ export function PlanDashboard({
           ))}
         </details>
       )}
-      <button
-        type="button"
-        className="dash-edit"
-        onClick={() => {
-          update({
-            goal: { ...s.savedPlan!.goal },
-            planDesign: designFromPortfolio(p),
-            draftPortfolio: structuredClone(p),
-            amounts: p.amounts,
-            selected: p.productIds,
-          });
-          go("products");
-        }}
-      >
-        3단계에서 상품 설계 수정하기
-      </button>
       {footer(
         "홈으로 돌아가기",
         () => go("home"),

@@ -90,7 +90,8 @@ class ReviewWorkflowIntegrationTest {
         }
         when(plans.current(family, child)).thenReturn(plan);
         mockPlanApply();
-        when(access.currentApprovers(family, child)).thenReturn(Set.of(user, other));
+        doThrow(new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN))
+                .when(access).requirePlanOwner(other, family);
         when(agent.prepare(any(), eq(plan.withBudget(400000)), same(plans)))
                 .thenReturn(List.of(new Candidate(comparison, "목표일 전에 사용 가능", null)));
     }
@@ -200,25 +201,19 @@ class ReviewWorkflowIntegrationTest {
     }
 
     @Test
-    void repeatedCalculationRunsOnceAndBothGuardiansApplyOnce() {
+    void repeatedCalculationRunsOnceAndOnlyTheOwnerApplies() {
         var first = flow.calculate(user, event, child, 400000);
         assertThat(flow.calculate(user, event, child, 400000).reviewId()).isEqualTo(first.reviewId());
         UUID option = ready();
         worker.run(first.reviewId());
         verify(agent, times(1)).prepare(any(), any(), any());
-        assertThat(approval.apply(user, event, option, "first").approvalStatus())
-                .isEqualTo("PENDING");
-        assertThat(approval.apply(user, event, option, "again").approvalStatus())
-                .isEqualTo("PENDING");
-        assertThat(db.queryForObject("SELECT revision_no FROM plan_revisions WHERE current_plan_key=?",
-                Integer.class, planId.toString())).isOne();
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM plan_change_history WHERE event_id=?",
-                Integer.class, event.toString())).isZero();
+        assertThatThrownBy(() -> approval.apply(other, event, option, "invited"))
+                .isInstanceOf(ResponseStatusException.class);
         verify(plans, never()).apply(any(), any(), any(), anySet());
 
-        var done = approval.apply(other, event, option, "last");
+        var done = approval.apply(user, event, option, "owner");
         assertThat(done.approvalStatus()).isEqualTo("APPLIED");
-        assertThat(approval.apply(other, event, option, "last")).isEqualTo(done);
+        assertThat(approval.apply(user, event, option, "owner")).isEqualTo(done);
         assertThat(approval.history(user, goal, 10, null).items())
                 .extracting(ApprovalService.Change::changeId)
                 .containsExactly(done.changeId());
@@ -231,7 +226,7 @@ class ReviewWorkflowIntegrationTest {
         assertThat(db.queryForObject("""
                 SELECT COUNT(*) FROM plan_change_approvals a JOIN plan_change_approval_rounds r
                 ON a.approval_round_id=r.id WHERE r.event_id=? AND r.status='APPLIED'
-                """, Integer.class, event.toString())).isEqualTo(2);
+                """, Integer.class, event.toString())).isOne();
         verify(plans, times(1)).apply(any(), any(), any(), anySet());
     }
 
@@ -344,7 +339,6 @@ class ReviewWorkflowIntegrationTest {
 
     @Test
     void singleGuardianAppliesAndKeepCannotOverwriteResult() {
-        when(access.currentApprovers(family, child)).thenReturn(Set.of(user));
         UUID option = ready();
         assertThat(approval.apply(user, event, option, "only").approvalStatus())
                 .isEqualTo("APPLIED");
@@ -356,13 +350,12 @@ class ReviewWorkflowIntegrationTest {
     @Test
     void racingKeepAndApplyProduceOnlyOneTerminalOutcome() throws Exception {
         UUID option = ready();
-        approval.apply(user, event, option, "first");
         var barrier = new CyclicBarrier(2);
         Callable<String> keep =
                 () -> {
                     barrier.await(5, TimeUnit.SECONDS);
                     try {
-                        return flow.keep(other, event).status();
+                        return flow.keep(user, event).status();
                     } catch (ResponseStatusException e) {
                         return "CONFLICT";
                     }
@@ -371,7 +364,7 @@ class ReviewWorkflowIntegrationTest {
                 () -> {
                     barrier.await(5, TimeUnit.SECONDS);
                     try {
-                        return approval.apply(other, event, option, "last").approvalStatus();
+                        return approval.apply(user, event, option, "owner").approvalStatus();
                     } catch (ResponseStatusException e) {
                         return "CONFLICT";
                     }
@@ -394,7 +387,6 @@ class ReviewWorkflowIntegrationTest {
 
     @Test
     void historyPagesAreStableAndRequireCurrentAccess() {
-        when(access.currentApprovers(family, child)).thenReturn(Set.of(user));
         UUID first = approval.apply(user, event, ready(), "first").changeId();
         doReturn(2).when(plans).apply(eq(family), eq(plan), any(), anySet());
         event = UUID.randomUUID();
@@ -407,7 +399,6 @@ class ReviewWorkflowIntegrationTest {
                 family.toString(),
                 "scope",
                 baselineId.toString());
-        when(access.currentApprovers(family, child)).thenReturn(Set.of(user));
         UUID second = approval.apply(user, event, ready(), "second").changeId();
         var page = approval.history(user, goal, 1, null);
         assertThat(page.nextCursor()).isEqualTo(second);
@@ -422,56 +413,41 @@ class ReviewWorkflowIntegrationTest {
     }
 
     @Test
-    void expiredApprovalRequiresFreshConfirmation() {
+    void expiredApprovalRequiresFreshOwnerConfirmation() {
         UUID option = ready();
-        approval.apply(user, event, option, "first");
-        db.update(
-                "UPDATE plan_change_approval_rounds SET expires_at=UTC_TIMESTAMP(6) WHERE"
-                        + " event_id=?",
-                event.toString());
-        assertThat(approval.apply(other, event, option, "late").approvalStatus())
-                .isEqualTo("EXPIRED");
-        assertThat(approval.apply(other, event, option, "fresh").approvalStatus())
-                .isEqualTo("PENDING");
-        verify(plans, never()).apply(any(), any(), any(), anySet());
+        db.update("""
+                INSERT INTO plan_change_approval_rounds(id,event_id,option_id,required_approver_ids,
+                    finance_version,status,open_event_key,first_confirmed_at,expires_at)
+                VALUES(?,?,?,JSON_ARRAY(?),?,'PENDING',?,UTC_TIMESTAMP(6)-INTERVAL 73 HOUR,UTC_TIMESTAMP(6))
+                """, UUID.randomUUID().toString(), event.toString(), option.toString(), user.toString(),
+                plan.financeVersion(), event.toString());
+        assertThat(approval.apply(user, event, option, "late").approvalStatus()).isEqualTo("EXPIRED");
+        assertThat(approval.apply(user, event, option, "fresh").approvalStatus()).isEqualTo("APPLIED");
     }
 
     @Test
-    void differentEditedOptionRequiresFreshGuardianSet() {
-        UUID option = ready();
-        approval.apply(user, event, option, "first");
+    void invitedGuardianCanCompareButOnlyOwnerCanApplyEditedOption() {
+        ready();
         var review = flow.detail(user, event, child).review();
         when(plans.compareEdited(plan, comparison.after())).thenReturn(Optional.of(comparison));
         var edited = approval.edit(other, event, review.reviewId(), comparison.after());
-        assertThatThrownBy(() -> approval.apply(user, event, edited.optionId(), "first"))
+        assertThatThrownBy(() -> approval.apply(other, event, edited.optionId(), "invited"))
                 .isInstanceOf(ResponseStatusException.class);
-        assertThat(approval.apply(other, event, edited.optionId(), "new"))
-                .extracting(ApprovalService.Decision::approvalStatus)
-                .isEqualTo("PENDING");
-        assertThat(approval.apply(user, event, edited.optionId(), "confirm").approvalStatus())
+        assertThat(approval.apply(user, event, edited.optionId(), "owner").approvalStatus())
                 .isEqualTo("APPLIED");
     }
 
     @Test
-    void changedGuardianSetAndStaleVersionCannotCombineOldApprovals() {
+    void formerOwnerAndStalePlanCannotBeApplied() {
         UUID option = ready();
-        approval.apply(user, event, option, "one");
-        UUID replacement = UUID.randomUUID();
-        when(access.currentApprovers(family, child)).thenReturn(Set.of(other, replacement));
-        assertThat(approval.apply(other, event, option, "two").approvalStatus())
-                .isEqualTo("PENDING");
-        when(plans.current(family, child))
-                .thenReturn(
-                        new Plan(
-                                child,
-                                goal,
-                                planId,
-                                2,
-                                plan.goalDate(),
-                                plan.targetKrw(),
-                                plan.budgetKrw(),
-                                "new"));
-        assertThatThrownBy(() -> approval.apply(replacement, event, option, "three"))
+        doThrow(new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN))
+                .when(access).requirePlanOwner(user, family);
+        assertThatThrownBy(() -> approval.apply(user, event, option, "former-owner"))
+                .isInstanceOf(ResponseStatusException.class);
+        UUID owner = UUID.randomUUID();
+        when(plans.current(family, child)).thenReturn(new Plan(child, goal, planId, 2,
+                plan.goalDate(), plan.targetKrw(), plan.budgetKrw(), "new"));
+        assertThatThrownBy(() -> approval.apply(owner, event, option, "stale"))
                 .isInstanceOf(ResponseStatusException.class);
         verify(plans, never()).apply(any(), any(), any(), anySet());
     }
@@ -480,7 +456,6 @@ class ReviewWorkflowIntegrationTest {
     void finalWriteFailureRollsBackPartnerAndConfirmation() {
         // 파트너 쓰기도 같은 JDBC 트랜잭션에서 롤백되는지 검사한다.
         db.execute("CREATE TABLE IF NOT EXISTS test_plan_versions (id CHAR(36) PRIMARY KEY)");
-        when(access.currentApprovers(family, child)).thenReturn(Set.of(user));
         when(plans.apply(any(), any(), any(), anySet()))
                 .thenAnswer(
                         inv -> {
@@ -510,12 +485,11 @@ class ReviewWorkflowIntegrationTest {
     @Test
     void concurrentFinalConfirmationIncrementsVersionOnce() throws Exception {
         UUID option = ready();
-        approval.apply(user, event, option, "first");
         var barrier = new CyclicBarrier(2);
         Callable<ApprovalService.Decision> submit =
                 () -> {
                     barrier.await(10, TimeUnit.SECONDS);
-                    return approval.apply(other, event, option, "last");
+                    return approval.apply(user, event, option, "owner");
                 };
         try (var pool = Executors.newFixedThreadPool(2)) {
             var a = pool.submit(submit);
@@ -543,14 +517,13 @@ class ReviewWorkflowIntegrationTest {
     @Test
     void changingRequestedBudgetInvalidatesTheOldApprovalAndUsesTheNewAmount() {
         UUID oldOption = ready();
-        approval.apply(user, event, oldOption, "first-budget");
         var updated = flow.calculate(user, event, child, 450000);
         assertThat(updated.revisedMonthlyBudgetKrw()).isEqualTo(450000);
         assertThat(updated.proposalStatus()).isEqualTo("PREPARING");
         assertThat(flow.calculate(user, event, child, 450000).reviewId()).isEqualTo(updated.reviewId());
         worker.run(updated.reviewId());
         verify(agent).prepare(updated.reviewId(), plan.withBudget(450000), plans);
-        assertThatThrownBy(() -> approval.apply(other, event, oldOption, "obsolete"))
+        assertThatThrownBy(() -> approval.apply(user, event, oldOption, "obsolete"))
                 .isInstanceOf(ResponseStatusException.class);
     }
 

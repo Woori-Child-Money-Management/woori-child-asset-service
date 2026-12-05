@@ -29,7 +29,8 @@ class FamilyRepository {
         }
     }
 
-    record MemberRow(UUID familyId, UUID userId, String displayName, FamilyRole role, String status) {
+    record MemberRow(UUID familyId, UUID userId, String displayName, FamilyRole role, String status,
+                     GuardianRelationship relationship) {
         boolean active() {
             return "ACTIVE".equals(status);
         }
@@ -75,7 +76,7 @@ class FamilyRepository {
 
     Optional<MemberRow> findMember(UUID familyId, UUID userId) {
         return jdbc.sql("""
-                        SELECT m.family_id, m.user_id, u.display_name, m.role, m.status
+                        SELECT m.family_id, m.user_id, u.display_name, m.role, m.status, m.guardian_relationship
                         FROM family_members m JOIN users u ON u.id = m.user_id
                         WHERE m.family_id = ? AND m.user_id = ?
                         """)
@@ -86,7 +87,7 @@ class FamilyRepository {
 
     Optional<MemberRow> findActiveMembershipOf(UUID userId) {
         return jdbc.sql("""
-                        SELECT m.family_id, m.user_id, u.display_name, m.role, m.status
+                        SELECT m.family_id, m.user_id, u.display_name, m.role, m.status, m.guardian_relationship
                         FROM family_members m JOIN users u ON u.id = m.user_id
                         WHERE m.user_id = ? AND m.status = 'ACTIVE'
                         """)
@@ -97,7 +98,7 @@ class FamilyRepository {
 
     List<MemberRow> activeMembers(UUID familyId) {
         return jdbc.sql("""
-                        SELECT m.family_id, m.user_id, u.display_name, m.role, m.status
+                        SELECT m.family_id, m.user_id, u.display_name, m.role, m.status, m.guardian_relationship
                         FROM family_members m JOIN users u ON u.id = m.user_id
                         WHERE m.family_id = ? AND m.status = 'ACTIVE'
                         ORDER BY m.joined_at, m.user_id
@@ -119,7 +120,7 @@ class FamilyRepository {
     /** Re-join reuses the (family_id, user_id) row; previous membership period is not kept. */
     void reactivateMember(UUID familyId, UUID userId, FamilyRole role, Instant now) {
         jdbc.sql("""
-                        UPDATE family_members SET role = ?, status = 'ACTIVE', joined_at = ?, left_at = NULL
+                        UPDATE family_members SET role = ?, status = 'ACTIVE', joined_at = ?, left_at = NULL, guardian_relationship = NULL
                         WHERE family_id = ? AND user_id = ?
                         """)
                 .params(role.name(), toDb(now), familyId.toString(), userId.toString())
@@ -129,6 +130,15 @@ class FamilyRepository {
     void markLeft(UUID familyId, UUID userId, Instant now) {
         jdbc.sql("UPDATE family_members SET status = 'LEFT', left_at = ? WHERE family_id = ? AND user_id = ?")
                 .params(toDb(now), familyId.toString(), userId.toString())
+                .update();
+    }
+
+    void updateRelationship(UUID familyId, UUID userId, GuardianRelationship relationship) {
+        jdbc.sql("""
+                        UPDATE family_members SET guardian_relationship = ?
+                        WHERE family_id = ? AND user_id = ? AND status = 'ACTIVE'
+                        """)
+                .params(relationship.name(), familyId.toString(), userId.toString())
                 .update();
     }
 
@@ -186,8 +196,10 @@ class FamilyRepository {
     }
 
     private static MemberRow member(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        String relationship = rs.getString(6);
         return new MemberRow(UUID.fromString(rs.getString(1)), UUID.fromString(rs.getString(2)), rs.getString(3),
-                FamilyRole.valueOf(rs.getString(4)), rs.getString(5));
+                FamilyRole.valueOf(rs.getString(4)), rs.getString(5),
+                relationship == null ? null : GuardianRelationship.valueOf(relationship));
     }
 
     private static InvitationRow invitation(java.sql.ResultSet rs, int n) throws java.sql.SQLException {

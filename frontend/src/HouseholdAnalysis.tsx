@@ -1,21 +1,25 @@
-import { BigNumber, Card, Notice, RatioBar } from "./components";
+import { BigNumber, Button, Card, Notice, RatioBar } from "./components";
 import { memberLabel, money, type State } from "./model";
 import type { FlowProps } from "./Registration";
 import { householdAnalysis, parentFinances } from "./plan-household";
 import { wonAmount } from "./plan-calculations";
 import { analysisConfirmed, confirmAnalysis } from "./household-plans";
+import ServerFinanceAnalysis from "./ServerFinanceAnalysis";
+import type { ConfirmedAnalysis, DashboardSummary, RegisteredChild, ServerFamily } from "./be2FinanceApi";
 
 /** 가구 재무 분석 요약 (design/11-household-analysis.html). 소득 중 지출·여유 막대와 부부 금융자산을 보여줘요. */
 export function AnalysisSummaryCard({
   s,
   data,
   badge,
+  serverMonths,
 }: {
   s: State;
   data: { included: ("A" | "B")[]; assets: number; income: number; expenses: number; surplus: number };
   badge: string;
+  serverMonths?: string[];
 }) {
-  const has = data.included.length > 0;
+  const has = Boolean(serverMonths) || data.included.length > 0;
   return (
     <>
       <section className="analysis-card">
@@ -36,7 +40,7 @@ export function AnalysisSummaryCard({
           </div>
           <div>
             <span>
-              <i className="analysis-dot is-soft" aria-hidden="true" />월 지출
+              <i className="analysis-dot is-soft" aria-hidden="true" />월 고정지출
             </span>
             <span>{has ? money(data.expenses) : "—"}</span>
           </div>
@@ -56,7 +60,7 @@ export function AnalysisSummaryCard({
           <p className="analysis-mock-note">모의 은행 거래·카드 청구내역 기준이며 실제 금융 데이터가 아니에요.</p>
         </details>
       </section>
-      <section className="analysis-card analysis-assets">
+      {!serverMonths && <section className="analysis-card analysis-assets">
         <div className="analysis-card-head">
           <span className="analysis-card-label">부부 금융자산</span>
           <span className="analysis-pill">{badge}</span>
@@ -73,13 +77,22 @@ export function AnalysisSummaryCard({
         {has && data.included.length < 2 && (
           <p className="analysis-note">배우자 정보는 공유 동의 후 포함돼요.</p>
         )}
-      </section>
+      </section>}
     </>
   );
 }
 
 /** 03 · 가구 재무 분석 확정 */
-export default function HouseholdAnalysis({ s, go, footer, notify }: FlowProps) {
+export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, onServerContinue, detailsOpen, onDetailsChange }:
+  FlowProps & { detailsOpen: boolean; onDetailsChange: (open: boolean) => void; serverFamily?: ServerFamily;
+    onServerContinue?: (result: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void }) {
+  if (serverFamily) {
+    return <ServerFinanceAnalysis {...serverFamily} detailsOpen={detailsOpen} onDetailsChange={onDetailsChange} footer={footer} onContinue={onServerContinue} renderSummary={(result) => (
+      <AnalysisSummaryCard s={s} badge="" serverMonths={result.analysisMonths}
+        data={{ included: [], assets: 0, income: result.monthlyAvgIncomeKrw,
+          expenses: result.monthlyAvgFixedExpenseKrw, surplus: result.monthlyAvailableKrw }} />
+    )} />;
+  }
   const live = householdAnalysis(s);
   const confirmed = s.confirmedAnalysis;
   const registering = !s.registrationCompleted && s.parent === s.invitation.from;
@@ -90,6 +103,17 @@ export default function HouseholdAnalysis({ s, go, footer, notify }: FlowProps) 
       confirmed.expenses !== live.expenses ||
       confirmed.included.join() !== live.included.join());
   const upToDate = analysisConfirmed(s) && !changed;
+  if (detailsOpen) return <>
+    <h1 className="analysis-title">우리 가족의<br />소득과 지출</h1>
+    <div className="finance-review-list">{live.included.map(parent => <section className="finance-review-card" key={parent}>
+      <h2>{s.members[parent].role || memberLabel(s, parent)}</h2>
+      {parentFinances[parent].entries.filter(entry => entry.kind !== "internal").map(entry => <div className="summary-line" key={entry.id}>
+        <span>{entry.kind === "income" ? "월 소득" : "월 고정지출"}</span><strong>{money(entry.amount)}</strong>
+      </div>)}
+      <p className="small muted">내부이체는 소득과 지출에서 제외돼요.</p>
+    </section>)}</div>
+    {footer("저장하고 돌아가기", () => onDetailsChange(false))}
+  </>;
   return (
     <>
       <h1 className="analysis-title">
@@ -116,6 +140,7 @@ export default function HouseholdAnalysis({ s, go, footer, notify }: FlowProps) 
             data={live}
             badge={live.complete ? "공유 동의 완료" : "배우자 공유 전"}
           />
+          <div className="finance-review-entry"><Button variant="secondary" onClick={() => onDetailsChange(true)}>소득·지출 내역 확인하기</Button></div>
           {confirmed && changed && (
             <Card className="analysis-compare">
               <strong>직전 확정 결과와 비교</strong>

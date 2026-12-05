@@ -234,3 +234,33 @@
     animation: none;
   }
 }
+
+/* Relationship selection on the server onboarding screen. */
+:root .phone-display .screen-start:has(.guardian-relationship-fields) > .signup-title {
+  margin-top: 40px;
+}
+:root .phone-display .guardian-relationship-fields {
+  margin-top: 56px;
+  padding: 28px 20px;
+  border-radius: var(--radius-card);
+  background: var(--color-sky);
+}
+:root .phone-display .guardian-relationship-fields .signup-choice { gap: 20px; }
+:root .phone-display .guardian-relationship-fields .goal-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+:root .phone-display .guardian-relationship-fields .goal-chips button {
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 12px 8px;
+}
+
+/* Use the bold Wooridaum face consistently for large screen headings. */
+:root .app-shell h1,
+:root .app-shell h1 * {
+  /* Screen-specific title classes must not restore the light face. */
+  font-weight: 700 !important;
+}

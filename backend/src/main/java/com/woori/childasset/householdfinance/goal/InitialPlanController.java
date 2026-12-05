@@ -4,7 +4,7 @@ import java.security.Principal;
 import java.util.Map;
 import java.util.UUID;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,14 +23,13 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Ana
 import com.woori.childasset.householdfinance.goal.GoalFailure.Code;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Create;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Edit;
-import com.woori.childasset.householdfinance.goal.InitialPlan.Applied;
 import com.woori.childasset.householdfinance.goal.InitialPlan.Confirm;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @RestController
-@ConditionalOnProperty(name = "household-finance.goal.enabled", havingValue = "true")
+@ConditionalOnExpression("${household-finance.goal.enabled:false} || ${household-finance.goal.jdbc-enabled:false}")
 public class InitialPlanController {
     public static final String PATH = "/api/v1/families/{familyId}/initial-plans";
     public static final String DRAFT_PATH = PATH + "/{compositionRef}";
@@ -76,8 +75,7 @@ public class InitialPlanController {
         requireInteger(body.path("expectedDraftVersion"));
         var result = service.confirm(actor, uuid(familyId), uuid(compositionRef), uuid(key),
                 mapper.treeToValue(body, Confirm.class));
-        return ResponseEntity.status(result instanceof Applied ? HttpStatus.CREATED : HttpStatus.OK)
-                .body(Map.of("data", result));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("data", result));
     }
 
     @GetMapping(ACTIVE_GOAL_PATH)
@@ -130,6 +128,19 @@ public class InitialPlanController {
     @ExceptionHandler(GoalFailure.class)
     static ResponseEntity<?> failure(GoalFailure failure) {
         return failure.details().isEmpty() ? error(failure.code()) : error(failure.code(), failure.details());
+    }
+
+    @ExceptionHandler(com.woori.childasset.portfolio.recommendation.application.RecommendationException.class)
+    static ResponseEntity<?> portfolioFailure(
+            com.woori.childasset.portfolio.recommendation.application.RecommendationException failure) {
+        return switch (failure.code()) {
+            case FORBIDDEN -> error(Code.FORBIDDEN);
+            case NOT_FOUND, PLAN_NOT_CONFIRMABLE -> error(Code.PLAN_NOT_CONFIRMABLE);
+            case BUDGET_EXCEEDED -> error(Code.BUDGET_EXCEEDED, failure.details());
+            case STALE_CONTEXT, APPROVAL_EXPIRED, REVISION_CONFLICT, IDEMPOTENCY_CONFLICT -> error(Code.STALE_CONTEXT);
+            case DATA_CONFLICT -> error(Code.DATA_CONFLICT);
+            case UPSTREAM_UNAVAILABLE -> error(Code.UPSTREAM_UNAVAILABLE);
+        };
     }
 
     @ExceptionHandler(AnalysisFailure.class)

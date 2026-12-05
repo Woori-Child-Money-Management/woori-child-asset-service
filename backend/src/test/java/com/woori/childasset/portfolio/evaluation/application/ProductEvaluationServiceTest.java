@@ -64,6 +64,25 @@ class ProductEvaluationServiceTest {
     }
 
     @Test
+    void comparesAvailableSavingsTermsWhenTheDraftHasNoSavingsPreference() {
+        var shortTerm = savingsOption("short", 12, BUDGET);
+        var longerTerm = savingsOption("longer", 24, BUDGET);
+        stub(product(SAVINGS, List.of(shortTerm, longerTerm), savingsTerms(), List.of()));
+        var context = context(3, 120, 1_000_000L);
+        var allocation = allocation(Map.of(SAVINGS, BUDGET));
+        var verified = facts(shortTerm, longerTerm);
+
+        var allTerms = service.evaluateForRecommendation(context, allocation, STRICT, verified, null, true);
+        assertThat(allTerms.candidates()).extracting(ProductEvaluationResult.Candidate::optionId)
+                .containsExactlyInAnyOrder(shortTerm.optionId(), longerTerm.optionId());
+
+        var chosenTerm = new ProductEvaluationService.SavingsPreference(ProductEvaluationService.SavingsMode.FLEXIBLE, 12);
+        var filtered = service.evaluateForRecommendation(context, allocation, STRICT, verified, chosenTerm, true);
+        assertThat(filtered.candidates()).extracting(ProductEvaluationResult.Candidate::optionId)
+                .containsExactly(shortTerm.optionId());
+    }
+
+    @Test
     void fallsBackToSavingsAfterInsuranceRejectionAndConservesBudget() {
         var capped = savingsOption("capped", 12, 420_000L);
         var insurance = insuranceOption("ACTIVE");
@@ -211,7 +230,9 @@ class ProductEvaluationServiceTest {
     }
 
     private Option savingsOption(String code, long months, long cap) {
-        return option(code, "ACTIVE", "FLEXIBLE", months, null, 10_000L, cap, cap * months);
+        return new Option(UUID.randomUUID(), code, "ACTIVE", "FLEXIBLE", months, null, 10_000L, cap,
+                cap * months, new BigDecimal("0.02"), Map.of("paymentCycle", "MONTHLY", "paymentChangeable", false,
+                        "paymentSuspendable", false, "additionalPaymentAllowed", false), Map.of(), Map.of());
     }
 
     private Option insuranceOption(String status) {

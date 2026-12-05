@@ -70,6 +70,7 @@ class ProductResponseMapper {
     ProductDetail detail(ProductSnapshot product) {
         Map<String, Object> terms = new LinkedHashMap<>(product.terms());
         INTERNAL_FUND_FIELDS.forEach(terms::remove);
+        terms.put("eligibilityRule", product.eligibilityRule());
         Map<String, Object> provenance = new LinkedHashMap<>();
         Map<String, String> statuses = new LinkedHashMap<>();
         terms.forEach((key, value) -> {
@@ -79,6 +80,7 @@ class ProductResponseMapper {
         });
         terms.replaceAll((key, value) -> displayValue(value));
         terms.computeIfPresent("preferredRateCondition", (key, value) -> conditionText(value));
+        terms.computeIfPresent("eligibilityRule", (key, value) -> conditionText(value));
         if ("INSURANCE".equals(product.assetClass())) {
             terms.put("refundQuotes", product.refundQuotes().stream().map(this::quote).toList());
         }

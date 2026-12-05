@@ -4,7 +4,7 @@ import java.security.Principal;
 import java.util.Map;
 import java.util.UUID;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,7 +18,7 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Nex
 import com.woori.childasset.householdfinance.goal.ChildService.ChildListFailure;
 
 @RestController
-@ConditionalOnProperty(name = "household-finance.goal.enabled", havingValue = "true")
+@ConditionalOnExpression("${household-finance.goal.enabled:false} || ${household-finance.children.jdbc-enabled:false}")
 public class ChildController {
     public static final String PATH = "/api/v1/families/{familyId}/children";
     private final ChildService service;

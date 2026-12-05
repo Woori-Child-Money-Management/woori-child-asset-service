@@ -71,27 +71,49 @@ public class PortfolioAdjustmentService {
         if (!goalId.equals(run.goalId())) {
             throw new RecommendationException(NOT_FOUND);
         }
-        if (run.expired() || !run.mode().equals(request.mode())) {
-            throw new RecommendationException(STALE_CONTEXT);
-        }
-        var choice = run.topPortfolios().stream().filter(item -> request.sourceCandidateId().equals(item.candidateId()))
-                .findFirst().orElseThrow(() -> new RecommendationException(NOT_FOUND));
-        if (!choice.canApply()) {
-            throw new RecommendationException(STALE_CONTEXT);
-        }
-        var candidate = runs.findCandidate(run.runId(), choice.candidateId())
-                .orElseThrow(() -> new RecommendationException(DATA_CONFLICT));
         var source = sources.getIfAvailable();
-        if (source == null) {
-            throw new RecommendationException(UPSTREAM_UNAVAILABLE);
-        }
+        if (source == null) throw new RecommendationException(UPSTREAM_UNAVAILABLE);
+        var candidate = candidate(run, request);
         requireEdit(source, actorId, goalId, candidate);
         var current = source.load(actorId, goalId);
         if (current == null || current.context() == null || current.verifiedFacts() == null) {
             throw new RecommendationException(UPSTREAM_UNAVAILABLE);
         }
+        return evaluate(actorId, request, run, candidate, current, null,
+                () -> requireEdit(source, actorId, goalId, candidate));
+    }
+
+    public PortfolioAdjustmentResult previewDraft(UUID actorId, PortfolioAdjustmentRequest request,
+            RecommendationSource.RequestContext current, int draftVersion) {
+        validateRequest(request);
+        var target = current.context().target();
+        var stored = runs.findDraft(request.runId(), target.familyId(), target.draftKey(), draftVersion)
+                .orElseThrow(() -> new RecommendationException(STALE_CONTEXT));
+        var run = runs.readSnapshot(stored).asOf(clock.instant());
+        return evaluate(actorId, request, run, candidate(run, request), current, draftVersion, () -> {});
+    }
+
+    private AdjustmentCandidate candidate(RecommendationResult run, PortfolioAdjustmentRequest request) {
+        if (run.expired() || !run.mode().equals(request.mode())) {
+            throw new RecommendationException(STALE_CONTEXT);
+        }
+        var choice = run.topPortfolios().stream().filter(item -> request.sourceCandidateId().equals(item.candidateId()))
+                .findFirst().orElseThrow(() -> new RecommendationException(NOT_FOUND));
+        if (!choice.canApply()) throw new RecommendationException(STALE_CONTEXT);
+        return runs.findCandidate(run.runId(), request.sourceCandidateId())
+                .orElseThrow(() -> new RecommendationException(DATA_CONFLICT));
+    }
+
+    private PortfolioAdjustmentResult evaluate(UUID actorId, PortfolioAdjustmentRequest request,
+            RecommendationResult run, AdjustmentCandidate candidate, RecommendationSource.RequestContext current,
+            Integer draftVersion, Runnable beforeSave) {
+        var choice = run.topPortfolios().stream().filter(item -> request.sourceCandidateId().equals(item.candidateId()))
+                .findFirst().orElseThrow(() -> new RecommendationException(NOT_FOUND));
         var context = contexts.create(actorId, current.context());
         validateCurrent(run, candidate, context);
+        if (draftVersion != null && !candidate.draftKey().equals(context.target().draftKey())) {
+            throw new RecommendationException(STALE_CONTEXT);
+        }
 
         var originals = new HashMap<UUID, ForecastItem>();
         choice.items().forEach(item -> originals.put(item.productId(), item));
@@ -116,8 +138,8 @@ public class PortfolioAdjustmentService {
         if (!now.isBefore(run.expiresAt())) {
             throw new RecommendationException(STALE_CONTEXT);
         }
-        requireEdit(source, actorId, goalId, candidate);
-        simulations.save(request, result, context, candidate, snapshots, now);
+        beforeSave.run();
+        simulations.save(request, result, context, candidate, snapshots, now, draftVersion);
         return result;
     }
 
@@ -276,7 +298,7 @@ public class PortfolioAdjustmentService {
                 || !candidate.riskPreferenceId().equals(context.profile().riskPreferenceId())
                 || !run.catalogVersion().equals(context.catalog().version())
                 || !run.policyVersion().equals(context.policyVersionCode())
-                || !run.goalId().equals(context.target().goalId())
+                || !java.util.Objects.equals(run.goalId(), context.target().goalId())
                 || run.targetAmountKrw() != context.target().targetAmountKrw()
                 || run.monthlyBudgetKrw() != context.target().monthlyBudgetKrw()
                 || !run.targetDate().equals(context.target().targetDate())) {

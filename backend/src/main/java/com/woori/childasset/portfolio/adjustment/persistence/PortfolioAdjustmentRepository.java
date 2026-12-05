@@ -27,9 +27,17 @@ public class PortfolioAdjustmentRepository {
 
     public void save(PortfolioAdjustmentRequest request, PortfolioAdjustmentResult result, RecommendationContext context,
                      AdjustmentCandidate candidate, Map<String, ?> rowSnapshots, Instant now) {
-        var input = json.writeValueAsString(Map.of("request", request, "target", context.target(),
-                "draftKey", candidate.draftKey(), "analysisId", candidate.analysisId(),
-                "businessDate", context.businessDate(), "policy", candidate.policy()));
+        save(request, result, context, candidate, rowSnapshots, now, null);
+    }
+
+    public void save(PortfolioAdjustmentRequest request, PortfolioAdjustmentResult result, RecommendationContext context,
+                     AdjustmentCandidate candidate, Map<String, ?> rowSnapshots, Instant now, Integer draftVersion) {
+        var snapshot = new java.util.LinkedHashMap<String, Object>(Map.of(
+                "request", request, "target", context.target(), "draftKey", candidate.draftKey(),
+                "analysisId", candidate.analysisId(), "businessDate", context.businessDate(),
+                "policy", candidate.policy()));
+        if (draftVersion != null) snapshot.put("draftVersion", draftVersion);
+        var input = json.writeValueAsString(snapshot);
         jdbc.update("""
                 INSERT INTO plan_simulations (
                     id, calculation_type, candidate_id, target_amount_krw, target_date, budget_krw, allocated_krw,

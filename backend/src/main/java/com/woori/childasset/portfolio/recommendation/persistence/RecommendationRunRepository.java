@@ -34,6 +34,24 @@ public class RecommendationRunRepository {
     public void save(RecommendationResult result, RecommendationContext context, UUID draftKey,
                      SavingsPreference savings, Instant now, AllocationResult allocation,
                      ProductEvaluationResult products, PortfolioEvaluationResult ranking) {
+        saveRun(result, context, draftKey, null, savings, now, allocation, products, ranking);
+    }
+
+    @Transactional
+    public void saveDraft(RecommendationResult result, RecommendationContext context, UUID draftKey, int draftVersion,
+                          SavingsPreference savings, Instant now, AllocationResult allocation,
+                          ProductEvaluationResult products, PortfolioEvaluationResult ranking) {
+        saveRun(result, context, draftKey, draftVersion, savings, now, allocation, products, ranking);
+    }
+
+    private void saveRun(RecommendationResult result, RecommendationContext context, UUID draftKey, Integer draftVersion,
+                         SavingsPreference savings, Instant now, AllocationResult allocation,
+                         ProductEvaluationResult products, PortfolioEvaluationResult ranking) {
+        var target = new java.util.LinkedHashMap<String, Object>(Map.of(
+                "target", context.target(),
+                "businessDate", context.businessDate(), "policy", allocation.policy()));
+        if (savings != null) target.put("savingsPreference", savings);
+        if (draftVersion != null) target.put("draftVersion", draftVersion);
         var insurance = context.insurance();
         jdbc.update("""
                 INSERT INTO recommendation_runs (
@@ -46,8 +64,7 @@ public class RecommendationRunRepository {
                 """,
                 result.runId().toString(), context.familyId().toString(), context.userId().toString(), draftKey.toString(),
                 context.confirmedAnalysisId().toString(), context.profile().riskPreferenceId().toString(),
-                json.writeValueAsString(Map.of("target", context.target(), "savingsPreference", savings,
-                        "businessDate", context.businessDate(), "policy", allocation.policy())),
+                json.writeValueAsString(target),
                 result.status().name(), Timestamp.from(now), context.policyVersionId().toString(),
                 context.catalog().version(), result.mode(), insurance == null ? null : insurance.insuranceOptIn(),
                 insurance == null ? null : insurance.insuranceRiskAcknowledged(),
@@ -105,6 +122,17 @@ public class RecommendationRunRepository {
                 (row, index) -> new StoredRun(UUID.fromString(row.getString("family_id")),
                         UUID.fromString(row.getString("confirmed_analysis_id")), row.getString("goal_id"),
                         row.getString("result_summary")), runId.toString()).stream().findFirst();
+    }
+
+    public Optional<StoredRun> findDraft(UUID runId, UUID familyId, UUID draftKey, int draftVersion) {
+        return jdbc.query("""
+                SELECT family_id, confirmed_analysis_id, result_summary
+                FROM recommendation_runs WHERE id=? AND family_id=? AND draft_key=?
+                AND JSON_EXTRACT(target_input_snapshot, '$.draftVersion') = ?
+                """,
+                (row, index) -> new StoredRun(familyId, UUID.fromString(row.getString("confirmed_analysis_id")),
+                        null, row.getString("result_summary")), runId.toString(), familyId.toString(),
+                draftKey.toString(), draftVersion).stream().findFirst();
     }
 
     public Optional<AdjustmentCandidate> findCandidate(UUID runId, UUID candidateId) {

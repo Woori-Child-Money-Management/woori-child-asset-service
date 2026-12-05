@@ -193,8 +193,11 @@ class Be1HouseholdFinanceAdapterIntegrationTests {
         assertThat(planAccess.find(b, familyId, Action.DELETE)).isNull();
         assertThat(planAccess.find(b, familyId, Action.READ)).isEqualTo(roster);
         InitialPlanService.FamilyAccess confirmRoster =
-                transactions.execute(tx -> planAccess.find(b, familyId, Action.CONFIRM));
+                transactions.execute(tx -> planAccess.find(a, familyId, Action.CONFIRM));
         assertThat(confirmRoster).isEqualTo(roster);
+        InitialPlanService.FamilyAccess invitedConfirmation =
+                transactions.execute(tx -> planAccess.find(b, familyId, Action.CONFIRM));
+        assertThat(invitedConfirmation).isNull();
     }
 
     private void consent(UUID actor, String body) throws Exception {

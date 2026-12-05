@@ -19,6 +19,7 @@ public final class ReviewPartners {
 
         void requireChild(UUID user, UUID family, UUID child, boolean manage);
 
+        void requirePlanOwner(UUID user, UUID family);
         void requireGoal(UUID user, UUID goal);
 
         void requireScope(UUID user, UUID family, String scopeKey);
