@@ -235,7 +235,7 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
         </div>}
       </>}
       {run && designing && editing && <>
-        {editing.items.every((item) => item.assetClass) ? <BudgetChart budget={run.monthlyBudgetKrw} amounts={{
+        {editing.items.every((item) => item.assetClass) ? <BudgetChart splitDeposits budget={run.monthlyBudgetKrw} amounts={{
           예금: editing.items.filter((item) => item.assetClass === "CASH").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
           적금: editing.items.filter((item) => item.assetClass === "SAVINGS").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
           보험: editing.items.filter((item) => item.assetClass === "INSURANCE").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
@@ -254,29 +254,58 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
           const original = candidate?.items[index];
           const forecast = preview
             ? preview.items?.find((row) => row.productId === item.productId && row.optionCode === item.optionCode
-                && row.monthlyAmountKrw === item.monthlyAmountKrw)
+                && row.monthlyAmountKrw === item.monthlyAmountKrw && row.paymentMonths === item.paymentMonths)
             : original?.productId === item.productId && original.optionCode === item.optionCode
-              && original.monthlyAmountKrw === item.monthlyAmountKrw ? original : undefined;
+              && original.monthlyAmountKrw === item.monthlyAmountKrw && original.paymentMonths === item.paymentMonths ? original : undefined;
           const insurance = group === "보험";
           const detail = productDetails[item.productId];
-          return <Card className="direct-editable-product selected" key={`${item.productId}:${item.optionCode}`}>
-            <div className="row"><span className="badge">시연용 상품 · {assetInfo(item.assetClass).label}</span><label className="direct-product-check push">
+          const asset = item.assetClass ?? detail?.summary.assetClass;
+          const productOption = detail?.summary.options.find((option) => option.optionCode === item.optionCode);
+          const canSetMonths = asset === "CASH" || asset === "BOND_FUND" || asset === "EQUITY_FUND";
+          const savingsOptions = asset === "SAVINGS" ? detail?.summary.options.filter((option) =>
+            option.active && option.termMonths != null && option.termMonths <= draft.goal.durationMonths) ?? [] : [];
+          const changePeriod = (paymentMonths: number, optionCode = item.optionCode) => {
+            setEditing({ ...editing, items: editing.items.map((row, i) => i === index
+              ? { ...row, paymentMonths, optionCode } : row) });
+            setPreview(null);
+          };
+          return <Card className="direct-editable-product selected" key={item.productId}>
+            <div className="row"><span className="badge">시연용 상품 · {assetInfo(item.assetClass ?? detail?.summary.assetClass).label}</span><label className="direct-product-check push">
               <input type="checkbox" checked disabled aria-label={`${productNames[item.productId] ?? item.catalogKey} 선택`} />
               <span>선택</span>
             </label></div>
             <h2>{productNames[item.productId] ?? item.catalogKey}</h2>
             <Field label="상품별 월 납입액" aria-label={`${productNames[item.productId] ?? item.catalogKey} 월 납입액`} suffix="원"
-              type="number" min="0" step="1" inputMode="numeric" disabled={pending} value={item.monthlyAmountKrw} onChange={(event) => {
+              type="number" min="0" step="1" inputMode="numeric" disabled={pending} readOnly={insurance} value={item.monthlyAmountKrw} onChange={(event) => {
               const value = event.target.valueAsNumber;
               setEditing({ ...editing, items: editing.items.map((row, i) => i === index
                 ? { ...row, monthlyAmountKrw: Number.isSafeInteger(value) && value >= 0 ? value : 0 } : row) });
               setPreview(null);
             }} />
-            <label className="direct-select-label">납입기간
-              <select value={item.paymentMonths} disabled>
-                <option value={item.paymentMonths}>{duration(item.paymentMonths)} · {item.paymentMonths}개월</option>
-              </select>
-            </label>
+            {canSetMonths ? (
+              <label className="direct-select-label">납입기간
+                <select value={item.paymentMonths} disabled={pending} onChange={(event) => changePeriod(Number(event.target.value))}>
+                  {Array.from({ length: draft.goal.durationMonths }, (_, index) => index + 1).map((months) =>
+                    <option key={months} value={months}>{months}개월</option>)}
+                </select>
+              </label>
+            ) : savingsOptions.length > 1 ? (
+              <label className="direct-select-label">가입·납입기간
+                <select value={item.optionCode} disabled={pending} onChange={(event) => {
+                  const option = savingsOptions.find((entry) => entry.optionCode === event.target.value);
+                  if (option?.termMonths) changePeriod(option.termMonths, option.optionCode);
+                }}>
+                  {savingsOptions.map((option) => <option key={option.optionCode} value={option.optionCode}>
+                    {option.termMonths}개월
+                  </option>)}
+                </select>
+              </label>
+            ) : (
+              <p>납입기간 {duration(item.paymentMonths)}
+                {insurance && productOption?.termMonths != null && ` · 만기 ${duration(productOption.termMonths)}`}
+                {insurance && " (납입기간과 월 보험료 고정)"}
+              </p>
+            )}
             <p className="small muted integrated-product-terms">자녀 목표기간은 {duration(draft.goal.durationMonths)}이며, 상품 납입기간과 별도예요.</p>
             <div className="direct-product-projection">
               <div className="row">

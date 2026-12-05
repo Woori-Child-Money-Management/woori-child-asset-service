@@ -301,18 +301,29 @@ public class PlanConfirmationService {
             var saved = entry.getValue();
             var item = saved.input();
             var forecast = saved.forecast();
-            var option = candidate.items().stream().filter(value -> value.optionId().equals(entry.getKey())
-                            && value.option().productId().equals(item.productId())
-                            && value.option().optionCode().equals(item.optionCode()))
+            var original = candidate.items().stream().filter(value -> value.option().productId().equals(item.productId()))
                     .findFirst().orElseThrow(() -> new RecommendationException(PLAN_NOT_CONFIRMABLE));
+            var conditions = original.option().conditions();
+            int contractMonths = original.contractMonths();
+            if (!original.optionId().equals(entry.getKey()) || !original.option().optionCode().equals(item.optionCode())) {
+                if (simulation.input().draftVersion() == null
+                        || forecast.assetClass() != com.woori.childasset.portfolio.allocation.application.AssetClass.SAVINGS) {
+                    throw new RecommendationException(PLAN_NOT_CONFIRMABLE);
+                }
+                var replacement = products.savingsPeriodOption(context, mode, item.productId(), item.optionCode())
+                        .filter(option -> option.optionId().equals(entry.getKey()) && option.months() == item.paymentMonths())
+                        .orElseThrow(() -> new RecommendationException(STALE_CONTEXT));
+                conditions = replacement.conditions();
+                contractMonths = replacement.months();
+            }
             if (!item.selected() || item.monthlyAmountKrw() <= 0 || item.monthlyAmountKrw() != forecast.monthlyAmountKrw()
                     || item.paymentMonths() != forecast.paymentMonths() || !item.productId().equals(forecast.productId())
                     || !item.optionCode().equals(forecast.optionCode())) {
                 throw new RecommendationException(PLAN_NOT_CONFIRMABLE);
             }
             var current = products.forecastAdjustment(context, candidate.riskLimits(), mode, facts,
-                    new AdjustmentInput(item.productId(), entry.getKey(), forecast.assetClass(), option.option().conditions(),
-                            option.contractMonths(), item.monthlyAmountKrw(), item.paymentMonths()));
+                    new AdjustmentInput(item.productId(), entry.getKey(), forecast.assetClass(), conditions,
+                            contractMonths, item.monthlyAmountKrw(), item.paymentMonths()));
             var originalQuote = saved.refundQuote();
             if (!(current.outcome() instanceof Forecast latest) || !forecast.receiptDate().equals(latest.availableOn())
                     || forecast.principalKrw() != latest.principalKrw() || forecast.expectedReceiptKrw() != latest.baseNetKrw()

@@ -27,6 +27,7 @@ import com.woori.childasset.portfolio.recommendation.application.RecommendationS
 import com.woori.childasset.portfolio.recommendation.persistence.RecommendationRunRepository;
 import com.woori.childasset.portfolio.recommendation.persistence.RecommendationRunRepository.AdjustmentCandidate;
 import com.woori.childasset.portfolio.recommendation.persistence.RecommendationRunRepository.AdjustmentItem;
+import com.woori.childasset.portfolio.recommendation.persistence.RecommendationRunRepository.OptionSnapshot;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -130,7 +131,7 @@ public class PortfolioAdjustmentService {
         for (var item : request.items()) {
             rows.add(evaluateRow(item, options.get(item.productId()), originals.get(item.productId()),
                     counts.getOrDefault(item.productId(), 0) > 1, context, candidate.riskLimits(),
-                    Mode.valueOf(run.mode()), current.verifiedFacts(), snapshots));
+                    Mode.valueOf(run.mode()), current.verifiedFacts(), snapshots, draftVersion != null));
         }
 
         var result = assemble(request, run, context, candidate.riskLimits(), rows);
@@ -145,10 +146,24 @@ public class PortfolioAdjustmentService {
 
     private DraftRow evaluateRow(Item item, AdjustmentItem option, ForecastItem original, boolean duplicate,
                                  RecommendationContext context, RiskAmounts limits, Mode mode, VerifiedFacts facts,
-                                 Map<String, ItemSnapshot> snapshots) {
-        if (option == null || original == null || !item.optionCode().equals(option.option().optionCode())
-                || !item.optionCode().equals(original.optionCode())) {
+                                 Map<String, ItemSnapshot> snapshots, boolean initialDraft) {
+        if (option == null || original == null || !original.optionCode().equals(option.option().optionCode())) {
             return invalid(item, "OPTION_OUTSIDE_CANDIDATE", "optionCode");
+        }
+        if (!item.optionCode().equals(original.optionCode())) {
+            if (!initialDraft || original.assetClass() != SAVINGS) {
+                return invalid(item, "OPTION_OUTSIDE_CANDIDATE", "optionCode");
+            }
+            var replacement = products.savingsPeriodOption(context, mode, item.productId(), item.optionCode()).orElse(null);
+            if (replacement == null || replacement.months() != item.paymentMonths()) {
+                return invalid(item, "OPTION_OUTSIDE_CANDIDATE", "optionCode");
+            }
+            option = new AdjustmentItem(replacement.optionId(), replacement.months(),
+                    new OptionSnapshot(item.productId(), option.option().productCode(), item.optionCode(), replacement.conditions()));
+        }
+        if (initialDraft && original.assetClass() == INSURANCE && item.selected()
+                && (item.paymentMonths() != original.paymentMonths() || item.monthlyAmountKrw() != original.monthlyAmountKrw())) {
+            return invalid(item, "FIXED_INSURANCE_TERMS", null);
         }
         if (!item.selected()) {
             return row(item, RowStatus.NOT_SELECTED, null, List.of());
