@@ -1,21 +1,26 @@
 import {
   AccentTitle,
-  BigNumber,
+  AgentBubble,
+  AgentCaption,
+  AgentCard,
+  AgentChoices,
+  AgentCompareRow,
+  AgentFlow,
+  AgentNumber,
+  AgentProductRow,
+  AgentSplitBar,
+  AgentTag,
+  AgentTrendBars,
   Button,
   Card,
-  DonutChart,
   Notice,
-  OptionCard,
-  Pill,
-  ProductRow,
 } from "./components";
-import { money } from "./model";
+import { duration, man, money } from "./model";
 import type { FlowProps } from "./Registration";
-import { designFromPortfolio, wonAmount } from "./plan-calculations";
+import { designFromPortfolio } from "./plan-calculations";
 import { createDecreaseDraft, currentSurplusEvent, decreasePreview, eligibleDecreases, eventDecrease, hasDecreaseSignal, isLegacyIncreaseFixture, revisedMonthlyInput } from "./replan";
 import { WonField } from "./PlanControls";
 import { directCatalog } from "./plan-catalog";
-import { BudgetChart } from "./DirectCharts";
 
 export default function ReplanFlow({
   s, update, go, footer, fail, save: _save, saving: _saving,
@@ -59,43 +64,35 @@ export default function ReplanFlow({
   if (s.screen === "replan-complete") {
     const record = s.changeHistory?.find((item) => item.eventId === event.id && item.kind === "decrease");
     return (
-      <>
-        <div className="flow-head">
-          <Pill tone="white">월 납입 조정 · 모의 저장 완료</Pill>
-          <AccentTitle lines={["우리 가족의", "월 납입 부담을 줄였어요."]} />
-          <p className="flow-lead">확인한 감액안을 계획에 반영했어요.</p>
-        </div>
-        <Card className="flow-card">
-          <h2>월 납입액 변경</h2>
-          {record ? (
-            <>
-              <BigNumber
-                value={money(record.after.portfolio.monthly)}
-                unit="변경 후 월 납입액"
+      <AgentFlow>
+        <span className="agent-done-pill">월 납입 조정 · 저장 완료</span>
+        <AccentTitle lines={["우리 가족의", <>월 납입 부담을<br />줄였어요.</>]} />
+        {record ? (
+          <AgentCard>
+            <AgentNumber
+              accent
+              value={man(record.after.portfolio.monthly).replace("만", "")}
+              unit="만 원 / 월"
+              caption={`${money(record.before.portfolio.monthly)}에서 ${money(record.before.portfolio.monthly - record.after.portfolio.monthly)} 줄었어요`}
+            />
+            <div className="agent-divider" />
+            {directCatalog.filter((product) =>
+              (designFromPortfolio(record.before.portfolio).terms[product.id]?.monthly ?? 0) !==
+              (designFromPortfolio(record.after.portfolio).terms[product.id]?.monthly ?? 0),
+            ).map((product) => (
+              <AgentCompareRow
+                key={product.id}
+                label={<span className="agent-row-name">{product.name}</span>}
+                before={man(designFromPortfolio(record.before.portfolio).terms[product.id]?.monthly ?? 0)}
+                after={money(designFromPortfolio(record.after.portfolio).terms[product.id]?.monthly ?? 0)}
+                accent
               />
-              <p className="flow-card-text">
-                기존 {money(record.before.portfolio.monthly)}에서 월{" "}
-                {money(record.before.portfolio.monthly - record.after.portfolio.monthly)} 줄였어요.
-              </p>
-              {directCatalog.filter((product) =>
-                (designFromPortfolio(record.before.portfolio).terms[product.id]?.monthly ?? 0) !==
-                (designFromPortfolio(record.after.portfolio).terms[product.id]?.monthly ?? 0),
-              ).map((product) => (
-                <div className="summary-line" key={product.id}>
-                  <span>{product.name}</span>
-                  <strong>
-                    {money(designFromPortfolio(record.before.portfolio).terms[product.id]?.monthly ?? 0)}
-                    {" → "}
-                    {money(designFromPortfolio(record.after.portfolio).terms[product.id]?.monthly ?? 0)}
-                  </strong>
-                </div>
-              ))}
-            </>
-          ) : <Notice>홈에서 저장된 감액 이력을 확인해 주세요.</Notice>}
-        </Card>
-        <Notice>모의 계획만 저장했어요. 실제 상품의 해지·납입 변경·거래는 이루어지지 않아요.</Notice>
+            ))}
+          </AgentCard>
+        ) : <Notice>홈에서 저장된 감액 이력을 확인해 주세요.</Notice>}
+        <AgentBubble>계획에 반영했어요.<br />가족 보호자도 바뀐 계획을 볼 수 있어요.</AgentBubble>
         {footer("홈에서 변경 계획 확인하기", () => go("home"))}
-      </>
+      </AgentFlow>
     );
   }
   if (!hasDecreaseSignal(event))
@@ -123,184 +120,136 @@ export default function ReplanFlow({
   const after = s.draftPortfolio;
   if (s.screen === "replan-products" && after?.design) {
     const design = after.design;
+    const groups = new Map<string, number>();
+    design.lines.forEach((line) => {
+      const group = directCatalog.find((item) => item.id === line.productId)?.group ?? "기타";
+      if (line.monthly > 0) groups.set(group, (groups.get(group) ?? 0) + line.monthly);
+    });
+    const unused = design.budget - after.monthly;
     return (
-      <>
-        <div className="flow-head">
-          <Pill tone="white">감액 결과 미리보기 · 저장 전</Pill>
-          <AccentTitle lines={["줄어든 월 납입액을", "한 번 더 확인해요."]} />
-          <p className="flow-lead">기존 상품은 유지하고 선택한 상품의 납입액만 줄였어요.</p>
-        </div>
-        <Card className="flow-card">
-          <div className="summary-line">
-            <span>총 월 납입액</span>
-            <strong>{money(plan.portfolio.monthly)} → {money(after.monthly)}</strong>
+      <AgentFlow>
+        <AccentTitle lines={["줄어든 월 납입액을", "한 번 더 확인해요."]} />
+        <AgentCard>
+          <AgentNumber
+            value={man(after.monthly).replace("만", "")}
+            unit="만 원 / 월"
+            caption={`${money(plan.portfolio.monthly)}에서 줄었어요`}
+          />
+          <AgentSplitBar parts={[...groups].map(([label, value]) => ({ label, value }))} />
+          <div>
+            {design.lines.filter((line) => line.monthly > 0 || (before.terms[line.productId]?.monthly ?? 0) > 0).map((line) => {
+              const product = directCatalog.find((item) => item.id === line.productId);
+              const oldMonthly = before.terms[line.productId]?.monthly ?? 0;
+              const changed = oldMonthly !== line.monthly;
+              return (
+                <AgentProductRow
+                  key={line.productId}
+                  name={product?.name ?? line.productId}
+                  tag={changed ? "감액" : undefined}
+                  before={changed ? man(oldMonthly) : undefined}
+                  after={money(line.monthly)}
+                  accent={changed}
+                />
+              );
+            })}
           </div>
-          <div className="summary-line">
-            <span>최근 월 가용금액</span><strong>{money(latest)}</strong>
-          </div>
-        </Card>
-        <BudgetChart amounts={after.amounts} budget={design.budget} />
-        <div className="section-heading"><h2>감액 후 상품별 구성</h2></div>
-        {design.lines.map((line) => {
-          const product = directCatalog.find((item) => item.id === line.productId);
-          const oldMonthly = before.terms[line.productId]?.monthly ?? 0;
-          const changed = oldMonthly !== line.monthly;
-          return (
-            <Card className={`readonly-product ${changed ? "replan-changed-product" : ""}`} key={line.productId}>
-              <div className="row">
-                <strong>{product?.name ?? line.productId}</strong>
-                <Pill tone={changed ? "sky" : "outline"}>{changed ? "납입액 감액" : "유지"}</Pill>
-              </div>
-              <div className="summary-line">
-                <span>{product?.group ?? "상품"} · 월 납입액</span>
-                <strong>{changed ? `${money(oldMonthly)} → ` : ""}{money(line.monthly)}</strong>
-              </div>
-            </Card>
-          );
-        })}
-        <Notice>최종 확인에서 저장하기 전까지 기존 계획은 바뀌지 않아요.</Notice>
-        <Button variant="secondary" onClick={() => go("replan-compare")}>감액 금액 수정하기</Button>
+          {unused > 0 && <AgentCompareRow label="남는 예산" after={money(unused)} />}
+        </AgentCard>
+        <AgentCaption>확정 전에는 지금 계획이 그대로예요.</AgentCaption>
         {footer("감액 계획 최종 확인", () => go("approval"))}
-      </>
+      </AgentFlow>
     );
   }
 
-  return (
-    <>
-      <div className="flow-head">
-        <Pill tone="white">잉여자금 감소 · 모의 제안</Pill>
-        <AccentTitle lines={s.screen === "surplus-proposal"
-          ? ["줄어든 여력에 맞춰,", "납입 계획을 살펴봐요."]
-          : ["변경 전후를 비교하고", "월 납입액을 줄여봐요."]} />
-        <p className="flow-lead">실제 자동 감지가 아닌 시연용 가계 변화예요.</p>
-      </div>
-      <Card className="flow-card surplus-card">
-        <div className="flow-card-head">
-          <span>월 잉여액 변화</span><Pill tone="sky">3개월 연속 기준보다 감소</Pill>
-        </div>
-        <BigNumber
-          size="display"
-          value={`−${(reduction / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}`}
-          unit="만 원 / 월"
-        />
-        <div className="surplus-donut">
-          {event.baseline > 0 && latest >= 0 ? <DonutChart
-            label="기준 월 잉여액 중 줄어든 금액과 현재 남은 금액"
-            size={200} thickness={28}
-            parts={[
-              { value: reduction, color: "var(--color-primary)", label: "줄어든 금액" },
-              { value: latest, color: "var(--color-primary-soft)", label: "현재 잉여액" },
-            ]}
-          >
-            <strong className="recommend-donut-value">{money(latest)}</strong>
-            <small>최근 월 잉여액</small>
-          </DonutChart> : <BigNumber value={money(latest)} unit="최근 월 가용금액" />}
-        </div>
-        <div className="product-rows">
-          <ProductRow color="var(--color-primary)" name="줄어든 금액"
-            description="기준 월과 최근 완료월의 차이" amount={`−${money(reduction)}`} />
-          <ProductRow color="var(--color-primary-soft)" name="현재 잉여액"
-            description={`기준 월 잉여액 ${money(event.baseline)}`} amount={money(latest)} />
-        </div>
-        <div className="surplus-trend">
-          {event.months.map((month, index) => (
-            <div key={month.label} className={index === event.months.length - 1 ? "is-current" : ""}>
-              <small>{month.label}</small>
-              <strong>{money(month.amount)}</strong>
-              <small>기준 대비 −{money(event.baseline - month.amount)}</small>
-            </div>
-          ))}
-        </div>
-        <p className="flow-card-text">
-          세 달 모두 기준 월보다 5만 원 이상 줄어든 시연 상황이에요. 월 가용금액과 자녀 납입 예산은 서로 다른 금액이에요.
-        </p>
-      </Card>
-      {s.screen === "surplus-proposal" ? (
-        <>
-          <div className="flow-subheading"><h2>앞으로의 납입을 함께 살펴봐요</h2></div>
-          <div className="option-cards">
-            <OptionCard title="기존 상품 납입 줄여보기"
-              description="새 상품을 추가하지 않고 납입액을 줄여 비교해요. 보험료는 유지해요."
-              disabled={!targets.length} onClick={openCompare} />
-            <OptionCard title="지금 계획 유지하기"
-              description="이번 제안을 닫고 기존 상품과 월 납입액을 그대로 유지해요."
-              onClick={keepCurrent} />
+  if (s.screen === "surplus-proposal")
+    return (
+      <AgentFlow>
+        <AccentTitle lines={["줄어든 여력에 맞춰,", "납입 계획을 살펴봐요."]} />
+        <AgentCard>
+          <div className="agent-card-head">
+            <span className="agent-caption-label">월 가용금액</span>
+            <AgentTag>3개월 연속 줄었어요</AgentTag>
           </div>
-          {!targets.length && <Notice warning>모의 조건으로 감액을 비교할 상품이 없어요. 기존 계획은 그대로 유지돼요.</Notice>}
-          <p className="flow-note is-left">
-            시연용 계약 조건으로 비교해요. 실제 감액 가능 여부는 별도 확인이 필요해요.
-            저장 전에는 기존 계획이 바뀌지 않아요.
-          </p>
-          {footer("감액안 검토하기", openCompare, !targets.length)}
-        </>
-      ) : (
-        <>
-          <label className="direct-select-label">
-            납입액을 줄일 모의 상품
-            <select value={draft.productId} onChange={(e) => change({
-              productId: e.target.value, revisedMonthlyBudgetKrw: "", acknowledged: false,
-            })}>
-              {targets.map((target) => (
-                <option key={target.product.id} value={target.product.id}>
-                  {target.product.name} · 현재 {wonAmount(target.current)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <WonField label="변경 후 자녀의 월 납입 총액" value={revisedMonthlyInput(draft, plan)}
-            onChange={(revisedMonthlyBudgetKrw) => change({ revisedMonthlyBudgetKrw, acknowledged: false })} onError={fail}
-            hint={`현재 총액 ${wonAmount(plan.portfolio.monthly)}보다 적게 입력해 주세요.`} />
-          <Notice>입력한 총액에 맞춰 선택한 모의 상품의 납입액을 줄여요. 시연용 계약 조건을 적용하며 보험료·정액적금은 유지해요.</Notice>
-          {preview.portfolio && (
-            <Card className="flow-card">
-              <h2>감액 전후 비교</h2>
-              <div className="summary-line">
-                <span>총 월 납입액</span>
-                <strong>{money(plan.portfolio.monthly)} → {money(preview.portfolio.monthly)}</strong>
-              </div>
-              <div className="summary-line">
-                <span>설정 월 예산</span>
-                <strong>{money(Number(before.budgetInput))} → {money(preview.portfolio.design!.budget)}</strong>
-              </div>
-              <div className="summary-line">
-                <span>목표일 예상액</span>
-                <strong>{money(preview.beforePortfolio!.result)} → {money(preview.portfolio.result)}</strong>
-              </div>
-              <div className="summary-line">
-                <span>변경 후 목표 부족액</span>
-                <strong>{money(Math.max(0, plan.goal.amount - preview.portfolio.result))}</strong>
-              </div>
-              <div className="summary-line">
-                <span>가구 전체 월 납입액</span>
-                <strong>{money(preview.portfolio.monthly + preview.otherMonthly!)}</strong>
-              </div>
-              <div className="summary-line">
-                <span>최근 월 가용금액</span><strong>{money(latest)}</strong>
-              </div>
-            </Card>
+          <div className="agent-number is-accent is-large">
+            −{man(reduction).replace("만", "")}<span> 만 원 / 월</span>
+          </div>
+          <AgentTrendBars
+            label={`기준 ${money(event.baseline)}, ${event.months.map((month) => `${month.label} ${money(month.amount)}`).join(", ")}`}
+            bars={[
+              { label: "기준", amount: event.baseline },
+              ...event.months.map((month, index) => ({
+                label: index === event.months.length - 1 ? "지난달" : month.label,
+                amount: month.amount,
+              })),
+            ]}
+          />
+        </AgentCard>
+        <AgentBubble>
+          {plan.portfolio.monthly <= latest
+            ? <>{plan.child.name} 계획은 지금도 낼 수 있어요.<br />부담되면 줄여볼까요?</>
+            : <>지금 계획이 월 가용금액보다 커요.<br />납입액을 줄여볼까요?</>}
+        </AgentBubble>
+        <AgentChoices
+          primary={{ label: "기존 상품 납입 줄여보기", onClick: openCompare, disabled: !targets.length }}
+          secondary={{ label: "지금 계획 유지하기", onClick: keepCurrent }}
+        />
+        {!targets.length && <Notice warning>모의 조건으로 감액을 비교할 상품이 없어요. 기존 계획은 그대로 유지돼요.</Notice>}
+      </AgentFlow>
+    );
+
+  const revised = revisedMonthlyInput(draft, plan);
+  return (
+    <AgentFlow>
+      <AccentTitle lines={["월 납입액을", "얼마로 줄일까요?"]} />
+      <AgentCard>
+        <label className="direct-select-label">
+          줄일 상품
+          <select value={draft.productId} onChange={(e) => change({
+            productId: e.target.value, revisedMonthlyBudgetKrw: "", acknowledged: false,
+          })}>
+            {targets.map((target) => (
+              <option key={target.product.id} value={target.product.id}>
+                {target.product.name} · 지금 {money(target.current)}
+              </option>
+            ))}
+          </select>
+          <small className="agent-caption">보험료·정액적금은 그대로 둬요</small>
+        </label>
+        <WonField label="바꾼 뒤 월 납입액" value={revised}
+          onChange={(revisedMonthlyBudgetKrw) => change({ revisedMonthlyBudgetKrw, acknowledged: false })} onError={fail}
+          hint={`지금 ${money(plan.portfolio.monthly)}보다 적게 정해요`} />
+      </AgentCard>
+      {preview.portfolio && (
+        <AgentCard title="바꾸면 이렇게 돼요">
+          <AgentCompareRow label="월 납입액" before={man(plan.portfolio.monthly)} after={money(preview.portfolio.monthly)} accent />
+          <AgentCompareRow label={`${duration(preview.portfolio.months)} 뒤 예상 금액`}
+            before={man(preview.beforePortfolio!.result)} after={money(preview.portfolio.result)} />
+          <AgentCompareRow label="목표까지 부족" after={money(Math.max(0, plan.goal.amount - preview.portfolio.result))} />
+          {!!preview.otherMonthly && (
+            <AgentCompareRow label="가구 전체 월 납입액" after={money(preview.portfolio.monthly + preview.otherMonthly)} />
           )}
-          {preview.error && revisedMonthlyInput(draft, plan) && <Notice warning>{preview.error}</Notice>}
-          {preview.validation && <Notice warning>{preview.validation}</Notice>}
-          {preview.capacityExceeded && (
-            <label className="check-label">
-              <input type="checkbox" checked={draft.acknowledged}
-                onChange={(e) => change({ acknowledged: e.target.checked })} />
-              <span>변경 후에도 가구 납입액이 최근 월 가용금액을 넘는 것을 확인했어요.</span>
-            </label>
-          )}
-          <Button variant="secondary" onClick={() => go("surplus-proposal")}>제안 선택으로 돌아가기</Button>
-          <Notice>두 예상액은 같은 상품별 계산 가정으로 비교했어요. 기존 자금은 합산하지 않아요. 최종 확인 전까지 기존 계획은 유지돼요.</Notice>
-          {footer("감액 결과 미리보기", () => {
-            if (!preview.portfolio || !preview.prepared || preview.error || preview.validation) return;
-            update({
-              goal: { ...plan.goal },
-              planDesign: preview.prepared.planDesign,
-              draftPortfolio: preview.portfolio,
-            });
-            go("replan-products");
-          }, !!preview.error || !!preview.validation)}
-        </>
+          <p className="agent-note">같은 계산 가정으로 비교한 예시예요.<br />기존에 모은 돈은 합치지 않았어요.</p>
+        </AgentCard>
       )}
-    </>
+      {preview.error && revised && <Notice warning>{preview.error}</Notice>}
+      {preview.validation && <Notice warning>{preview.validation}</Notice>}
+      {preview.capacityExceeded && (
+        <label className="check-label">
+          <input type="checkbox" checked={draft.acknowledged}
+            onChange={(e) => change({ acknowledged: e.target.checked })} />
+          <span>변경 후에도 가구 납입액이 최근 월 가용금액을 넘는 것을 확인했어요.</span>
+        </label>
+      )}
+      <AgentCaption>확정 전에는 지금 계획이 그대로예요.</AgentCaption>
+      {footer("감액 결과 미리보기", () => {
+        if (!preview.portfolio || !preview.prepared || preview.error || preview.validation) return;
+        update({
+          goal: { ...plan.goal },
+          planDesign: preview.prepared.planDesign,
+          draftPortfolio: preview.portfolio,
+        });
+        go("replan-products");
+      }, !!preview.error || !!preview.validation)}
+    </AgentFlow>
   );
 }

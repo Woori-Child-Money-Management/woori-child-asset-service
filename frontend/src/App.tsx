@@ -780,7 +780,10 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
             <Icon name="back" />
           </button>
         )}
-        <strong>{screen === "household-analysis" && analysisDetailsOpen ? "소득·지출 내역" : titles[displayScreen]}</strong>
+        <strong>{screen === "household-analysis" && analysisDetailsOpen ? "소득·지출 내역"
+          : screen === "approval" && s.savedPlan && s.replanDraft?.mode === "decrease" &&
+            !s.resolvedSurplusEvents?.includes(s.replanDraft.eventId) ? "월 납입 감액 최종 확인"
+          : titles[displayScreen]}</strong>
         {screen === "home" && <button type="button" className="demo-pill" onClick={resetDemoSession} disabled={saving || serverSaving || serverPlanBusy}>시연 초기화</button>}
         {screen !== "home" && !serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
           DEMO

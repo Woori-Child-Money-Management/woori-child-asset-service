@@ -275,6 +275,9 @@ export const CAPACITY = 120000;
 export const categories: Category[] = ["예금", "적금", "펀드", "보험"];
 export const money = (n: number) =>
   `${new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 }).format(n / 10000)}만 원`;
+/** 12500 → "1.25만" (단위 "원" 없이) */
+export const man = (n: number) =>
+  `${new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 }).format(n / 10000)}만`;
 export const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 export const duration = (months: number) =>
   `${Math.floor(months / 12) ? `${Math.floor(months / 12)}년` : ""}${months % 12 ? ` ${months % 12}개월` : ""}`.trim();

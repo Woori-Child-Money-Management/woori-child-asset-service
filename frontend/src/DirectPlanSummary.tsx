@@ -1,5 +1,13 @@
 import {
   AccentTitle,
+  AgentBubble,
+  AgentCaption,
+  AgentCard,
+  AgentCompareRow,
+  AgentFlow,
+  AgentNumber,
+  AgentProductRow,
+  AgentProgress,
   AiBanner,
   BigNumber,
   Button,
@@ -14,6 +22,7 @@ import {
 import {
   categories,
   duration,
+  man,
   money,
   type Portfolio,
 } from "./model";
@@ -57,6 +66,62 @@ export default function DirectPlanSummary({
         childName={child.name}
       />
     );
+  if (decreasing && before) {
+    const ratio = goal.amount > 0 ? (p.result / goal.amount) * 100 : 0;
+    const monthlyCut = before.monthly - p.monthly;
+    const resultCut = Math.max(0, before.result - p.result);
+    const beforeDesign = designFromPortfolio(before);
+    return (
+      <AgentFlow>
+        <AccentTitle lines={["월 납입 부담을 줄인", "계획을 확인해요"]} />
+        <AgentBubble>
+          매달 <b>{money(monthlyCut)}</b>을 덜 내는 대신,<br />
+          {duration(p.months)} 뒤 예상 금액은 <b>{money(Math.round(resultCut / 10000) * 10000)}</b> 줄어요.
+        </AgentBubble>
+        <AgentCard
+          title={`${child.name}의 ${goal.name}`}
+          aside={<span className="agent-caption">목표 {money(goal.amount)} · {duration(p.months)}</span>}
+        >
+          <AgentNumber
+            label={`${duration(p.months)} 뒤 예상 금액`}
+            value={man(p.result).replace("만", "")}
+            unit="만 원"
+            caption={`지금 계획이면 ${money(before.result)}`}
+          />
+          <AgentProgress
+            ratio={ratio}
+            left={`목표의 ${Math.round(ratio * 10) / 10}%`}
+            right={p.result < goal.amount ? `${money(goal.amount - p.result)} 부족` : "목표 달성"}
+          />
+          <div className="agent-divider" />
+          <AgentCompareRow label="월 납입액" before={man(before.monthly)} after={money(p.monthly)} accent />
+          {p.premium > 0 && <AgentCompareRow label="월 보험료" after={money(p.premium)} />}
+        </AgentCard>
+        <AgentCard title="상품 구성">
+          <div>
+            {snapshot.lines.filter((line) => line.monthly > 0).map((line) => {
+              const product = directCatalog.find((item) => item.id === line.productId);
+              const changed = (beforeDesign.terms[line.productId]?.monthly ?? 0) !== line.monthly;
+              return (
+                <AgentProductRow
+                  key={line.productId}
+                  name={product?.name ?? line.productId}
+                  description={`납입기간 ${duration(line.months)}`}
+                  after={money(line.monthly)}
+                  accent={changed}
+                />
+              );
+            })}
+          </div>
+        </AgentCard>
+        <AgentCaption>
+          지금 계산 가정에 따른 예시예요. 실제 수령액을 보장하지 않고, 기존에 모은 돈은 합치지 않았어요.
+          실제 가입·거래는 일어나지 않아요.
+        </AgentCaption>
+        {footer(saving ? "계획 모의 저장 중…" : "감액 계획 확인하고 저장", () => save(), saving)}
+      </AgentFlow>
+    );
+  }
   return (
     <>
       <div className="flow-head">
