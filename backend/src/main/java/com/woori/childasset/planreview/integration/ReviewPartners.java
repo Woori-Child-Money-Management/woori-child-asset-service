@@ -47,9 +47,13 @@ public final class ReviewPartners {
             long minimumKrw,
             long stepKrw,
             boolean availableAtGoal,
-            String condition) {}
+            String condition,
+            String assetClass) {}
 
-    public record Conditions(List<Item> items, int remainingPayments) {}
+    public record InitialProfile(
+            String investorType, String preferenceType, Map<String, Integer> targetWeightsPercent) {}
+
+    public record Conditions(List<Item> items, int remainingPayments, InitialProfile initialProfile) {}
 
     public record Projection(long monthlyKrw, long expectedKrw, long shortfallKrw) {}
 

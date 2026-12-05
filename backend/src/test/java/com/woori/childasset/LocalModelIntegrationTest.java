@@ -56,7 +56,7 @@ class LocalModelIntegrationTest {
     }
 
     @Test
-    void confirmedMonthsThroughRealToolCallsAndJointApproval() {
+    void confirmedMonthsThroughRealToolCallsAndOwnerApproval() {
         var inputs = new SavingsReviewAgentTest();
         inputs.givenBalance(2720000);
         Plan plan = inputs.plan;
@@ -130,9 +130,8 @@ class LocalModelIntegrationTest {
         var selected = detail.options().getLast();
         assertThat(selected.evidence().comparisonNumber()).isEqualTo(2);
         assertThat(approval.apply(parent, event, selected.optionId(), "first").approvalStatus())
-                .isEqualTo("PENDING");
-        assertThat(approval.apply(second, event, selected.optionId(), "second").approvalStatus())
                 .isEqualTo("APPLIED");
+        verify(planning).apply(family, plan.withBudget(500000), selected.comparison(), Set.of(parent));
         assertThat(flow.active(parent, family)).isEmpty();
         var change = approval.history(parent, plan.goalId(), 10, null).items().getFirst();
         assertThat(change.revisionNo()).isEqualTo(2);
