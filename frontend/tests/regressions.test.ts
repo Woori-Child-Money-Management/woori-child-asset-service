@@ -189,3 +189,40 @@ test("over-capacity needs acknowledgement and applying changes only the selected
   assert.equal(saved.savedPlan!.portfolio.monthly, preview.request!.revisedMonthlyBudgetKrw);
   assert.ok(decreasePreview(saved).error, "resolved event cannot be applied again");
 });
+
+
+// Review choices must preserve exclusions and the server's monthly rounding boundary.
+import { includeUnselected, needsReview, previewAnalysis } from "../src/analysis-review";
+import type { AnalysisDraft, ReviewGroup } from "../src/be2FinanceApi";
+const reviewGroup = (groupId: string, patch: Partial<ReviewGroup> = {}): ReviewGroup => ({
+  groupId, label: groupId, category: "FIXED_EXPENSE", classification: "REVIEW_REQUIRED",
+  decisionMode: "INCLUDE_OR_EXCLUDE", itemCount: 1, totalKrw: 100000, transferId: null, ...patch,
+});
+test("전체 반영은 기존 제외와 내부이체·제외 전용 제약을 보존한다", () => {
+  const groups = [reviewGroup("new"), reviewGroup("excluded"), reviewGroup("restricted", { decisionMode: "EXCLUDE_ONLY" }),
+    reviewGroup("transfer", { classification: "EXCLUDED", decisionMode: "RELEASE_TRANSFER" })];
+  const choices = { excluded: "EXCLUDE" as const };
+  const result = includeUnselected(groups, choices);
+  assert.deepEqual(result, { excluded: "EXCLUDE", new: "INCLUDE" });
+  assert.deepEqual(choices, { excluded: "EXCLUDE" });
+  assert.equal(needsReview(groups[0], result), false);
+  assert.equal(needsReview(groups[2], result), true);
+});
+test("선택 금액은 소득·지출별 합산 후 월평균 반올림하고 음수 가용액도 유지한다", () => {
+  const draft: AnalysisDraft = { analysisId: "draft", status: "DRAFT", draftVersion: 1, analysisMonths: ["2026-01", "2026-02", "2026-03"], warnings: [],
+    reviewGroups: [reviewGroup("salary", { category: "INCOME", classification: "INCLUDED", totalKrw: 100001 }),
+      reviewGroup("cost", { totalKrw: 100003 }), reviewGroup("skipped", { totalKrw: 999999 })] };
+  assert.equal(previewAnalysis(draft, {})?.monthlyAvailableKrw, 33334);
+  const result = previewAnalysis(draft, { cost: "INCLUDE", skipped: "EXCLUDE" });
+  assert.equal(result?.monthlyAvgIncomeKrw, 33334);
+  assert.equal(result?.monthlyAvgFixedExpenseKrw, 33334);
+  assert.equal(result?.monthlyAvailableKrw, 0);
+  draft.reviewGroups[1].totalKrw = 200003;
+  assert.equal(previewAnalysis(draft, { cost: "INCLUDE" })?.monthlyAvailableKrw, -33334);
+});
+test("금액이 비공개인 포함 거래는 0원으로 꾸미지 않고 예상 계산을 중단한다", () => {
+  const draft: AnalysisDraft = { analysisId: "draft", status: "DRAFT", draftVersion: 1, analysisMonths: ["2026-01"], warnings: [],
+    reviewGroups: [reviewGroup("private", { totalKrw: null })] };
+  assert.equal(previewAnalysis(draft, { private: "INCLUDE" }), null);
+  assert.equal(previewAnalysis(draft, { private: "EXCLUDE" })?.monthlyAvailableKrw, 0);
+});

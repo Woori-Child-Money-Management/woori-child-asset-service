@@ -7,6 +7,7 @@ export type ReviewGroup = {
   itemCount: number;
   totalKrw: number | null;
   transferId: string | null;
+  reasonCodes?: string[];
 };
 
 export type AnalysisDraft = {
@@ -41,7 +42,7 @@ type ReviewTransaction = {
 export type Transactions = { items: ReviewTransaction[]; nextCursor: string | null };
 export type RegisteredChild = { childId: string; displayName: string; birthDate: string };
 export type ServerFamily = { guardianId: string; familyId: string };
-export type GuardianRelationship = "MOTHER" | "FATHER";
+export type GuardianRelationship = "MOTHER" | "FATHER" | "GUARDIAN";
 export type ServerFamilyDetail = {
   familyId: string;
   myRole: "OWNER" | "GUARDIAN";

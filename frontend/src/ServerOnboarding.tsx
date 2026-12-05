@@ -83,23 +83,21 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   }
 
   return <>
-    <h1 className="signup-title">{s.screen === "start" ? <>먼저 보호자님을<br /><span>알려주세요</span></>
+    <h1 className="signup-title">{s.screen === "start" ? <>보호자님과 아이의<br /><span>관계를 알려주세요</span></>
       : <>아이의 내일을<br /><span>함께 볼 가족을</span><br />초대해요</>}</h1>
-    <p className="signup-lead">{s.screen === "start"
-      ? "다음 단계에서 배우자를 초대해 함께 준비할 수 있어요."
-      : "초대를 수락하면 같은 계획과 알림을 함께 받아요."}</p>
+    {s.screen !== "start" && <p className="signup-lead">초대를 수락하면 같은 계획과 알림을 함께 받아요.</p>}
     {!detail && !error && <p role="status">가족 정보를 불러오고 있어요.</p>}
     {error && <Notice warning>{error}</Notice>}
     {!detail && error && <Button variant="secondary" onClick={() => setRetry(retry + 1)}>다시 조회하기</Button>}
-    {detail && s.screen === "start" && <div className="signup-fields">
+    {detail && s.screen === "start" && <div className="signup-fields guardian-relationship-fields">
       <div className="signup-choice">
         <span className="signup-field-label">아이와의 관계</span>
         <div className="goal-chips" role="radiogroup" aria-label="아이와의 관계">
-          {(["MOTHER", "FATHER"] as const).map((option) => (
+          {(["MOTHER", "FATHER", "GUARDIAN"] as const).map((option) => (
             <button key={option} type="button" role="radio" aria-checked={relationship === option}
               className={relationship === option ? "active" : ""} disabled={busy}
               onClick={() => setRelationshipDraft(option)}>
-              {option === "MOTHER" ? "엄마" : "아빠"}
+              {option === "MOTHER" ? "엄마" : option === "FATHER" ? "아빠" : "보호자"}
             </button>
           ))}
         </div>
@@ -137,7 +135,6 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
         </a>
       </p>
     )}
-    {s.screen === "start" && me?.relationship && <Button variant="text" onClick={() => go("household-analysis")}>저장된 분석부터 이어보기</Button>}
     {s.screen === "start"
       ? footer(busy ? "저장 중…" : "다음", () => void saveRelationship(), !detail || !relationship || busy)
       : footer("다음 · 마이데이터 연결", () => go("connect"), !detail || busy)}

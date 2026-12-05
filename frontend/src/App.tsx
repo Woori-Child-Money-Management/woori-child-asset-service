@@ -137,6 +137,14 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
     ? { ...structuredClone(initialState), screen: startAtHome ? "home" : "splash" }
     : loadState());
   const [error, setError] = useState("");
+  const [analysisDetailsOpen, setAnalysisDetailsOpen] = useState(false);
+  const changeAnalysisDetails = (open: boolean) => {
+    setAnalysisDetailsOpen(open);
+    document.querySelector(".phone-display .main")?.scrollTo(0, 0);
+  };
+  useEffect(() => {
+    document.querySelector(".phone-display .main")?.scrollTo(0, 0);
+  }, [analysisDetailsOpen]);
   const [toast, setToast] = useState("");
   const [mode, setMode] = useState<AnalysisMode>("success");
   const [saving, setSaving] = useState(false);
@@ -197,11 +205,13 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
     if (serverFamily && next === "portfolio" && screen !== "portfolio") setServerPlanStage("portfolio");
     if (serverFamily && requested !== "invite") setServerJoining(false);
     setPromptOpen(false);
+    if (next !== "household-analysis") setAnalysisDetailsOpen(false);
     update({ ...patch, screen: next });
     window.scrollTo(0, 0);
   };
   const notify = (message: string) => setToast(message);
   const back = () => {
+    if (screen === "household-analysis" && analysisDetailsOpen) { changeAnalysisDetails(false); return; }
     if (serverFamily) {
       if (screen === "survey" && s.survey.index > 0) update({ survey: { ...s.survey, index: s.survey.index - 1 } });
       else if (screen === "survey") go("survey-intro");
@@ -665,7 +675,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
     <div className={`app-shell app-screen-${displayScreen}`}>
       {isSignup ? (
         <div className="signup-top">
-          <SignupHeader title={titles[screen]} onBack={back} />
+          <SignupHeader title={screen === "household-analysis" && analysisDetailsOpen ? "소득·지출 내역" : titles[screen]} onBack={back} />
           {((serverFamily && screen === "child-count") ||
             (!s.registrationCompleted && s.parent === s.invitation.from)) &&
             registrationStep[screen] !== undefined && (
@@ -686,7 +696,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
             <Icon name="back" />
           </button>
         )}
-        <strong>{titles[displayScreen]}</strong>
+        <strong>{screen === "household-analysis" && analysisDetailsOpen ? "소득·지출 내역" : titles[displayScreen]}</strong>
         {!serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
           DEMO
         </button>}
@@ -721,7 +731,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
       )}
       <main
         key={screen}
-        className={`main screen-${displayScreen} ${[...onboardingScreens, ...surveyScreens, "assets", "household-analysis"].includes(screen) ? "compact-screen" : ""}`}
+        className={`main screen-${displayScreen} ${screen === "household-analysis" && analysisDetailsOpen ? "finance-details-screen" : ""} ${[...onboardingScreens, ...surveyScreens, "assets", "household-analysis"].includes(screen) ? "compact-screen" : ""}`}
       >
         {storageFailed && (
           <Notice warning>
@@ -740,7 +750,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
         {(surveyScreens as readonly Screen[]).includes(screen) && <SurveyFlow {...props}
           onResultContinue={serverFamily ? () => void saveServerSurvey() : undefined}
           savingResult={serverFamily ? serverSaving : undefined} />}
-        {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily}
+        {screen === "household-analysis" && <HouseholdAnalysis {...props} detailsOpen={analysisDetailsOpen} onDetailsChange={changeAnalysisDetails} serverFamily={serverFamily}
           onServerContinue={serverFamily ? openServerGoal : undefined} />}
         {serverFamily && screen === "surplus-proposal" && serverReviewEvent && (
           <ServerReviewFlow key={serverReviewEvent} family={serverFamily} eventId={serverReviewEvent} footer={footer}

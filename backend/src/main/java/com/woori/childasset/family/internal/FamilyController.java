@@ -64,6 +64,7 @@ class FamilyController {
         GuardianRelationship relationship = switch (request.relationship()) {
             case "MOTHER" -> GuardianRelationship.MOTHER;
             case "FATHER" -> GuardianRelationship.FATHER;
+            case "GUARDIAN" -> GuardianRelationship.GUARDIAN;
             case null, default -> throw new BusinessException(ErrorCode.INVALID_INPUT);
         };
         return ApiResponse.of(families.updateRelationship(CurrentGuardian.require(principal), familyId, relationship));

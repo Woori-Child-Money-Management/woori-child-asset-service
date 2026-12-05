@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BigNumber, Button, Notice } from "./components";
 import { money } from "./model";
+import FinanceReviewDetails from "./FinanceReviewDetails";
+import { needsReview, previewAnalysis } from "./analysis-review";
 import type { FlowProps } from "./Registration";
 import {
   financeApi,
@@ -20,9 +22,11 @@ const unavailableMessages = {
   INCOMPLETE_DATA: "누락된 거래가 있어 분석할 수 없어요.",
   INSUFFICIENT_PERIOD: "최근 완료월 중 분석에 필요한 자료가 부족해요.",
 };
-const classification = { INCLUDED: "포함", EXCLUDED: "제외", REVIEW_REQUIRED: "검토 필요" };
 
-export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary, onContinue }: {
+
+export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary, onContinue, detailsOpen, onDetailsChange }: {
+  detailsOpen: boolean;
+  onDetailsChange: (open: boolean) => void;
   guardianId: string;
   familyId: string;
   footer: FlowProps["footer"];
@@ -60,6 +64,10 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
       controller.abort();
     };
   }, [api]);
+
+  useEffect(() => {
+    document.querySelector(".phone-display .main")?.scrollTo(0, 0);
+  }, [detailsOpen, draft?.analysisId]);
 
   async function execute(operation: () => Promise<void>) {
     setBusy(true);
@@ -127,92 +135,58 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     replaceDraft(null);
   }
 
-  return (
-    <>
-      <h1 className="analysis-title">우리 가족이<br />매달 모을 수 있는 돈은</h1>
-      <BigNumber size="hero"
-        value={confirmed ? (confirmed.monthlyAvailableKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : "—"}
-        unit="만 원 / 월" />
-      {confirmed && (
-        <section aria-label="서버 확정 결과">{renderSummary(confirmed)}</section>
-      )}
-      <details className="analysis-card scope-details"><summary>시연 분석 기간 선택</summary>
-        <label className="direct-select-label">은행·카드 원천 조회 기간<select value={period} disabled={busy || !!draft} onChange={(e) => { setPeriod(e.target.value as "BASELINE" | "FOLLOW_UP"); startKey.current = null; }}>
-          <option value="BASELINE">최초 기준 · 2025년 10~12월</option><option value="FOLLOW_UP">후속 변화 · 2026년 1~3월</option>
-        </select></label>
-        <p>실제 DB의 해당 기간 내역을 다시 수집해요. 후속 관리는 최초 분석·계획 확정 후 다음 기간의 분석을 확정하면 시작해요.</p>
-        <p>검토 항목은 포함·제외를 직접 선택해 주세요. 가족 전체 분석에는 각 보호자의 동의와 공유가 필요해요.</p>
-        {!draft && confirmed && onContinue && (
-          <Button variant="text" disabled={busy} onClick={() => void execute(start)}>새 분석 시작하기</Button>
-        )}
-      </details>
-      {error && <div role="alert"><Notice warning>{error}</Notice></div>}
-      {!draft && (!confirmed || !onContinue) && footer(busy ? "서버 확인 중…" : "가구 재무 분석하기", () => void execute(start), busy)}
-      {!draft && confirmed && onContinue && footer("다음", () => void execute(async () => {
-        const [{ items }, dashboard] = await Promise.all([api.children(), api.dashboard()]);
-        if (active.current) onContinue(confirmed, items, dashboard);
-      }), busy)}
-      {draft && (
-        <>
-          <div className="section-heading"><h2>우리 가족의 소득과 지출</h2><span>분석 전 확인</span></div>
-          <p className="signup-lead">{draft.analysisMonths.join(" · ")} 내역을 확인해 주세요.</p>
-          {draft.warnings.length > 0 && <Notice>검토가 필요한 데이터가 있어요. 거래 내역을 확인해 주세요.</Notice>}
-          {draft.reviewGroups.map((group) => (
-            <details className="analysis-card server-review-group" key={group.groupId} open={group.classification === "REVIEW_REQUIRED" ? true : undefined}>
-              <summary><strong>{group.label}</strong><span className="analysis-pill">{classification[group.classification]}</span></summary>
-              <p className="small muted">{group.category === "INCOME" ? "소득" : "고정지출"} · {classification[group.classification]}
-                {" · "}{group.itemCount}건{group.totalKrw !== null && ` · ${money(group.totalKrw)}`}</p>
-              {(group.decisionMode === "INCLUDE_OR_EXCLUDE" || group.decisionMode === "EXCLUDE_ONLY") && (
-                <label className="direct-select-label">
-                  반영 여부{" "}
-                  <select disabled={busy} value={choices[group.groupId] ?? ""} onChange={(event) => {
-                    const action = event.target.value;
-                    setChoices((current) => {
-                      const next = { ...current };
-                      if (action === "INCLUDE" || action === "EXCLUDE") next[group.groupId] = action;
-                      else delete next[group.groupId];
-                      return next;
-                    });
-                  }}>
-                    <option value="">기본 상태 유지</option>
-                    {group.decisionMode === "INCLUDE_OR_EXCLUDE" && <option value="INCLUDE">포함</option>}
-                    <option value="EXCLUDE">제외</option>
-                  </select>
-                </label>
-              )}
-              {group.transferId && group.decisionMode === "RELEASE_TRANSFER" && (
-                <Button variant="text" disabled={busy} onClick={() => void execute(() => release(group.transferId!))}>
-                  내부이체 판단 해제
-                </Button>
-              )}
-              <Button variant="text" disabled={busy} onClick={() => void execute(() => readTransactions(group, false))}>
-                거래 보기
-              </Button>
-              {transactions[group.groupId] && (
-                <>
-                  <ul>{transactions[group.groupId].items.map((item) => (
-                    <li key={item.itemId}>{item.transactionDate} {item.label}
-                      {" "}{item.amountKrw === null ? "—" : money(item.amountKrw)}</li>
-                  ))}</ul>
-                  {transactions[group.groupId].nextCursor && (
-                    <Button variant="text" disabled={busy} onClick={() => void execute(() => readTransactions(group, true))}>
-                      거래 더 보기
-                    </Button>
-                  )}
-                </>
-              )}
-            </details>
-          ))}
-          <label className="check-label server-review-confirm">
-            <input type="checkbox" checked={excludeRemaining} disabled={busy}
-              onChange={(event) => setExcludeRemaining(event.target.checked)} /><span>남은 검토 항목을 제외하고 확정할게요</span>
-          </label>
-          {!canConfirm && <Notice>가구 재무 분석은 모임장이 확정할 수 있어요.</Notice>}
-          {footer(busy ? "서버 처리 중…" : "가구 재무 분석 확정하기", () => void execute(confirm), busy || !canConfirm)}
-        </>
-      )}
-    </>
-  );
+  const preview = draft ? previewAnalysis(draft, choices) : null;
+  const result = draft ? preview : confirmed;
+  const pending = draft?.reviewGroups.filter(group => group.category === "FIXED_EXPENSE" && needsReview(group, choices)).length ?? 0;
+  if (detailsOpen) return <>
+    {error && <div role="alert"><Notice warning>{error}</Notice></div>}
+    {draft ? <FinanceReviewDetails groups={draft.reviewGroups} choices={choices} setChoices={setChoices}
+      transactions={transactions} busy={busy}
+      readTransactions={(group, more) => void execute(() => readTransactions(group, more))}
+      release={transfer => void execute(() => release(transfer))} /> : <>
+      <h1 className="analysis-title">우리 가족의<br />소득과 지출</h1>
+      {confirmed && <section className="analysis-card">
+        <div className="summary-line"><span>월 소득</span><strong>{money(confirmed.monthlyAvgIncomeKrw)}</strong></div>
+        <div className="summary-line"><span>월 고정지출</span><strong>{money(confirmed.monthlyAvgFixedExpenseKrw)}</strong></div>
+        <p className="small muted">확정한 분석이에요. 거래를 다시 검토하려면 새 분석을 시작해 주세요.</p>
+      </section>}
+    </>}
+    <details className="analysis-card scope-details"><summary>시연 분석 기간 선택</summary>
+      <label className="direct-select-label">은행·카드 원천 조회 기간<select value={period} disabled={busy || !!draft} onChange={e => { setPeriod(e.target.value as "BASELINE" | "FOLLOW_UP"); startKey.current = null; }}>
+        <option value="BASELINE">최초 기준 · 2025년 10~12월</option><option value="FOLLOW_UP">후속 변화 · 2026년 1~3월</option>
+      </select></label>
+      {!draft && <Button variant="text" disabled={busy} onClick={() => void execute(start)}>새 분석 시작하기</Button>}
+    </details>
+    {draft && <>
+      <label className="check-label server-review-confirm">
+        <input type="checkbox" checked={excludeRemaining} disabled={busy} onChange={event => setExcludeRemaining(event.target.checked)} />
+        <span>남은 검토 항목을 제외하고 확정할게요</span>
+      </label>
+    </>}
+    {footer("저장하고 돌아가기", () => onDetailsChange(false), busy)}
+  </>;
+
+  return <>
+    <h1 className="analysis-title">우리 가족이<br />매달 모을 수 있는 돈은</h1>
+    <BigNumber size="hero" value={result ? (result.monthlyAvailableKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : "—"} unit="만 원 / 월" />
+    {result && <section aria-label={draft ? "선택에 따른 예상 결과" : "서버 확정 결과"}>{renderSummary(result)}</section>}
+    {draft && <p className="small muted">선택한 내역을 반영한 예상 금액이에요. 최종 금액은 확정할 때 서버에서 검증해요.</p>}
+    {draft && !preview && <Notice warning>공개되지 않은 거래 금액이 있어 예상 금액을 계산할 수 없어요.</Notice>}
+    {(draft || confirmed) && <div className="finance-review-entry">
+      <Button variant="secondary" onClick={() => onDetailsChange(true)}>소득·지출 내역 확인하기</Button>
+      {pending > 0 && <span className="finance-review-badge">검토 필요 {pending}건</span>}
+    </div>}
+    {error && <div role="alert"><Notice warning>{error}</Notice></div>}
+    {!draft && (!confirmed || !onContinue) && footer(busy ? "서버 확인 중…" : "가구 재무 분석하기", () => void execute(start), busy)}
+    {!draft && confirmed && onContinue && footer("다음", () => void execute(async () => {
+      const [{ items }, dashboard] = await Promise.all([api.children(), api.dashboard()]);
+      if (active.current) onContinue(confirmed, items, dashboard);
+    }), busy)}
+    {draft && <>
+      {!canConfirm && <Notice>가구 재무 분석은 모임장이 확정할 수 있어요.</Notice>}
+      {footer(busy ? "서버 처리 중…" : "이 결과로 확정하기", () => void execute(confirm), busy || !canConfirm)}
+    </>}
+  </>;
 }
 
 function message(error: unknown) {

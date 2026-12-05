@@ -1,0 +1,35 @@
+:root .finance-review-page { padding-top: var(--space-medium); }
+:root .finance-review-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-medium); }
+:root .finance-review-heading h1 { margin: 0; color: var(--color-ink); font-size: var(--text-page); line-height: 1.4; }
+:root .finance-review-heading p { margin: var(--space-small) 0 0; color: var(--color-muted); font-size: var(--text-description); }
+:root .finance-review-heading > strong { flex-shrink: 0; color: var(--color-primary-strong); font-size: var(--text-description); padding-top: var(--space-small); }
+:root .finance-review-tools { display: flex; justify-content: space-between; align-items: center; margin-top: var(--space-medium); color: var(--color-muted); font-size: var(--text-description); }
+:root .finance-review-tools > span { white-space: nowrap; }
+:root .finance-review-tools button { min-height: 44px; width: auto; flex: none; padding-inline: var(--space-medium); }
+:root .finance-review-list { display: grid; gap: var(--space-medium); }
+:root .finance-review-card { background: var(--color-surface); border-radius: var(--radius-box); padding: var(--page-gutter); }
+:root .finance-review-toggle { width: 100%; display: flex; align-items: center; gap: var(--space-small); min-height: 44px; border: 0; background: transparent; padding: 0; color: var(--color-ink); text-align: left; }
+:root .finance-review-icon { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: var(--radius-control); background: var(--color-sky); color: var(--color-primary); }
+:root .finance-review-name { flex: 1; min-width: 0; }
+:root .finance-review-name > strong { display: block; overflow-wrap: anywhere; font-size: var(--text-body); }
+:root .finance-review-name small { display: block; color: var(--color-muted); font-size: var(--text-description); line-height: 1.5; }
+:root .finance-review-amount { max-width: 45%; text-align: right; overflow-wrap: anywhere; font-size: var(--text-section); }
+:root .finance-review-status { display: flex; gap: var(--space-small); align-items: baseline; margin: var(--space-medium) 0; font-size: var(--text-description); line-height: 1.5; }
+:root .finance-review-status.is-pending { color: var(--color-review-warning); }
+:root .finance-review-status.is-included { color: var(--color-success); }
+:root .finance-review-status.is-excluded { color: var(--color-muted); }
+:root .finance-review-switch { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: var(--radius-button); background: var(--color-gray-bg); }
+:root .finance-review-switch button { min-width: 0; min-height: 44px; border: 0; border-radius: var(--radius-button); background: transparent; color: var(--color-muted); font-size: var(--text-body); font-weight: 700; }
+:root .finance-review-switch button.is-selected { background: var(--color-primary); color: var(--color-on-primary); }
+:root .finance-review-switch button:disabled { opacity: .5; }
+:root .finance-review-transactions { margin-top: var(--space-medium); border-top: 1px solid var(--color-border); font-size: var(--text-description); }
+:root .finance-review-transactions ul { padding: 0; margin: 0; list-style: none; }
+:root .finance-review-transactions li { display: flex; justify-content: space-between; gap: var(--space-small); padding: var(--space-small) 0; border-bottom: 1px solid var(--color-border); }
+:root .finance-review-transactions li > span { min-width: 0; overflow-wrap: anywhere; }
+:root .finance-review-transactions li strong { flex-shrink: 0; }
+:root .finance-review-transactions small { display: block; color: var(--color-muted); }
+:root .finance-review-footnote { color: var(--color-muted); font-size: var(--text-description); margin: var(--space-small) 0 0; }
+:root .finance-review-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-small); margin: var(--space-section) 0; }
+:root .finance-review-entry button { min-height: 44px; }
+:root .finance-review-badge { padding: var(--space-small); border-radius: var(--radius-button); color: var(--color-review-warning); background: var(--color-surface); font-size: var(--text-description); font-weight: 700; }
+:root .app-shell .main.finance-details-screen { background: var(--color-sky); padding-bottom: var(--space-section); }
