@@ -28,7 +28,10 @@ export type Screen =
   | "recommend"
   | "products"
   | "approval"
-  | "dashboard";
+  | "dashboard"
+  | "won-service"
+  | "capsule";
+export type WonService = "account" | "teenteen" | "invest";
 export type Profile = "안정형" | "균형형" | "성장형";
 export type Category = "예금" | "적금" | "펀드" | "보험";
 export type Parent = "A" | "B";
@@ -156,6 +159,10 @@ export type State = {
   resolvedSurplusEvents?: string[];
   changeHistory?: ChangeRecord[];
   planDesign?: PlanDesign;
+  /** 홈 '우리WON과 준비하기'에서 연 서비스 안내 */
+  wonService?: WonService;
+  /** 금융 타임캡슐: 자녀 id별로 남긴 편지 (모의 저장) */
+  capsuleNotes?: Record<string, { text: string; savedAt: string }>;
   screen: Screen;
   registrationCompleted: boolean;
   planningPromptSeen: boolean;

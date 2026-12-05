@@ -1,3 +1,4 @@
+import { duplicateChildName } from "./child-names";
 import { useState } from "react";
 import { Icon, SignupField } from "./components";
 import { birthOrder, type Child } from "./model";
@@ -11,10 +12,29 @@ const validBirth = (birth: string) => {
 };
 
 /** Registration step 3 · 자녀 등록 — name and birthday for every child. */
-export default function ChildInformation({ s, update, go, footer, notify, fail }: FlowProps) {
+export default function ChildInformation({ s, update, go, footer, notify, fail, onContinue, onLater, validateNames }:
+  FlowProps & { onContinue?: (children: Child[]) => void; onLater?: (children: Child[]) => void; validateNames?: (children: Child[]) => Promise<void> }) {
   const children: Child[] = s.children.length
     ? s.children
     : [{ id: "child-1", name: s.child.name, birth: s.child.birth }];
+  const [checking, setChecking] = useState(false);
+  const submit = async (action: (saved: Child[]) => void) => {
+    if (checking) return;
+    if (children.some(c => !c.name.trim() || !validBirth(c.birth))) {
+      fail("모든 아이의 이름과 올바른 생년월일을 입력해 주세요.");
+      return;
+    }
+    const duplicate = duplicateChildName(children);
+    if (duplicate) { fail(`‘${duplicate}’ 이름이 중복돼요. 다른 이름이나 별명을 입력해 주세요.`); return; }
+    setChecking(true);
+    try {
+      const saved = children.map(c => ({ ...c, name: c.name.trim() }));
+      await validateNames?.(saved);
+      action(saved);
+    } catch (problem) {
+      fail(problem instanceof Error ? problem.message : "이름 중복을 확인하지 못했어요. 다시 시도해 주세요.");
+    } finally { setChecking(false); }
+  };
   const single = children.length === 1;
   // 화면 전용 상태: 탭에서 지금 입력 중인 자녀 (저장 데이터와 무관해요)
   const [active, setActive] = useState(0);
@@ -96,21 +116,16 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
       <div className="child-privacy preview-hidden">
         <Icon name="shield" size={18} />
         <p>
-          이 브라우저에만 저장해요.
+          {onContinue ? "자녀별 목표를 확정할 때 해당 자녀의 정보도 저장해요." : "이 브라우저에만 저장해요."}
           <br />
           주민등록번호나 인증서 정보는 필요하지 않아요.
         </p>
       </div>
-      {footer(s.registrationCompleted ? "저장하고 홈으로" : "등록 마치기", () => {
-        if (children.some((c) => !c.name.trim() || !validBirth(c.birth))) {
-          fail(
-            single
-              ? "이름과 올바른 생년월일을 입력해 주세요."
-              : "모든 아이의 이름과 올바른 생년월일을 입력해 주세요.",
-          );
+      {footer(checking ? "이름 확인 중…" : onContinue ? "다음 · 목표 설정" : s.registrationCompleted ? "저장하고 홈으로" : "등록 마치기", () => void submit(saved => {
+        if (onContinue) {
+          onContinue(saved);
           return;
         }
-        const saved = children.map((c) => ({ ...c, name: c.name.trim() }));
         update({
           children: saved,
           childCount: saved.length,
@@ -122,7 +137,7 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
         notify(
           s.registrationCompleted ? "자녀 정보를 저장했어요." : "가족 등록을 마쳤어요. 환영해요!",
         );
-      })}
+      }), checking, undefined, onLater ? { label: "목표 설정은 다음에 하기", action: () => void submit(onLater) } : undefined)}
     </>
   );
 }

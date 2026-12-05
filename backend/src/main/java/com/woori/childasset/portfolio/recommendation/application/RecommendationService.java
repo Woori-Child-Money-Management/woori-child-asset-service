@@ -78,13 +78,32 @@ public class RecommendationService {
         if (monthlyBudgetKrw != context.target().monthlyBudgetKrw()) {
             throw new RecommendationException(STALE_CONTEXT);
         }
+        var draftKey = UUID.nameUUIDFromBytes(("recommendation:existing-goal:" + goalId).getBytes(StandardCharsets.UTF_8));
+        return generate(context, supplied.verifiedFacts(), draftKey, null, savings, mode,
+                () -> requireAccess(source, actorId, context.familyId(), goalId, context.confirmedAnalysisId()));
+    }
+
+    public RecommendationResult runDraft(RecommendationSource.RequestContext supplied, UUID actorId,
+                                         int draftVersion) {
+        requireActor(actorId);
+        if (draftVersion < 1) {
+            throw ContextException.invalid("draftRecommendation");
+        }
+        var context = contexts.create(actorId, supplied.context());
+        return generate(context, supplied.verifiedFacts(), context.target().draftKey(), draftVersion,
+                null, Mode.DEMO, () -> {});
+    }
+
+    private RecommendationResult generate(RecommendationContext context, ProductEvaluationService.VerifiedFacts facts,
+                                          UUID draftKey, Integer draftVersion, SavingsPreference savings,
+                                          Mode mode, Runnable beforeSave) {
         validateMonthlyBudget(context);
         var allocation = allocations.allocate(context);
-        var evaluated = products.evaluateForRecommendation(context, allocation, mode, supplied.verifiedFacts(), savings, true);
+        var evaluated = products.evaluateForRecommendation(context, allocation, mode, facts, savings, true);
         var generated = combinations.generate(allocation, evaluated, context.budgetComparison(),
                 InsuranceBudgetPolicy.EXCLUDE_IF_NOT_VERIFIED);
         if (requiresInsuranceFallback(generated)) {
-            evaluated = products.evaluateForRecommendation(context, allocation, mode, supplied.verifiedFacts(), savings, false);
+            evaluated = products.evaluateForRecommendation(context, allocation, mode, facts, savings, false);
             var fallback = combinations.generate(allocation, evaluated, context.budgetComparison(),
                     InsuranceBudgetPolicy.EXCLUDE_IF_NOT_VERIFIED);
             var exclusions = new EnumMap<ExclusionReason, Integer>(ExclusionReason.class);
@@ -98,10 +117,12 @@ public class RecommendationService {
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var result = RecommendationResults.from(UUID.randomUUID(), context, mode, evaluated, generated, ranked,
                 now.plus(VALIDITY));
-        // V2 requires a grouping key for every run. Existing goals use their own namespace.
-        var draftKey = UUID.nameUUIDFromBytes(("recommendation:existing-goal:" + goalId).getBytes(StandardCharsets.UTF_8));
-        requireAccess(source, actorId, context.familyId(), goalId, context.confirmedAnalysisId());
-        runs.save(result, context, draftKey, savings, now, allocation, evaluated, ranked);
+        beforeSave.run();
+        if (draftVersion == null) {
+            runs.save(result, context, draftKey, savings, now, allocation, evaluated, ranked);
+        } else {
+            runs.saveDraft(result, context, draftKey, draftVersion, savings, now, allocation, evaluated, ranked);
+        }
         return result;
     }
 

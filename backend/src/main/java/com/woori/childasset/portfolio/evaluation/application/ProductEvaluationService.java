@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -56,7 +57,15 @@ public class ProductEvaluationService {
      * An option absent from this set has no verified source eligibility.
      */
     public record VerifiedFacts(Set<UUID> eligibleOptions, Set<String> insuranceConditionHashes,
-                                FutureCashflow futureCashflow) {
+                                FutureCashflow futureCashflow, boolean useDemoCatalogEligibility) {
+        public VerifiedFacts(Set<UUID> eligibleOptions, Set<String> insuranceConditionHashes, FutureCashflow futureCashflow) {
+            this(eligibleOptions, insuranceConditionHashes, futureCashflow, false);
+        }
+
+        public static VerifiedFacts forLocalDraft() {
+            return new VerifiedFacts(Set.of(), Set.of(), FutureCashflow.UNAVAILABLE, true);
+        }
+
         public VerifiedFacts {
             eligibleOptions = Set.copyOf(eligibleOptions);
             insuranceConditionHashes = Set.copyOf(insuranceConditionHashes);
@@ -129,15 +138,14 @@ public class ProductEvaluationService {
     }
 
     public ProductEvaluationResult evaluateForRecommendation(RecommendationContext context, AllocationResult allocation,
-                                                            Mode mode, VerifiedFacts facts, SavingsPreference savings,
+                                                            Mode mode, VerifiedFacts facts, @Nullable SavingsPreference savings,
                                                             boolean includeInsurance) {
-        return evaluate(context, allocation, mode, facts, calculator, java.util.Objects.requireNonNull(savings),
-                includeInsurance);
+        return evaluate(context, allocation, mode, facts, calculator, savings, includeInsurance);
     }
 
     private ProductEvaluationResult evaluate(RecommendationContext context, AllocationResult allocation, Mode mode,
                                              VerifiedFacts facts, ProductForecastCalculator calculator,
-                                             SavingsPreference savings, boolean includeInsurance) {
+                                             @Nullable SavingsPreference savings, boolean includeInsurance) {
         validateAllocation(context, allocation);
         var products = loadProducts(context.catalog().version(), mode);
         var budgets = new EnumMap<AssetClass, Long>(AssetClass.class);
@@ -218,7 +226,7 @@ public class ProductEvaluationService {
 
     private Evaluated evaluateOption(RecommendationContext ctx, AllocationResult allocation, VerifiedFacts facts,
                                      Mode mode, ProductForecastCalculator calculator, AssetClass asset,
-                                     ProductSnapshot product, Option option, long amount, SavingsPreference savings) {
+                                     ProductSnapshot product, Option option, long amount, @Nullable SavingsPreference savings) {
         var conditions = resolver.resolve(product, option, mode, ctx.businessDate());
         boolean insurance = asset == AssetClass.INSURANCE;
         boolean fixture = insurance && mode == Mode.DEMO && product.refundQuotes().stream()
@@ -291,7 +299,7 @@ public class ProductEvaluationService {
                 flexibility, liquidity, rawReturn, conditions, refund, forecast);
     }
 
-    private static void verifyEligibility(EffectiveProductConditions c, ProductSnapshot product, Option option,
+    private void verifyEligibility(EffectiveProductConditions c, ProductSnapshot product, Option option,
                                           VerifiedFacts facts, Integer age, boolean fixture) {
         boolean demo = c.value("demo_minimum_age") instanceof Number;
         if (demo) {
@@ -305,6 +313,9 @@ public class ProductEvaluationService {
                 && !rules.isEmpty() && !(fixture && "DEMO".equals(rules.get("dataMode"))
                 && Boolean.TRUE.equals(rules.get("fixtureOnly"))
                 && rules.keySet().stream().allMatch(Set.of("dataMode", "fixtureOnly", "insuredAge")::contains));
+        if (demo && facts.useDemoCatalogEligibility() && !hasOptionRules && resolver.permitsDemoEligibility(product, option)) {
+            return;
+        }
         boolean hasKnownProductRules = product.eligibilityRule() != null
                 && (!(product.eligibilityRule() instanceof Map<?, ?> rules)
                 || (!rules.isEmpty() && !"UNKNOWN".equals(rules.get("status"))));
@@ -395,6 +406,7 @@ public class ProductEvaluationService {
             }
             if (quote.isDemo()) {
                 if (mode != Mode.DEMO || !resolver.permitsFixture(product, quote)
+                        || (!facts.useDemoCatalogEligibility() && "DEMO_DAILY_V1".equals(quote.quoteVersion()))
                         || !(c.value("demo_insured_age") instanceof Number demoAge) || demoAge.intValue() != age
                         || !Objects.equals(c.value("demo_relationship"), contract.get("contractRelationship"))) {
                     continue;

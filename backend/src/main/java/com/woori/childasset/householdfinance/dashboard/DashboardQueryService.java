@@ -106,18 +106,17 @@ public final class DashboardQueryService {
                     List.of());
         }
         var goal = activeGoal.get();
-        var input = goal.input();
-        if (!child.childId().equals(input.child().childId()) || goal.deactivatedAt() != null) {
+        if (!child.childId().equals(goal.childId()) || goal.deactivatedAt() != null || goal.planId() == null) {
             throw dataConflict();
         }
-        var plan = portfolios.findCurrent(family, input.goalId()).orElseThrow(DashboardQueryService::dataConflict);
-        if (!input.goalId().equals(plan.goalId()) || !goal.planId().equals(plan.planId()) || plan.revision() < 1
+        var plan = portfolios.findCurrent(family, goal.goalId()).orElseThrow(DashboardQueryService::dataConflict);
+        if (!goal.goalId().equals(plan.goalId()) || !goal.planId().equals(plan.planId()) || plan.revision() < 1
                 || plan.forecast() == null || plan.items().stream().anyMatch(Product::missingRequiredFields)) {
             throw dataConflict();
         }
-        var summary = new GoalSummary(input.goalId(), child.childId(), input.target().goalName(),
-                input.target().targetAmountKrw(), input.targetDate(), input.target().monthlyBudgetKrw(),
-                "ACTIVE", LocalDate.now(clock).isAfter(input.targetDate()));
+        var summary = new GoalSummary(goal.goalId(), child.childId(), goal.goalName(),
+                goal.targetAmountKrw(), goal.targetDate(), goal.monthlyBudgetKrw(),
+                "ACTIVE", LocalDate.now(clock).isAfter(goal.targetDate()));
         var card = new ChildPlanCard(child.childId(), child.displayName(), summary, plan.planId(),
                 plan.revision(), totalContribution(plan), forecastFor(summary, plan.forecast()));
         return new ChildPlan(card, plan.items());

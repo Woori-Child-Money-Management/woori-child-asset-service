@@ -49,6 +49,7 @@
   /* 입력칸 안내 글자 (가입 화면) */
   --color-placeholder: #9AA0A6;
   --color-disabled: #F1F3F5;
+  --color-review-warning: #b54708;
   --color-error: #b42318;
   --color-success: #176447;
   --color-surface: #ffffff;

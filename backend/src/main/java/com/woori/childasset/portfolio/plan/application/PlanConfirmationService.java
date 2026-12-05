@@ -2,6 +2,8 @@ package com.woori.childasset.portfolio.plan.application;
 
 import static com.woori.childasset.portfolio.recommendation.application.RecommendationException.Code.*;
 
+import com.woori.childasset.family.api.FamilyAccessApi;
+import com.woori.childasset.family.api.FamilyPermission;
 import com.woori.childasset.portfolio.context.application.ContextException;
 import com.woori.childasset.portfolio.context.application.RecommendationContext;
 import com.woori.childasset.portfolio.context.application.RecommendationContext.BudgetBasis;
@@ -39,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PlanConfirmationService {
     private final PlanRepository plans;
+    private final FamilyAccessApi families;
     private final ObjectProvider<PlanAuthorization> authorizations;
     private final ObjectProvider<RecommendationSource> sources;
     private final RecommendationContextService contexts;
@@ -47,11 +50,12 @@ public class PlanConfirmationService {
     private final ProductEvaluationService products;
     private final Clock clock;
 
-    public PlanConfirmationService(PlanRepository plans, ObjectProvider<PlanAuthorization> authorizations,
+    public PlanConfirmationService(PlanRepository plans, FamilyAccessApi families, ObjectProvider<PlanAuthorization> authorizations,
                                    ObjectProvider<RecommendationSource> sources, RecommendationContextService contexts,
                                    RecommendationPolicyRepository policies, RecommendationRunRepository runs,
                                    ProductEvaluationService products, ObjectProvider<Clock> clocks) {
         this.plans = plans;
+        this.families = families;
         this.authorizations = authorizations;
         this.sources = sources;
         this.contexts = contexts;
@@ -69,6 +73,7 @@ public class PlanConfirmationService {
         var authorization = authorization();
         var goal = authorizedGoal(authorization, actorId, goalId);
         plans.lockFamily(goal.familyId());
+        families.requirePermission(actorId, goal.familyId(), FamilyPermission.APPROVE_PLAN);
         var lockedGoal = authorizedGoal(authorization, actorId, goalId);
         if (!goal.equals(lockedGoal)) {
             throw new RecommendationException(STALE_CONTEXT);
@@ -91,7 +96,7 @@ public class PlanConfirmationService {
             throw new RecommendationException(REVISION_CONFLICT);
         }
         var simulation = plans.findSimulation(simulationId).orElseThrow(() -> new RecommendationException(NOT_FOUND));
-        validateSimulation(goal, simulation, existingPlan.orElse(null), expectedRevision);
+        validateSimulation(goal, simulation, existingPlan.orElse(null), expectedRevision, goal.id());
         requireCurrentApproval(authorization, scope, simulation);
 
         var source = sources.getIfAvailable();
@@ -104,7 +109,7 @@ public class PlanConfirmationService {
         }
         var otherPayments = plans.otherMonthlyPayments(goal);
         var context = currentContext(actorId, supplied.context(), otherPayments);
-        validateContext(goal, simulation, context);
+        validateContext(goal, simulation, context, goal.id());
         var available = validateBudget(context, simulation, otherPayments);
         validateProducts(simulation, context, supplied.verifiedFacts());
 
@@ -118,6 +123,41 @@ public class PlanConfirmationService {
         plans.save(goal, write, simulation, Map.of("householdBudget", context.householdBudget(),
                 "remainingBeforeThisGoalKrw", available, "remainingAfterThisGoalKrw", available - simulation.allocatedKrw()));
         return new Confirmation(plans.readPlan(goalId, planId, expectedRevision + 1), expectedRevision == 0);
+    }
+
+    /** Internal G05 entry. BE2 has already authorized the current owner under the family lock. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public PlanDetail confirmInitialDraft(UUID actorId, UUID goalId, UUID simulationId, int draftVersion, UUID key,
+                                         RecommendationSource.RequestContext supplied) {
+        var contextTarget = supplied.context().target();
+        var goal = plans.findGoal(goalId).filter(Goal::active)
+                .orElseThrow(() -> new RecommendationException(NOT_FOUND));
+        if (!goal.familyId().equals(contextTarget.familyId()) || plans.findPlanId(goalId).isPresent()) {
+            throw new RecommendationException(STALE_CONTEXT);
+        }
+        var simulation = plans.findSimulation(simulationId)
+                .orElseThrow(() -> new RecommendationException(PLAN_NOT_CONFIRMABLE));
+        validateSimulation(goal, simulation, null, 0, null);
+        var input = simulation.input();
+        if (contextTarget.draftKey() == null || !contextTarget.draftKey().equals(input.draftKey())
+                || !contextTarget.draftKey().equals(input.target().draftKey())
+                || !Objects.equals(draftVersion, input.draftVersion())
+                || runs.findDraft(simulation.runId(), goal.familyId(), contextTarget.draftKey(), draftVersion).isEmpty()) {
+            throw new RecommendationException(STALE_CONTEXT);
+        }
+        long otherPayments = plans.otherMonthlyPayments(goal);
+        var context = currentContext(actorId, supplied.context(), otherPayments);
+        validateContext(goal, simulation, context, null);
+        long available = validateBudget(context, simulation, otherPayments);
+        validateProducts(simulation, context, supplied.verifiedFacts());
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        if (!now.isBefore(simulation.validUntil())) throw new RecommendationException(STALE_CONTEXT);
+        var scope = new Scope(actorId, goal.familyId(), goalId, simulationId, 0);
+        UUID planId = UUID.randomUUID();
+        plans.save(goal, new PlanWrite(planId, 0, actorId, key, requestHash(scope), now), simulation,
+                Map.of("householdBudget", context.householdBudget(), "remainingBeforeThisGoalKrw", available,
+                        "remainingAfterThisGoalKrw", available - simulation.allocatedKrw()));
+        return plans.readPlan(goalId, planId, 1);
     }
 
     @Transactional(readOnly = true)
@@ -167,10 +207,10 @@ public class PlanConfirmationService {
         }
     }
 
-    private static void validateSimulation(Goal goal, Simulation simulation, UUID planId, int revision) {
+    private static void validateSimulation(Goal goal, Simulation simulation, UUID planId, int revision, UUID expectedTargetGoalId) {
         var input = simulation.input();
         if (!goal.familyId().equals(simulation.familyId())
-                || (input != null && input.target() != null && !goal.id().equals(input.target().goalId()))) {
+                || (input != null && input.target() != null && !Objects.equals(expectedTargetGoalId, input.target().goalId()))) {
             throw new RecommendationException(NOT_FOUND);
         }
         if (!simulation.confirmable() || input == null || input.target() == null
@@ -218,8 +258,8 @@ public class PlanConfirmationService {
                 current.policyVersionId(), current.catalog(), normalized, current.insurance()));
     }
 
-    private void validateContext(Goal goal, Simulation simulation, RecommendationContext context) {
-        if (!goal.familyId().equals(context.familyId()) || !goal.id().equals(context.target().goalId())
+    private void validateContext(Goal goal, Simulation simulation, RecommendationContext context, UUID expectedTargetGoalId) {
+        if (!goal.familyId().equals(context.familyId()) || !Objects.equals(expectedTargetGoalId, context.target().goalId())
                 || goal.targetAmountKrw() != context.target().targetAmountKrw()
                 || goal.budgetKrw() != context.target().monthlyBudgetKrw() || !goal.targetDate().equals(context.target().targetDate())
                 || !simulation.analysisId().equals(context.confirmedAnalysisId())

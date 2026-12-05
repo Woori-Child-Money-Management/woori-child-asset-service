@@ -18,7 +18,12 @@ export default function GoalEntry({
   fail,
   footer,
   proceed,
-}: FlowProps & { proceed: () => void }) {
+  serverSaving,
+  serverBudget,
+  onLater,
+}: FlowProps & { proceed: () => void; serverSaving?: boolean; onLater?: () => void;
+  serverBudget?: { committed: number; remaining: number } }) {
+  const live = serverSaving !== undefined;
   const goal = s.goal;
   const options = s.planOptions;
   const setOptions = (patch: Partial<State["planOptions"]>) =>
@@ -29,8 +34,8 @@ export default function GoalEntry({
   const design = currentDesign(s);
   const budget = budgetValue(design.budgetInput);
   const basis = analysisBasis(s);
-  const committed = committedMonthly(s);
-  const available = availableMonthly(s);
+  const committed = serverBudget?.committed ?? committedMonthly(s);
+  const available = serverBudget?.remaining ?? availableMonthly(s);
   const others = plansOf(s).filter((p) => p.childId && p.childId !== target?.id);
   const needed =
     !options.periodUndecided && goal.months > 0 ? Math.ceil(goal.amount / goal.months) : 0;
@@ -130,7 +135,7 @@ export default function GoalEntry({
             type="number"
             inputMode="numeric"
             min={1}
-            max={600}
+            max={live ? 360 : 600}
             suffix={goal.months > 0 ? `개월 · ${duration(goal.months)}` : "개월"}
             value={goal.months || ""}
             onChange={(e) => update({ goal: { ...goal, months: Number(e.target.value) } }, true)}
@@ -154,6 +159,7 @@ export default function GoalEntry({
           ))}
           <button
             type="button"
+            disabled={live}
             className={options.periodUndecided ? "active" : ""}
             onClick={() => setOptions({ periodUndecided: !options.periodUndecided })}
           >
@@ -207,7 +213,7 @@ export default function GoalEntry({
           </div>
           <div>
             <span>다른 자녀 계획</span>
-            <span>− {money(committed)}</span>
+            <span>{live && !serverBudget ? "서버에서 검증" : `− ${money(committed)}`}</span>
           </div>
           {others.map((p) => (
             <p className="goal-budget-note" key={p.id}>
@@ -217,7 +223,7 @@ export default function GoalEntry({
           <div className="is-total">
             <span>이번 목표에 쓸 수 있는 금액</span>
             <strong className={available > 0 ? "" : "is-negative"}>
-              {money(Math.max(0, available))}
+              {live && !serverBudget ? "작성안 저장 시 확인" : money(Math.max(0, available))}
             </strong>
           </div>
         </div>
@@ -237,7 +243,7 @@ export default function GoalEntry({
               목표 필요액 {money(needed)}
             </button>
           )}
-          {available > 0 && (
+          {available > 0 && (!live || serverBudget) && (
             <button
               type="button"
               onClick={() => setDesign({ budgetInput: String(available), acknowledgedSurplus: null })}
@@ -253,7 +259,7 @@ export default function GoalEntry({
           </p>
         )}
       </section>
-      {exceeds && (
+      {exceeds && !live && (
         <Notice warning>
           월 납입액이 이번 목표에 쓸 수 있는 금액보다 {wonAmount(budget - Math.max(0, available))}{" "}
           많아요. 계속하기 전에 매월 부담할 금액을 직접 확인해 주세요.
@@ -270,7 +276,8 @@ export default function GoalEntry({
         </Notice>
       )}
       {footer(
-        s.survey.completed ? "다음 · 선호도 확인" : "다음 · 선호도 수집",
+        live ? (serverSaving ? "저장 중…" : "다음 · 투자 성향 확인")
+          : s.survey.completed ? "다음 · 선호도 확인" : "다음 · 선호도 수집",
         () => {
           if (
             !goal.name.trim() ||
@@ -278,15 +285,17 @@ export default function GoalEntry({
             goal.amount <= 0 ||
             !Number.isInteger(goal.months) ||
             goal.months <= 0 ||
-            goal.months > 600
+            goal.months > (live ? 360 : 600)
           ) {
-            fail("목표금액은 0원보다 큰 정수, 기간은 1~600개월로 입력하고 목적을 확인해 주세요.");
+            fail(`목표금액과 목적을 확인하고 기간은 1~${live ? 360 : 600}개월로 입력해 주세요.`);
             return;
           }
           proceed();
         },
-        false,
-        "신규 납입 기준이에요. 서비스 이용 전에 모아둔 자금은 더하지 않아요. 다음 단계에서 우리 가족의 선호도와 투자유형을 확인해요.",
+        serverSaving ?? false,
+        live ? "자녀와 목표를 저장하고 투자 성향을 확인해요."
+          : "신규 납입 기준이에요. 서비스 이용 전에 모아둔 자금은 더하지 않아요. 다음 단계에서 우리 가족의 선호도와 투자유형을 확인해요.",
+        onLater ? { label: "다음에 하기", action: onLater } : undefined,
       )}
     </>
   );

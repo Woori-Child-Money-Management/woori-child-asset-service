@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -17,6 +18,9 @@ import com.woori.childasset.family.internal.FamilyViews.AcceptResponse;
 import com.woori.childasset.family.internal.FamilyViews.FamilyDetail;
 import com.woori.childasset.family.internal.FamilyViews.InviteRequest;
 import com.woori.childasset.family.internal.FamilyViews.InviteResponse;
+import com.woori.childasset.family.internal.FamilyViews.RelationshipRequest;
+import com.woori.childasset.global.error.BusinessException;
+import com.woori.childasset.global.error.ErrorCode;
 import com.woori.childasset.global.security.CurrentGuardian;
 import com.woori.childasset.global.web.ApiResponse;
 
@@ -52,6 +56,18 @@ class FamilyController {
     @PostMapping("/api/v1/family-invitations/accept")
     ApiResponse<AcceptResponse> accept(Principal principal, @RequestBody AcceptRequest request) {
         return ApiResponse.of(invitations.accept(CurrentGuardian.require(principal), request.token()));
+    }
+
+    @PutMapping("/api/v1/families/{familyId}/members/me/relationship")
+    ApiResponse<FamilyDetail> updateRelationship(Principal principal, @PathVariable UUID familyId,
+                                                 @RequestBody RelationshipRequest request) {
+        GuardianRelationship relationship = switch (request.relationship()) {
+            case "MOTHER" -> GuardianRelationship.MOTHER;
+            case "FATHER" -> GuardianRelationship.FATHER;
+            case "GUARDIAN" -> GuardianRelationship.GUARDIAN;
+            case null, default -> throw new BusinessException(ErrorCode.INVALID_INPUT);
+        };
+        return ApiResponse.of(families.updateRelationship(CurrentGuardian.require(principal), familyId, relationship));
     }
 
     @DeleteMapping("/api/v1/families/{familyId}/members/me")

@@ -30,7 +30,11 @@ public class PortfolioAdjustmentController {
     public Success preview(Principal principal, @PathVariable String goalId, @RequestBody Request request) {
         var actor = actor(principal);
         var goal = uuid(goalId, "goalId");
-        if (request.items() == null || request.items().isEmpty()
+        return new Success(adjustment.preview(actor, goal, toInput(request)));
+    }
+
+    public static PortfolioAdjustmentRequest toInput(Request request) {
+        if (request == null || request.items() == null || request.items().isEmpty()
                 || request.items().size() > PortfolioAdjustmentRequest.MAX_ITEMS) {
             throw ContextException.invalid("items");
         }
@@ -40,10 +44,9 @@ public class PortfolioAdjustmentController {
         }
         Long revision = request.clientRevision() == null || request.clientRevision().isNull() ? null
                 : integer(request.clientRevision(), "clientRevision", 0);
-        var input = new PortfolioAdjustmentRequest(request.runId(), request.sourceCandidateId(),
+        return new PortfolioAdjustmentRequest(request.runId(), request.sourceCandidateId(),
                 integer(request.monthlyBudgetKrw(), "monthlyBudgetKrw", 1), mode, revision,
                 request.items().stream().map(PortfolioAdjustmentController::draftItem).toList());
-        return new Success(adjustment.preview(actor, goal, input));
     }
 
     private static Item draftItem(DraftItem item) {

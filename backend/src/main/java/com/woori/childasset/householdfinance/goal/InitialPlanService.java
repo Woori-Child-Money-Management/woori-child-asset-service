@@ -3,9 +3,7 @@ package com.woori.childasset.householdfinance.goal;
 import static com.woori.childasset.householdfinance.goal.GoalFailure.Code.*;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.LocalDate;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
@@ -68,17 +66,28 @@ public final class InitialPlanService {
         return store.inFamily(family, state -> {
             var analysis = requireAnalysis(actor, family, false);
             var composition = findComposition(state, ref);
-            if (composition.applied() == null && composition.approval() != null) {
-                var approval = composition.approval();
-                var roster = requireAccess(actor, family, false);
-                if (!analysis.analysisId().equals(composition.confirmedAnalysisId())
-                        || !approval.leader().equals(roster.leader()) || !roster.guardians().equals(approval.required())
-                        || simulations.findSelected(family, composition).filter(approval.simulation()::equals).isEmpty()) {
-                    composition = composition.withApproval(null, null);
-                }
-            }
             var result = draft(family, state, composition, analysis);
             requireCurrentAnalysis(actor, family, analysis.analysisId(), false);
+            return result;
+        });
+    }
+
+    <T> T withRecommendationDraft(UUID actor, UUID family, UUID ref, Integer version,
+                                  java.util.function.Function<Draft, T> work) {
+        requireAccess(actor, family, true);
+        if (version == null || version < 1) throw new GoalFailure(INVALID_INPUT);
+        return store.inFamily(family, state -> {
+            var composition = findComposition(state, ref);
+            if (composition.applied() != null) throw new GoalFailure(STALE_CONTEXT);
+            if (composition.version() != version) throw new GoalFailure(REVISION_CONFLICT);
+            var analysis = requireAnalysis(actor, family, true);
+            if (!analysis.analysisId().equals(composition.confirmedAnalysisId())) {
+                throw new GoalFailure(STALE_CONTEXT);
+            }
+            var draft = draft(family, state, composition, analysis);
+            validateMonthlyBudget(draft);
+            var result = work.apply(draft);
+            requireCurrentAnalysis(actor, family, analysis.analysisId(), true);
             return result;
         });
     }
@@ -117,109 +126,56 @@ public final class InitialPlanService {
         });
     }
 
-    public Confirmation confirm(UUID actor, UUID family, UUID ref, UUID key, Confirm input) {
+    public Applied confirm(UUID actor, UUID family, UUID ref, UUID key, Confirm input) {
         requireAccess(actor, family, Action.CONFIRM);
         if (key == null || input == null || input.simulationId() == null || input.expectedDraftVersion() == null
                 || input.expectedDraftVersion() < 1) {
             throw new GoalFailure(INVALID_INPUT);
         }
         return store.inFamily(family, state -> {
+            requireAccess(actor, family, Action.CONFIRM);
             var current = findComposition(state, ref);
-            var roster = requireAccess(actor, family, Action.CONFIRM);
-            requireApprovalRoster(roster);
-            requireCurrentAnalysis(actor, family, current.confirmedAnalysisId(), false);
             var replay = state.findConfirmationReplay(ref, actor, key);
-            if (replay.isPresent() && !replay.get().request().equals(input)) {
-                throw new GoalFailure(IDEMPOTENCY_CONFLICT);
+            if (replay.isPresent()) {
+                if (!replay.get().request().equals(input)) throw new GoalFailure(IDEMPOTENCY_CONFLICT);
+                return replay.get().result();
             }
-            if (current.version() != input.expectedDraftVersion()) {
-                throw new GoalFailure(REVISION_CONFLICT);
-            }
+            if (current.version() != input.expectedDraftVersion()) throw new GoalFailure(REVISION_CONFLICT);
             if (current.applied() != null) {
-                if (!current.approval().simulation().simulationId().equals(input.simulationId())) {
-                    throw new GoalFailure(STALE_CONTEXT);
-                }
-                return replay.isPresent() ? replay.get().result() : current.applied();
+                if (!input.simulationId().equals(current.confirmedSimulationId())) throw new GoalFailure(STALE_CONTEXT);
+                state.saveConfirmationReplay(ref, actor, key, new ConfirmationReplay(input, current.applied()));
+                return current.applied();
             }
 
-            var simulation = simulations.findSelected(family, current)
+            var analysis = requireAnalysis(actor, family, true);
+            if (!analysis.analysisId().equals(current.confirmedAnalysisId())) throw new GoalFailure(STALE_CONTEXT);
+            var draft = draft(family, state, current, analysis);
+            validateMonthlyBudget(draft);
+            var simulation = simulations.findSelected(family, current, input.simulationId())
                     .orElseThrow(() -> new GoalFailure(PLAN_NOT_CONFIRMABLE));
             if (!simulation.simulationId().equals(input.simulationId()) || simulation.draftVersion() != current.version()
                     || simulation.baselineRevision() != 0) {
                 throw new GoalFailure(PLAN_NOT_CONFIRMABLE);
             }
-            var now = clock.instant();
-            var approval = current.approval();
-            boolean sameContext = approval != null && approval.simulation().equals(simulation)
-                    && approval.leader().equals(roster.leader()) && approval.required().equals(roster.guardians());
-            if (replay.isPresent()) {
-                var previous = replay.get().approval();
-                if (!now.isBefore(previous.expiresAt())) {
-                    throw new GoalFailure(APPROVAL_EXPIRED);
-                }
-                if (!sameContext || !previous.expiresAt().equals(approval.expiresAt())) {
-                    throw new GoalFailure(STALE_CONTEXT);
-                }
-                return replay.get().result();
+            var child = current.child();
+            requireNoActiveGoal(state, child.childId());
+            child = child.childId() == null ? new Child(UUID.randomUUID(), child.displayName(), child.birthDate())
+                    : state.findChild(child.childId()).orElseThrow(() -> new GoalFailure(NOT_FOUND));
+            UUID goalId = UUID.randomUUID();
+            var plan = state.saveInitial(new InitialSave(current.id(), current.version(), current.confirmedAnalysisId(),
+                    child, goalId, current.goal(), current.startDate(), current.targetDate(), actor, actor,
+                    clock.instant(), simulation, key, draft));
+            if (plan == null || plan.planId() == null || plan.revision() != 1) {
+                throw new GoalFailure(UPSTREAM_UNAVAILABLE);
             }
-            boolean expired = sameContext && !now.isBefore(approval.expiresAt());
-            if (!sameContext || expired) {
-                if (!actor.equals(roster.leader())) {
-                    throw new GoalFailure(expired ? APPROVAL_EXPIRED : PLAN_NOT_CONFIRMABLE);
-                }
-                approval = new Approval(simulation, now.plus(Duration.ofHours(72)), roster.leader(),
-                        roster.guardians(), Set.of());
-            }
-            var approved = new HashSet<>(approval.approved());
-            approved.add(actor);
-            approval = new Approval(simulation, approval.expiresAt(), roster.leader(), roster.guardians(), approved);
-            Confirmation result;
-            if (approved.containsAll(roster.guardians())) {
-                result = apply(actor, family, state, current, roster, approval);
-                state.saveComposition(current.withApproval(approval, (Applied) result));
-            } else {
-                if (!roster.equals(requireAccess(actor, family, Action.CONFIRM))) {
-                    throw new GoalFailure(STALE_CONTEXT);
-                }
-                requireCurrentAnalysis(actor, family, current.confirmedAnalysisId(), false);
-                result = new Pending(ref, approval.expiresAt());
-                state.saveComposition(current.withApproval(approval, null));
-            }
-            state.saveConfirmationReplay(ref, actor, key, new ConfirmationReplay(input, approval, result));
+
+            requireAccess(actor, family, Action.CONFIRM);
+            requireCurrentAnalysis(actor, family, current.confirmedAnalysisId(), true);
+            var result = new Applied(child.childId(), goalId, plan.planId(), plan.revision());
+            state.saveComposition(current.confirmed(simulation.simulationId(), result));
+            state.saveConfirmationReplay(ref, actor, key, new ConfirmationReplay(input, result));
             return result;
         });
-    }
-
-    private Applied apply(UUID actor, UUID family, FamilyState state, Composition current, FamilyAccess roster,
-                          Approval approval) {
-        for (UUID guardian : roster.guardians()) {
-            if (!roster.equals(requireAccess(guardian, family, Action.CONFIRM))) {
-                throw new GoalFailure(STALE_CONTEXT);
-            }
-            requireCurrentAnalysis(guardian, family, current.confirmedAnalysisId(), false);
-        }
-        var child = current.child();
-        requireNoActiveGoal(state, child.childId());
-        child = child.childId() == null ? new Child(UUID.randomUUID(), child.displayName(), child.birthDate())
-                : state.findChild(child.childId()).orElseThrow(() -> new GoalFailure(NOT_FOUND));
-        var now = clock.instant();
-        if (!now.isBefore(approval.expiresAt())) {
-            throw new GoalFailure(APPROVAL_EXPIRED);
-        }
-        UUID goalId = UUID.randomUUID();
-        var plan = state.saveInitial(new InitialSave(current.id(), current.version(), current.confirmedAnalysisId(),
-                child, goalId, current.goal(), current.startDate(), current.targetDate(), roster.leader(), actor, now,
-                approval.simulation()));
-        if (plan == null || plan.planId() == null || plan.revision() < 1) {
-            throw new GoalFailure(UPSTREAM_UNAVAILABLE);
-        }
-        return new Applied(child.childId(), goalId, plan.planId(), plan.revision());
-    }
-
-    private static void requireApprovalRoster(FamilyAccess roster) {
-        if (!roster.guardians().contains(roster.leader()) || roster.guardians().size() > 2) {
-            throw new GoalFailure(STALE_CONTEXT);
-        }
     }
 
     public GoalDetails activeGoal(UUID actor, UUID childId) {
@@ -232,11 +188,10 @@ public final class InitialPlanService {
             GoalDetails result = new GoalDetails(null, null);
             if (active.isPresent()) {
                 var goal = active.get();
-                var input = goal.input();
-                var plan = requireCurrentPlan(family, input.goalId(), goal.planId());
-                var summary = new GoalSummary(input.goalId(), childId, input.target().goalName(),
-                        input.target().targetAmountKrw(), input.targetDate(), input.target().monthlyBudgetKrw(),
-                        "ACTIVE", LocalDate.now(clock).isAfter(input.targetDate()));
+                var plan = requireCurrentPlan(family, goal.goalId(), goal.planId());
+                var summary = new GoalSummary(goal.goalId(), childId, goal.goalName(),
+                        goal.targetAmountKrw(), goal.targetDate(), goal.monthlyBudgetKrw(),
+                        "ACTIVE", LocalDate.now(clock).isAfter(goal.targetDate()));
                 result = new GoalDetails(summary, new PlanSummary(plan.planId(), plan.revision(), contributionOf(plan)));
             }
             requireCurrentAnalysis(actor, family, analysis.analysisId(), false);
@@ -268,15 +223,13 @@ public final class InitialPlanService {
         long remaining = Math.subtractExact(analysis.monthlyAvailableKrw(), contributions);
         var budget = new Budget(analysis.analysisMonths(), analysis.confirmedAt(), analysis.monthlyAvailableKrw(),
                 contributions, remaining, remaining < 0);
-        var approval = composition.approval();
         var applied = composition.applied();
-        String approvalStatus = applied != null ? "APPLIED" : approval == null ? "NONE"
-                : clock.instant().isBefore(approval.expiresAt()) ? "PENDING" : "EXPIRED";
+        String approvalStatus = applied == null ? "NONE" : "APPLIED";
         var child = applied == null ? composition.child()
                 : state.findChild(applied.childId()).orElseThrow(() -> new GoalFailure(UPSTREAM_UNAVAILABLE));
         return new Draft(composition.id(), composition.version(), applied == null ? "DRAFT" : "CONFIRMED",
                 child, composition.goal(), composition.targetDate(), composition.confirmedAnalysisId(), approvalStatus,
-                approval == null || applied != null ? null : approval.expiresAt(), budget);
+                null, budget);
     }
 
     private static void validateMonthlyBudget(Draft draft) {
@@ -288,7 +241,7 @@ public final class InitialPlanService {
 
     private CurrentPlan requireCurrentPlan(UUID family, UUID goal, UUID planId) {
         var plan = plans.find(family, goal).orElseThrow(() -> new GoalFailure(DATA_CONFLICT));
-        if (!planId.equals(plan.planId()) || plan.revision() < 1) {
+        if (planId == null || !planId.equals(plan.planId()) || plan.revision() < 1) {
             throw new GoalFailure(DATA_CONFLICT);
         }
         return plan;
@@ -370,7 +323,7 @@ public final class InitialPlanService {
     FamilyAccess requireAccess(UUID actor, UUID family, Action action) {
         var current = access.find(actor, family, action);
         if (current == null || !current.guardians().contains(actor)
-                || ((action == Action.EDIT || action == Action.DELETE) && !actor.equals(current.leader()))) {
+                || (action != Action.READ && !actor.equals(current.leader()))) {
             throw new GoalFailure(FORBIDDEN);
         }
         return current;

@@ -74,6 +74,14 @@ tasks.register('runMockMyData', JavaExec) {
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
 
+tasks.register('migrateMockMyData', JavaExec) {
+    group = 'application'
+    description = 'Applies the independent Mock MyData Flyway migrations without Docker.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.woori.mockmydata.MockMyDataMigration'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
 tasks.register('runLocalBackend', JavaExec) {
     group = 'application'
     description = 'Runs the service backend locally with test access and storage.'

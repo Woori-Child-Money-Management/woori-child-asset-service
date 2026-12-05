@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -85,6 +86,39 @@ class Be1FamilyIntegrationTests {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         mvc.perform(get("/api/v1/families/{id}", UUID.randomUUID()).with(as(a)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void savesOwnRelationshipWithoutChangingFamilyRole() throws Exception {
+        UUID owner = support.guardian("보호자A");
+        UUID outsider = support.guardian("외부인");
+        String family = createFamily(owner);
+        String path = "/api/v1/families/{id}/members/me/relationship";
+
+        for (String invalid : List.of("{}", "{\"relationship\":\"OWNER\"}", "{\"relationship\":0}")) {
+            mvc.perform(put(path, family).with(as(owner)).contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
+
+        for (String relationship : List.of("MOTHER", "FATHER", "FATHER")) {
+            String body = "{\"relationship\":\"%s\"}".formatted(relationship);
+            mvc.perform(put(path, family).with(as(outsider)).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isForbidden());
+            mvc.perform(put(path, family).with(as(owner)).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.myRole").value("OWNER"))
+                    .andExpect(jsonPath("$.data.members[0].relationship").value(relationship));
+        }
+
+        mvc.perform(get("/api/v1/families/{id}", family).with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.members[0].relationship").value("FATHER"));
+        mvc.perform(delete("/api/v1/families/{id}/members/me", family).with(as(owner)))
+                .andExpect(status().isNoContent());
+        mvc.perform(put(path, family).with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"relationship\":\"MOTHER\"}"))
                 .andExpect(status().isForbidden());
     }
 

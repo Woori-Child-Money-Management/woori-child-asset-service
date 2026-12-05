@@ -12,6 +12,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.YearMonth;
 import java.util.*;
 
 @Repository
@@ -55,11 +56,46 @@ public class ReviewStore {
             java.time.LocalDateTime expiresAt,
             int confirmedCount) {}
 
+    public record MonthlyAvailability(YearMonth month, long availableKrw) {}
+
+    public record AvailabilityTrend(long baselineAvailableKrw, List<MonthlyAvailability> months) {}
+
     public record Detail(
-            Event event, Review review, List<Option> options, ApprovalState approval, String preparationStatus) {
-        public Detail(Event event, Review review, List<Option> options, ApprovalState approval) {
-            this(event, review, options, approval, review == null ? null : review.proposalStatus());
-        }
+            Event event, Review review, List<Option> options, ApprovalState approval, String preparationStatus,
+            Map<String, String> productNames, AvailabilityTrend availabilityTrend) {}
+
+    AvailabilityTrend availabilityTrend(Event event) {
+        var baseline = one("""
+                SELECT a.monthly_available_krw
+                FROM review_events e
+                JOIN finance_analyses a ON a.id = e.baseline_analysis_id
+                  AND a.family_id = e.family_id AND a.scope_key = e.scope_key
+                WHERE e.id = ? AND a.status = 'CONFIRMED'
+                """, (row, index) -> row.getLong(1), event.eventId().toString());
+        if (baseline.isEmpty()) return null;
+        var months = db.query("""
+                SELECT month_start, available_krw FROM finance_monthly_values
+                WHERE family_id = ? AND scope_key = ? AND status = 'CONFIRMED'
+                  AND month_start BETWEEN ? AND ?
+                ORDER BY month_start
+                """, (row, index) -> new MonthlyAvailability(
+                    YearMonth.from(row.getDate("month_start").toLocalDate()), row.getLong("available_krw")),
+                event.familyId().toString(), event.scopeKey(), event.streakStartMonth().atDay(1),
+                event.detectedMonth().atDay(1));
+        return new AvailabilityTrend(baseline.get(), List.copyOf(months));
+    }
+
+    Map<String, String> productNames(Review review) {
+        return db.query("""
+                SELECT i.id, p.name FROM plan_revision_items i
+                JOIN product_options o ON o.id = i.product_option_id
+                JOIN products p ON p.id = o.product_id
+                WHERE i.plan_id = ? AND i.revision_no = ?
+                """, rows -> {
+                    Map<String, String> names = new HashMap<>();
+                    while (rows.next()) names.put(rows.getString("id"), rows.getString("name"));
+                    return Map.copyOf(names);
+                }, review.planId().toString(), review.baseRevisionNo());
     }
 
     ApprovalState approval(UUID event, UUID review) {
