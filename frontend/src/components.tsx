@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
-import { categories, money, type Category, type Parent, type State } from "./model";
+import { categories, man, money, type Category, type Parent, type State } from "./model";
 
 export function Icon({
   name,
@@ -810,6 +810,163 @@ export function SignupFooter({
       <Button onClick={onClick} disabled={disabled}>
         {label}
       </Button>
+    </div>
+  );
+}
+
+/* ───────── 에이전트 감액 검토 화면 공통 조각 ───────── */
+/** 에이전트(월 가용금액 감소 → 감액 검토) 화면의 공통 표시 조각이에요. 로직 없이 모양만 담당해요. */
+
+export function AgentFlow({ children }: { children: ReactNode }) {
+  return <div className="agent-flow">{children}</div>;
+}
+
+/** 큰 숫자 + 작은 단위. accent면 파란색이에요. */
+export function AgentNumber({ value, unit, accent = false, caption, label }: {
+  value: string; unit: string; accent?: boolean; caption?: ReactNode; label?: string;
+}) {
+  return (
+    <div className="agent-number-block">
+      {label && <span className="agent-caption">{label}</span>}
+      <div className={`agent-number${accent ? " is-accent" : ""}`}>
+        {value}<span> {unit}</span>
+      </div>
+      {caption && <span className="agent-caption">{caption}</span>}
+    </div>
+  );
+}
+
+export function AgentCard({ title, aside, children, className = "" }: {
+  title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string;
+}) {
+  return (
+    <Card className={`agent-card ${className}`}>
+      {(title || aside) && (
+        <div className="agent-card-head">
+          {title && <strong>{title}</strong>}
+          {aside}
+        </div>
+      )}
+      {children}
+    </Card>
+  );
+}
+
+export function AgentBubble({ children }: { children: ReactNode }) {
+  return <div className="agent-bubble">{children}</div>;
+}
+
+export function AgentCaption({ children }: { children: ReactNode }) {
+  return <p className="agent-note">{children}</p>;
+}
+
+export function AgentTag({ children }: { children: ReactNode }) {
+  return <span className="agent-tag">{children}</span>;
+}
+
+/** "라벨 ……… 이전 → 이후" 한 줄. before가 없으면 값만 보여줘요. */
+export function AgentCompareRow({ label, before, after, accent = false }: {
+  label: ReactNode; before?: string; after: string; accent?: boolean;
+}) {
+  return (
+    <div className="agent-row">
+      <span className="agent-row-label">{label}</span>
+      <span className="agent-row-value">
+        {before && <span className="agent-row-before">{before} → </span>}
+        <b className={accent ? "is-accent" : ""}>{after}</b>
+      </span>
+    </div>
+  );
+}
+
+/** 막대그래프: 기준 달과 최근 3개월. 마지막 막대를 강조해요. */
+export function AgentTrendBars({ bars, label }: {
+  bars: { label: string; amount: number }[]; label: string;
+}) {
+  const max = Math.max(1, ...bars.map((bar) => bar.amount));
+  return (
+    <div className="agent-bars" role="img" aria-label={label}>
+      {bars.map((bar, index) => {
+        const tone = index === 0 ? "is-base" : index === bars.length - 1 ? "is-current" : "";
+        return (
+          <div className={`agent-bar ${tone}`} key={`${bar.label}-${index}`}>
+            <strong>{man(bar.amount)}</strong>
+            <i style={{ height: `${Math.max(4, (Math.max(0, bar.amount) / max) * 100)}px` }} />
+            <span>{bar.label}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 상품군 비율 막대 + 범례 */
+export function AgentSplitBar({ parts }: { parts: { label: string; value: number }[] }) {
+  const sum = parts.reduce((total, part) => total + part.value, 0);
+  if (sum <= 0) return null;
+  const tones = ["var(--color-primary)", "var(--color-primary-mid)", "var(--color-primary-soft)"];
+  const shares = parts.map((part, index) => ({
+    ...part,
+    color: tones[index % tones.length],
+    percent: Math.round((part.value / sum) * 1000) / 10,
+  }));
+  return (
+    <>
+      <div className="agent-split" role="img" aria-label={shares.map((part) => `${part.label} ${part.percent}%`).join(", ")}>
+        {shares.map((part) => <i key={part.label} style={{ width: `${part.percent}%`, background: part.color }} />)}
+      </div>
+      <div className="agent-legend">
+        {shares.map((part) => (
+          <span key={part.label}><i style={{ background: part.color }} />{part.label} {part.percent}%</span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** 목표 대비 진행 막대 */
+export function AgentProgress({ ratio, left, right }: { ratio: number; left: string; right: string }) {
+  return (
+    <div className="agent-progress">
+      <div className="agent-progress-track" role="img" aria-label={left}>
+        <span style={{ width: `${Math.min(100, Math.max(0, ratio))}%` }} />
+      </div>
+      <div className="agent-progress-labels"><span>{left}</span><span>{right}</span></div>
+    </div>
+  );
+}
+
+/** 상품 한 줄 (이름·보조설명 / 금액) */
+export function AgentProductRow({ name, description, tag, before, after, accent = false }: {
+  name: string; description?: string; tag?: string; before?: string; after: string; accent?: boolean;
+}) {
+  return (
+    <div className="agent-product">
+      <span className="agent-product-name">
+        <span>{name}{tag && <AgentTag>{tag}</AgentTag>}</span>
+        {description && <small>{description}</small>}
+      </span>
+      <span className={`agent-product-amount${accent ? " is-accent" : ""}`}>
+        {before && `${before} → `}{after}
+      </span>
+    </div>
+  );
+}
+
+/** 화면 안에서 고르는 두 버튼(주 버튼 1개 + 흰 버튼 1개) */
+export function AgentChoices({ primary, secondary }: {
+  primary: { label: string; onClick: () => void; disabled?: boolean };
+  secondary: { label: string; onClick: () => void; disabled?: boolean };
+}) {
+  return (
+    <div className="agent-choices">
+      <button type="button" className="agent-choice is-primary" onClick={primary.onClick} disabled={primary.disabled}>
+        {primary.label}
+        <span className="agent-choice-arrow" aria-hidden="true"><Icon name="arrow" size={18} /></span>
+      </button>
+      <button type="button" className="agent-choice" onClick={secondary.onClick} disabled={secondary.disabled}>
+        {secondary.label}
+      </button>
     </div>
   );
 }
