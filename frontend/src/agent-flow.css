@@ -50,7 +50,7 @@
 :root .app-shell .agent-flow > .accent-title {
   margin: 0 4px;
   font-size: var(--text-question);
-  font-weight: 300;
+  font-weight: 700;
 }
 :root .app-shell .agent-flow .notice,
 :root .app-shell .agent-flow .check-label,
