@@ -1,0 +1,77 @@
+output "vpc_id" {
+  description = "VPC ID"
+  value       = aws_vpc.main.id
+}
+
+output "vpc_cidr" {
+  description = "VPC CIDR"
+  value       = aws_vpc.main.cidr_block
+}
+
+output "public_subnet_ids" {
+  description = "Public subnet IDs"
+  value = {
+    for key, subnet in aws_subnet.public :
+    key => subnet.id
+  }
+}
+
+output "app_subnet_ids" {
+  description = "Private application subnet IDs"
+  value = {
+    for key, subnet in aws_subnet.app :
+    key => subnet.id
+  }
+}
+
+output "db_subnet_ids" {
+  description = "Private database subnet IDs"
+  value = {
+    for key, subnet in aws_subnet.db :
+    key => subnet.id
+  }
+}
+
+output "internet_gateway_id" {
+  description = "Internet Gateway ID"
+  value       = aws_internet_gateway.main.id
+}
+
+output "alb_security_group_id" {
+  description = "ALB security group ID"
+  value       = aws_security_group.alb.id
+}
+
+output "app_security_group_id" {
+  description = "Application security group ID"
+  value       = aws_security_group.app.id
+}
+
+output "db_security_group_id" {
+  description = "Database security group ID"
+  value       = aws_security_group.db.id
+}
+
+output "ec2_iam_role_name" {
+  description = "EC2 IAM role name"
+  value       = aws_iam_role.ec2.name
+}
+
+output "ec2_instance_profile_name" {
+  description = "EC2 instance profile name"
+  value       = aws_iam_instance_profile.ec2.name
+}
+
+output "ecr_repository_urls" {
+  description = "ECR repository URLs"
+
+  value = {
+    for key, repository in aws_ecr_repository.services :
+    key => repository.repository_url
+  }
+}
+
+output "s3_vpc_endpoint_id" {
+  description = "S3 Gateway VPC Endpoint ID"
+  value       = aws_vpc_endpoint.s3.id
+}
