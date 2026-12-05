@@ -20,6 +20,7 @@ import Registration from "./Registration";
 import { ChildCount } from "./FamilyRegistration";
 import Home from "./Home";
 import { Capsule, WonServiceGuide } from "./WonServices";
+import ServerCapsule from "./ServerCapsule";
 import PlanFlow from "./PlanFlow";
 import InitialDraftRecommendation, { type ServerPlanStage } from "./InitialDraftRecommendation";
 import ServerProductCatalog from "./ServerProductCatalog";
@@ -159,6 +160,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
   const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
   const [serverReviewStage, setServerReviewStage] = useState<ServerReviewStage>("surplus-proposal");
   const [serverReviewEvent, setServerReviewEvent] = useState<string>();
+  const [serverHomeChild, setServerHomeChild] = useState<string>();
   const [serverDetail, setServerDetail] = useState<string>();
   const [serverPlanBusy, setServerPlanBusy] = useState(false);
   const [serverPlanStage, setServerPlanStage] = useState<ServerPlanStage>("portfolio");
@@ -179,7 +181,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
-    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal"].includes(requested)) return;
+    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal", "won-service", "capsule"].includes(requested)) return;
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
@@ -237,7 +239,7 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
       else if (screen === "invite") go("start");
       else if (screen === "connect") go("invite");
       else if (screen === "household-analysis") go("connect");
-      else if (screen === "products") go("home");
+      else if (["products", "won-service", "capsule"].includes(screen)) go("home");
       else if (screen === "child-count") go("household-analysis");
       else if (screen === "child" && navigation.current.at(-1) === "child-count") go("child-count");
       else if (["dashboard", "goal", "child"].includes(screen)) go("home");
@@ -745,9 +747,14 @@ export default function App({ serverFamily, startAtHome = false }: { serverFamil
         )}
         {screen === "home" && !serverFamily && <Home {...props} />}
         {screen === "won-service" && <WonServiceGuide {...props} />}
-        {screen === "capsule" && <Capsule {...props} />}
+        {screen === "capsule" && (serverFamily
+          ? <ServerCapsule key={`${serverFamily.familyId}:${serverFamily.guardianId}`} family={serverFamily}
+              selectedChildId={serverHomeChild} footer={footer} notify={notify} back={() => go("home")} />
+          : <Capsule {...props} />)}
         {serverFamily && (screen === "home" || screen === "dashboard") && (
-          <ServerDashboard openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
+          <ServerDashboard selectedChildId={serverHomeChild} onSelectChild={setServerHomeChild}
+            openService={key => go("won-service", { wonService: key })}
+            openCapsule={id => { setServerHomeChild(id); go("capsule"); }} openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal} pendingChildren={pendingChildren}
             openAnalysis={() => go("household-analysis")}
             back={() => go("home")} />

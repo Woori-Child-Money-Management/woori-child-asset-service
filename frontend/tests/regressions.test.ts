@@ -226,3 +226,35 @@ test("금액이 비공개인 포함 거래는 0원으로 꾸미지 않고 예상
   assert.equal(previewAnalysis(draft, { private: "INCLUDE" }), null);
   assert.equal(previewAnalysis(draft, { private: "EXCLUDE" })?.monthlyAvailableKrw, 0);
 });
+
+
+import { serverHomeChildren, selectedServerHomeChild } from "../src/server-home";
+import { capsuleStorageKey, readCapsuleNotes, saveCapsuleNote } from "../src/server-capsule";
+test("서버 홈 자녀 선택은 상세 이동 없이 선택한 자녀의 서버 금액을 사용한다", () => {
+  const base = { financeSummary: { monthlyAvailableKrw: 600000 }, householdMonthlyContributionKrw: 300000, remainingKrw: 300000, overBudget: false, activeReviewEvent: null };
+  const first = { childId: "server-a", displayName: "같은 이름", goal: { goalId: "g-a", goalName: "교육", targetAmountKrw: 20000000, targetDate: "2036-12-05", monthlyBudgetKrw: 200000 }, planId: "p-a", revision: 1, confirmedMonthlyContributionKrw: 200000, forecast: { expectedAmountKrw: 17498354, shortfallKrw: 2501646 } };
+  const second = { ...first, childId: "server-b", confirmedMonthlyContributionKrw: 100000, forecast: { expectedAmountKrw: 9000000, shortfallKrw: 11000000 } };
+  const list = serverHomeChildren({ ...base, children: [first, second] }, [{ id: "server-a", name: "중복", birth: "2020-01-01" }, { id: "pending", name: "새 자녀", birth: "2021-01-01" }]);
+  assert.equal(list.length, 3);
+  assert.equal(selectedServerHomeChild(list, "server-b")?.plan?.confirmedMonthlyContributionKrw, 100000);
+  assert.equal(selectedServerHomeChild(list, "pending")?.plan, null);
+  assert.equal(selectedServerHomeChild(list, "deleted")?.id, "server-a");
+  assert.equal(selectedServerHomeChild([]), undefined);
+});
+test("서버 타임캡슐은 가족·보호자·자녀별로 저장을 분리하고 다시 읽는다", () => {
+  const values = new Map<string, string>();
+  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+  const family = { guardianId: "guardian-a", familyId: "family-a" };
+  saveCapsuleNote(storage, family, "child-a", "첫째에게", "2026-12-05T00:00:00Z");
+  saveCapsuleNote(storage, family, "child-b", "둘째에게", "2026-12-05T00:00:00Z");
+  assert.equal(readCapsuleNotes(storage, family)["child-a"].text, "첫째에게");
+  assert.equal(readCapsuleNotes(storage, family)["child-b"].text, "둘째에게");
+  assert.deepEqual(readCapsuleNotes(storage, { ...family, guardianId: "guardian-b" }), {});
+  assert.deepEqual(readCapsuleNotes(storage, { ...family, familyId: "family-b" }), {});
+  assert.notEqual(capsuleStorageKey(family), capsuleStorageKey({ ...family, guardianId: "guardian-b" }));
+});
+test("저장 실패나 손상된 기록은 타임캡슐 저장 성공으로 처리하지 않는다", () => {
+  const family = { guardianId: "a", familyId: "f" };
+  assert.throws(() => saveCapsuleNote({ getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); } }, family, "child", "편지", "date"));
+  assert.throws(() => readCapsuleNotes({ getItem: () => "broken-json" }, family));
+});

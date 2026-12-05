@@ -378,7 +378,7 @@ function TodoRow({ todo }: { todo: HomeTodo }) {
   );
 }
 
-function HomeTodos({ todos }: { todos: HomeTodo[] }) {
+export function HomeTodos({ todos }: { todos: HomeTodo[] }) {
   return (
     <div className="home-todos">
       <div className="home-todos-head">
