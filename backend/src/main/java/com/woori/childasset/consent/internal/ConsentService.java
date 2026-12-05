@@ -132,11 +132,16 @@ class ConsentService {
         Instant now = clock.instant();
         return new ConnectionList(consents.connectionsOf(actorId).stream()
                 .filter(c -> c.subjectKey() != null)
-                .map(c -> new FinanceConnectionSummary(c.id(), c.institutionCode(),
-                        MockInstitutions.name(c.institutionCode()), c.sector(),
-                        "CONNECTED".equals(c.status()) && !c.usable(now) ? "EXPIRED" : c.status(),
-                        c.connectedAt() == null ? null : c.expiresAt(), dataTypes(c)))
+                .map(c -> connectionSummary(c, now))
                 .toList());
+    }
+
+    static FinanceConnectionSummary connectionSummary(ConnectionRow connection, Instant now) {
+        return new FinanceConnectionSummary(connection.id(), connection.institutionCode(),
+                MockInstitutions.name(connection.institutionCode()), connection.sector(),
+                "CONNECTED".equals(connection.status()) && !connection.usable(now) ? "EXPIRED" : connection.status(),
+                connection.connectedAt() == null ? null : connection.expiresAt(), dataTypes(connection),
+                MockInstitutions.OWN_BANK_CODE.equals(connection.institutionCode()));
     }
 
     private void lockAndRequireMember(UUID actorId, UUID familyId) {

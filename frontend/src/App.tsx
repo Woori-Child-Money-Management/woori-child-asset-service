@@ -155,6 +155,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const [serverPlanStage, setServerPlanStage] = useState<ServerPlanStage>("portfolio");
   const [serverSaving, setServerSaving] = useState(false);
   const [serverJoining, setServerJoining] = useState(false);
+  const [serverFreshAnalysis, setServerFreshAnalysis] = useState(false);
   const [serverSurvey, setServerSurvey] = useState<{ signature: string; profile: InvestmentProfile }>();
   const serverChildIds = useRef(new Set<string>());
   const serverRegistered = useRef<State["children"]>([]);
@@ -198,6 +199,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     setError("");
     if (serverFamily && next === "portfolio" && screen !== "portfolio") setServerPlanStage("portfolio");
     if (serverFamily && requested !== "invite") setServerJoining(false);
+    if (serverFamily && next === "household-analysis" && screen !== next) setServerFreshAnalysis(screen === "connect");
     setPromptOpen(false);
     update({ ...patch, screen: next });
     window.scrollTo(0, 0);
@@ -744,7 +746,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           onResultContinue={serverFamily ? () => void saveServerSurvey() : undefined}
           savingResult={serverFamily ? serverSaving : undefined} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily}
-          onServerContinue={serverFamily ? openServerGoal : undefined} />}
+          startFresh={serverFreshAnalysis} onServerContinue={serverFamily ? openServerGoal : undefined} />}
         {serverFamily && screen === "surplus-proposal" && serverReviewEvent && (
           <ServerReviewFlow key={serverReviewEvent} family={serverFamily} eventId={serverReviewEvent} footer={footer}
             stage={serverReviewStage} setStage={setServerReviewStage} onBusyChange={setServerPlanBusy} back={() => go("home")} />

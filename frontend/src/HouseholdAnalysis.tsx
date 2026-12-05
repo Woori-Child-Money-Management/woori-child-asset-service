@@ -35,7 +35,7 @@ export function AnalysisSummaryCard({
         </div>
         <div className="analysis-rows">
           <div>
-            <span>월 소득</span>
+            <span>{serverMonths ? "월 고정소득" : "월 소득"}</span>
             <span>{has ? money(data.income) : "—"}</span>
           </div>
           <div>
@@ -54,8 +54,9 @@ export function AnalysisSummaryCard({
         <details className="scope-details">
           <summary>집계 기준</summary>
           <p>
-            본인 계좌 간·부부 간 이체로 표시된 모의 거래는 소득·지출에서 제외해요. 동일 거래 ID는 한
-            번만 집계해요.
+            은행 입금은 소득 후보, 은행 출금과 카드 청구 상세는 지출 후보로 분류해요.
+            급여·월세·통신비 같은 키워드와 같은 지급처 또는 거래처의 서로 다른 두 달 이상 거래가 모두 확인되면 자동 포함해요.
+            내부이체와 중복 거래는 따로 판정해요.
           </p>
           <p className="analysis-mock-note">모의 은행 거래·카드 청구내역 기준이며 실제 금융 데이터가 아니에요.</p>
         </details>
@@ -83,11 +84,11 @@ export function AnalysisSummaryCard({
 }
 
 /** 03 · 가구 재무 분석 확정 */
-export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, onServerContinue }:
-  FlowProps & { serverFamily?: ServerFamily;
+export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, startFresh, onServerContinue }:
+  FlowProps & { serverFamily?: ServerFamily; startFresh?: boolean;
     onServerContinue?: (result: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void }) {
   if (serverFamily) {
-    return <ServerFinanceAnalysis {...serverFamily} footer={footer} onContinue={onServerContinue} renderSummary={(result) => (
+    return <ServerFinanceAnalysis {...serverFamily} footer={footer} startFresh={startFresh} onContinue={onServerContinue} renderSummary={(result) => (
       <AnalysisSummaryCard s={s} badge="" serverMonths={result.analysisMonths}
         data={{ included: [], assets: 0, income: result.monthlyAvgIncomeKrw,
           expenses: result.monthlyAvgFixedExpenseKrw, surplus: result.monthlyAvailableKrw }} />

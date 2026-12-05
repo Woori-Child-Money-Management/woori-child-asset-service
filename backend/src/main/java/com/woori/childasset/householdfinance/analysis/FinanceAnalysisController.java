@@ -186,7 +186,7 @@ public class FinanceAnalysisController {
         var status = switch (failure.code()) {
             case FORBIDDEN -> HttpStatus.FORBIDDEN;
             case UPSTREAM_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
-            case STALE_CONTEXT, IDEMPOTENCY_CONFLICT, REVISION_CONFLICT -> HttpStatus.CONFLICT;
+            case STALE_CONTEXT, IDEMPOTENCY_CONFLICT, REVISION_CONFLICT, CONSENTS_PENDING -> HttpStatus.CONFLICT;
             case INVALID_INPUT -> HttpStatus.BAD_REQUEST;
             case NOT_FOUND, DRAFT_EXPIRED -> HttpStatus.NOT_FOUND;
             case REVIEW_INCOMPLETE, DATA_CONFLICT -> HttpStatus.UNPROCESSABLE_CONTENT;
@@ -198,6 +198,7 @@ public class FinanceAnalysisController {
             case NOT_FOUND -> error(status, "NOT_FOUND", "요청한 재무 분석을 찾을 수 없습니다.");
             case STALE_CONTEXT -> error(status, "STALE_CONTEXT", "분석에 사용된 범위 또는 권한이 변경되었습니다.");
             case REVISION_CONFLICT -> error(status, "REVISION_CONFLICT", "검토안이 변경되었습니다. 최신 검토안을 조회해 주세요.");
+            case CONSENTS_PENDING -> error(status, "CONSENTS_PENDING", "두 보호자의 금융정보 수집·분석 동의가 필요해요.");
             case REVIEW_INCOMPLETE -> error(status, "REVIEW_INCOMPLETE", "검토가 필요한 거래의 포함 여부를 선택해 주세요.");
             case DATA_CONFLICT -> error(status, "DATA_CONFLICT", "거래 데이터 충돌을 해결한 뒤 분석을 다시 시작해 주세요.");
             default -> error(status, failure.code().name(), "현재 요청을 처리할 수 없습니다.");

@@ -5,16 +5,23 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriBuilder;
 
+import com.woori.childasset.global.error.BusinessException;
+import com.woori.childasset.global.error.ErrorCode;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Grant;
 import com.woori.childasset.householdfinance.collection.MockMyDataApi.*;
 
+@Component
 public final class MockMyDataClient {
     private final RestClient http;
     private final int pageSize;
@@ -23,7 +30,8 @@ public final class MockMyDataClient {
         this(http, 50);
     }
 
-    public MockMyDataClient(URI baseUrl) {
+    @Autowired
+    public MockMyDataClient(@Value("${mock.mydata.base-url:http://127.0.0.1:8081}") URI baseUrl) {
         this(RestClient.builder().baseUrl(baseUrl.toString()).requestFactory(requestFactory()).build());
     }
 
@@ -37,6 +45,25 @@ public final class MockMyDataClient {
     MockMyDataClient(RestClient http, int pageSize) {
         this.http = http;
         this.pageSize = pageSize;
+    }
+
+    public List<String> listAssetKeys(Grant grant) {
+        if (grant.allowedKeys().isEmpty()) {
+            return List.of();
+        }
+        var evaluator = new CollectionQualityEvaluator();
+        try {
+            return switch (grant.sector()) {
+                case BANK -> evaluator.read(cursor -> accounts(grant, cursor), BankAccount::accountKey,
+                                row -> grant.allowedKeys().contains(row.accountKey()), List.of())
+                        .rows().stream().map(BankAccount::accountKey).toList();
+                case CARD -> evaluator.read(cursor -> cards(grant, cursor), Card::cardKey,
+                                row -> grant.allowedKeys().contains(row.cardKey()), List.of())
+                        .rows().stream().map(Card::cardKey).toList();
+            };
+        } catch (CollectionQualityEvaluator.CollectionFailure failure) {
+            throw new BusinessException(ErrorCode.UPSTREAM_UNAVAILABLE);
+        }
     }
 
     Page<BankAccount> accounts(Grant grant, String cursor) {

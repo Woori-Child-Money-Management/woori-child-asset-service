@@ -18,7 +18,7 @@
 | --- | :-: | :-: | --- |
 | `VIEW_FAMILY` 가족·자녀·목표·대시보드 조회 | ✅ | ✅ | BE1·BE2·BE4 |
 | `INVITE_GUARDIAN` 보호자 초대 | ✅ | ❌ | BE1 |
-| `START_ANALYSIS` 재무 분석 시작 | ✅ | ✅ | BE2 |
+| 가구 재무 분석 시작 | ✅ | — | BE2 시작 API는 모임장과 현재 동의 상태를 검증 |
 | `CONFIRM_ANALYSIS` 재무 분석 확정 | ✅ | ❌ | BE2 |
 | `MANAGE_CHILD_GOAL` 자녀·목표 작성 | ✅ | ❌ (최초 구성은 모임장만, 요구사항 1.3) | BE2 |
 | `CONFIGURE_INITIAL_PLAN` 최초 포트폴리오 구성·편집 | ✅ | ❌ (요구사항 4.6) | BE3 |
