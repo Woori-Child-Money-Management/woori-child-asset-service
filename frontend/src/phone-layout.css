@@ -237,25 +237,129 @@
 
 /* Relationship selection on the server onboarding screen. */
 :root .phone-display .screen-start:has(.guardian-relationship-fields) > .signup-title {
-  margin-top: 40px;
+  margin-top: 24px;
 }
 :root .phone-display .guardian-relationship-fields {
-  margin-top: 56px;
-  padding: 28px 20px;
+  margin-top: 24px;
+  padding: 18px 16px;
   border-radius: var(--radius-card);
   background: var(--color-sky);
 }
-:root .phone-display .guardian-relationship-fields .signup-choice { gap: 20px; }
+:root .phone-display .guardian-relationship-fields .signup-choice { gap: 12px; }
 :root .phone-display .guardian-relationship-fields .goal-chips {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 :root .phone-display .guardian-relationship-fields .goal-chips button {
   width: 100%;
-  min-height: 56px;
+  min-height: 46px;
   margin: 0;
-  padding: 12px 8px;
+  padding: 8px;
+}
+
+/* Keep relationship selection and the compact invitation prompt on one screen. */
+:root .phone-display .screen-start:has(.inline-invite-panel) > .signup-title {
+  margin-top: var(--space-small);
+  font-size: 25px;
+  line-height: 1.2;
+}
+:root .phone-display .screen-start:has(.guardian-relationship-fields) .signup-progress-label {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+:root .phone-display .screen-start:has(.inline-invite-panel) .guardian-relationship-fields {
+  margin-top: var(--space-medium);
+  padding: 14px 16px;
+}
+:root .phone-display .screen-start:has(.inline-invite-panel) .guardian-relationship-fields .signup-choice {
+  gap: 10px;
+}
+:root .phone-display .screen-start:has(.inline-invite-panel) .guardian-relationship-fields .goal-chips {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+:root .phone-display .screen-start:has(.inline-invite-panel) .guardian-relationship-fields .goal-chips button {
+  min-height: 44px;
+  padding: 8px;
+}
+:root .phone-display .inline-invite-panel {
+  margin-top: 16px;
+  padding: 20px 18px 18px;
+  border-radius: var(--radius-card);
+  background: var(--color-sky);
+}
+:root .phone-display .inline-invite-panel h2 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.32;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .phone-display .inline-invite-panel h2 span {
+  color: var(--color-primary);
+}
+:root .phone-display .inline-invite-panel > p {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+:root .phone-display .inline-invite-panel .invite-code-card {
+  margin-top: 16px;
+  padding: 18px 16px 16px;
+  gap: 8px;
+  background: var(--color-surface);
+}
+:root .phone-display .inline-invite-panel .invite-code-actions {
+  margin-top: 12px;
+}
+:root .phone-display .inline-invite-panel .invite-code-actions button {
+  min-height: 52px;
+  font-size: 15px;
+}
+:root .phone-display .inline-invite-panel .invite-link {
+  margin-top: 5px;
+}
+:root .phone-display .inline-invite-panel .invite-link input {
+  min-height: 32px;
+}
+
+:root .phone-display .invite-share-dialog {
+  position: relative;
+  padding: 68px 28px 34px;
+  text-align: center;
+}
+:root .phone-display .invite-share-dialog .close-button {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 32px;
+  min-height: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-surface);
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1;
+}
+:root .phone-display .invite-share-dialog h2 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.35;
+}
+:root .phone-display .invite-share-dialog p {
+  margin: 14px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--color-muted);
 }
 
 /* Use the bold Wooridaum face consistently for large screen headings. */
