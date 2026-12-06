@@ -22,7 +22,8 @@ bash infra/local-dev.sh backend
 bash infra/local-dev.sh frontend
 ```
 
-각 서버는 별도 터미널에서 실행한다. 기존 Mock DB 초기 적재에는 `migrate-mock`를 사용한다. 서비스 Flyway V8은 월별 변경분의 처리 이력 테이블만 추가한다. 기존 마이그레이션은 수정하지 않는다.
+각 서버는 별도 터미널에서 실행한다. `mock` 명령은 목업 Flyway를 적용한 뒤 조회 서버를 시작한다.
+목업 Flyway V5와 로컬 서비스 Flyway V10의 시드는 [BE2 기관 선택 시연](../../../infra/database/demo/be2-institution-selection/README.md)을 참고한다.
 
 - 모델: `qwen3.5:9b-q4_K_M`, 로컬 Ollama HTTP API.
 - 검증 장비: Apple M1 Pro, RAM 16GiB. 문맥 8,192, 동시 실행 1개, 로드 모델 1개.

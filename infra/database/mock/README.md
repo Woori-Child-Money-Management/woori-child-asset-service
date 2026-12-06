@@ -1,9 +1,10 @@
 # Mock MyData database migrations (development/demo)
 
-The two migrations are derived from `woori-won-mysql-setup.zip` (02 and 03), retaining every DDL and INSERT definition. Do not copy the service V2 migration again. Do not modify applied migrations. Add V3 and later for changes. This directory is for mock fixtures only, not production financial data.
+V1 and V2 come from `woori-won-mysql-setup.zip` (02 and 03). Add new versions for changes to the Mock MyData schema and fixtures.
 
 - `migration/V1__create_mock_schema.sql`: 8 business tables, 9 foreign keys.
 - `migration/V2__insert_mock_demo_data.sql`: 85 seed rows.
+- `migration/V5__seed_be2_institution_demo.sql`: BE2 institution-selection accounts, cards, and six months of mock data.
 - `migrate.sh`: standalone Flyway OSS Docker runner; uses the `mysql` alias on the specified Docker network and only `mock_mydata`.
 - `ci-test.sh`: creates a fresh disposable MySQL 8.4 database, runs migrations twice, checks exact initial counts, then cleans up. Update expected counts only alongside intentional later fixture changes. Never run this script against a shared DB.
 - `verify-initial.sql`: read-only verification, initial fixture counts.

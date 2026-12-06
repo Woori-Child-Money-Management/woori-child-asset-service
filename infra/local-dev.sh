@@ -32,7 +32,10 @@ case "${1:-}" in
     cd "$repo_dir/backend"
     case "$1" in
       backend) exec bash ./gradlew bootRun ;;
-      mock) exec bash ./gradlew runMockMyData ;;
+      mock)
+        bash ./gradlew migrateMockMyData
+        exec bash ./gradlew runMockMyData
+        ;;
       migrate-mock) exec bash ./gradlew migrateMockMyData ;;
     esac
     ;;
