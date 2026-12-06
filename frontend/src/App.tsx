@@ -15,7 +15,7 @@ import { duration, initialState, loadState, money, STORAGE_KEY, type Screen, typ
 import { applyDraftPatch, createSavedPlan, validPortfolio } from "./planning";
 import { createDemoState } from "./demo";
 import { mockApi, type AnalysisMode } from "./services";
-import { financeApi, type ConfirmedAnalysis, type DashboardSummary, type GoalDraft, type RegisteredChild, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
+import { financeApi, type AnalysisDraft, type ConfirmedAnalysis, type DashboardSummary, type GoalDraft, type RegisteredChild, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
 import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import { ChildCount } from "./FamilyRegistration";
@@ -169,6 +169,9 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const [serverPlanStage, setServerPlanStage] = useState<ServerPlanStage>("portfolio");
   const [serverSaving, setServerSaving] = useState(false);
   const [serverJoining, setServerJoining] = useState(startAtInvitation);
+  const [followUpDraft, setFollowUpDraft] = useState<AnalysisDraft>();
+  const [openingFollowUp, setOpeningFollowUp] = useState(false);
+  const [reviewWaitUntil, setReviewWaitUntil] = useState(0);
   const [serverFreshAnalysis, setServerFreshAnalysis] = useState(false);
   const [serverSurvey, setServerSurvey] = useState<{ signature: string; profile: InvestmentProfile }>();
   const serverChildIds = useRef(new Set<string>());
@@ -797,10 +800,12 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           : <Capsule {...props} />)}
         {serverFamily && (screen === "home" || screen === "dashboard") && (
           <ServerDashboard selectedChildId={serverHomeChild} onSelectChild={setServerHomeChild}
+            followUpDraft={followUpDraft} onFollowUpDraft={setFollowUpDraft} reviewWaitUntil={reviewWaitUntil}
+            openFollowUp={() => { setOpeningFollowUp(true); changeAnalysisDetails(false); go("household-analysis"); }}
             openService={key => go("won-service", { wonService: key })}
             openCapsule={id => { setServerHomeChild(id); go("capsule"); }} openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal} pendingChildren={pendingChildren}
-            openAnalysis={() => go("household-analysis")}
+            openAnalysis={() => { setOpeningFollowUp(false); go("household-analysis"); }}
             back={() => go("home")} />
         )}
         {serverFamily && screen === "products" &&
@@ -809,6 +814,8 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           onResultContinue={serverFamily ? () => void saveServerSurvey() : undefined}
           savingResult={serverFamily ? serverSaving : undefined} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} detailsOpen={analysisDetailsOpen} onDetailsChange={changeAnalysisDetails} serverFamily={serverFamily}
+          followUpDraft={openingFollowUp ? followUpDraft : undefined}
+          onFollowUpConfirmed={() => { setFollowUpDraft(undefined); setOpeningFollowUp(false); setReviewWaitUntil(Date.now() + 30_000); go("home"); }}
           startFresh={serverFreshAnalysis} onServerContinue={serverFamily ? openServerGoal : undefined}
           onServerViewPlan={(childId) => void selectServerGoal(childId)} />}
         {serverFamily && screen === "surplus-proposal" && serverReviewEvent && (

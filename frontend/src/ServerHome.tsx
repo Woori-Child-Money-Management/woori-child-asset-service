@@ -3,13 +3,16 @@ import { HomeNews, HomeTodos } from './Home';
 import { AiBanner, BigNumber, Button, Card, Tabs, ForecastNotice, Icon, KeyValueRow, Pill, RatioBar } from './components';
 import { investmentTypes } from './investment-policy';
 import { wonServices } from './WonServices';
-import type { DashboardSummary, InvestmentProfile } from './be2FinanceApi';
+import type { AnalysisDraft, DashboardSummary, InvestmentProfile } from './be2FinanceApi';
 import { money, type Child, type WonService } from './model';
 import type { FlowProps } from './Registration';
 import { selectedServerHomeChild, serverHomeChildren } from './server-home';
 
 export default function ServerHome({ summary, pendingChildren, selectedChildId, onSelectChild, openChild, openGoal,
-  openAnalysis, openReview, openService, openCapsule, profile, footer }: {
+  openAnalysis, openReview, openService, openCapsule, profile, footer, canStartFollowUp, followUpDraft,
+  startingFollowUp, followUpError, waitingForReview, onStartFollowUp, openFollowUp }: {
+  canStartFollowUp: boolean; followUpDraft?: AnalysisDraft; startingFollowUp: boolean; followUpError: string;
+  waitingForReview: boolean; onStartFollowUp: () => void; openFollowUp: () => void;
   summary: DashboardSummary; pendingChildren: readonly Child[]; selectedChildId?: string;
   onSelectChild: (id: string) => void; openChild: (id: string) => void; openGoal: (id?: string) => void;
   openAnalysis: () => void; openReview: (id: string) => void; openService: (key: WonService) => void;
@@ -79,7 +82,17 @@ export default function ServerHome({ summary, pendingChildren, selectedChildId, 
           title={event.direction === 'DECREASE' ? '최근 3개월, 월 가용금액이 줄었어요' : '월 가용금액이 늘었어요'}
           description="가족의 월 납입 계획을 다시 살펴보세요."
           onClick={() => openReview(event.eventId)} />
-          : <p className="small muted">새 제안이 없어요.</p>}
+          : <p className="small muted" role="status">{waitingForReview ? '확정한 재무 분석에서 여윳돈 변화를 확인하고 있어요.' : '새 제안이 없어요.'}</p>}
+        {!event && canStartFollowUp && followUpDraft && <Card className="home-card">
+          <strong>3개월 뒤 거래를 확인해 주세요</strong>
+          <Button variant="secondary" onClick={openFollowUp}>거래 내역 확인하기</Button>
+        </Card>}
+        {!event && canStartFollowUp && !followUpDraft && !waitingForReview && <>
+          <Button variant="secondary" disabled={startingFollowUp} onClick={onStartFollowUp}>
+            {startingFollowUp ? '최근 거래를 불러오는 중…' : '3개월 뒤로 이동'}
+          </Button>
+          {followUpError && <p role="alert">{followUpError}</p>}
+        </>}
       </div>
       <HomeTodos todos={todos} />
       <Card className="home-card integrated-family-summary">

@@ -1,12 +1,16 @@
 import ServerHome from "./ServerHome";
 import { ServerPlanHistory } from "./ServerReviewFlow";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AiBanner, BigNumber, Button, Card, DonutChart, Icon, Notice } from "./components";
-import { financeApi, type DashboardDetail, type DashboardSummary, type ServerFamily, type ServerFamilyDetail, type ServerConsent, type InvestmentProfile } from "./be2FinanceApi";
+import { financeApi, type AnalysisDraft, type DashboardDetail, type DashboardSummary, type ServerFamily, type ServerFamilyDetail, type ServerConsent, type InvestmentProfile } from "./be2FinanceApi";
 import { money, type Child, type WonService } from "./model";
 import type { FlowProps } from "./Registration";
 
-export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back, footer, openReview, pendingChildren, selectedChildId, onSelectChild, openService, openCapsule }: {
+export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back, footer, openReview, pendingChildren, selectedChildId, onSelectChild, openService, openCapsule, followUpDraft, onFollowUpDraft, openFollowUp, reviewWaitUntil }: {
+  followUpDraft?: AnalysisDraft;
+  onFollowUpDraft: (draft: AnalysisDraft) => void;
+  openFollowUp: () => void;
+  reviewWaitUntil: number;
   selectedChildId?: string;
   onSelectChild: (id: string) => void;
   openService: (key: WonService) => void;
@@ -28,6 +32,10 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   const [homeFamily, setHomeFamily] = useState<ServerFamilyDetail>();
   const [profile, setProfile] = useState<InvestmentProfile | null>(null);
   const [consents, setConsents] = useState<ServerConsent[]>();
+  const [startingFollowUp, setStartingFollowUp] = useState(false);
+  const [followUpError, setFollowUpError] = useState("");
+  const [waitingForReview, setWaitingForReview] = useState(() => reviewWaitUntil > Date.now());
+  const followUpKey = useRef<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,6 +50,39 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
     });
     return () => controller.abort();
   }, [api, childId, version]);
+
+  useEffect(() => {
+    if (childId || reviewWaitUntil <= Date.now()) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function checkForReview() {
+      try {
+        const updated = await api.dashboard(controller.signal);
+        if (controller.signal.aborted) return;
+        setResult(updated);
+        if (updated.activeReviewEvent) { setWaitingForReview(false); return; }
+      } catch { if (controller.signal.aborted) return; }
+      if (Date.now() < reviewWaitUntil) timer = setTimeout(checkForReview, 1500);
+      else setWaitingForReview(false);
+    }
+    timer = setTimeout(checkForReview, 1500);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [api, childId, reviewWaitUntil]);
+
+  async function startFollowUp() {
+    setStartingFollowUp(true);
+    setFollowUpError("");
+    try {
+      const key = followUpKey.current ??= crypto.randomUUID();
+      const draft = await api.startPeriod(key, "FOLLOW_UP");
+      followUpKey.current = null;
+      if ("reasonCode" in draft) {
+        setFollowUpError("재분석할 자료가 부족해요. 금융정보 연결을 확인해 주세요.");
+      } else onFollowUpDraft(draft);
+    } catch (error: unknown) {
+      setFollowUpError(error instanceof Error ? error.message : "재분석을 시작하지 못했어요.");
+    } finally { setStartingFollowUp(false); }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -122,6 +163,9 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
     );
   }
   return <ServerHome summary={result} pendingChildren={pendingChildren} profile={profile}
+    canStartFollowUp={import.meta.env.DEV && homeFamily?.myRole === "OWNER" && result.children.some(child => Boolean(child.planId && child.goal))}
+    followUpDraft={followUpDraft} startingFollowUp={startingFollowUp} followUpError={followUpError} waitingForReview={waitingForReview}
+    onStartFollowUp={() => void startFollowUp()} openFollowUp={openFollowUp}
     selectedChildId={selectedChildId} onSelectChild={onSelectChild} openChild={openChild} openGoal={openGoal}
     openAnalysis={openAnalysis} openReview={openReview} openService={openService} openCapsule={openCapsule} footer={footer} />;
 }

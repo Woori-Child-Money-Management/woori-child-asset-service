@@ -25,7 +25,9 @@ const unavailableMessages = {
 };
 type AnalysisTotals = Pick<ConfirmedAnalysis, "analysisMonths" | "monthlyAvgIncomeKrw" | "monthlyAvgFixedExpenseKrw" | "monthlyAvailableKrw">;
 
-export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary, startFresh = false, onContinue, onViewPlan, detailsOpen, onDetailsChange }: {
+export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary, startFresh = false, onContinue, onViewPlan, detailsOpen, onDetailsChange, followUpDraft, onFollowUpConfirmed }: {
+  followUpDraft?: AnalysisDraft;
+  onFollowUpConfirmed?: () => void;
   detailsOpen: boolean;
   onDetailsChange: (open: boolean) => void;
   guardianId: string;
@@ -37,13 +39,12 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   onViewPlan?: (childId: string) => void;
 }) {
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
-  const [period, setPeriod] = useState<"BASELINE" | "FOLLOW_UP">("BASELINE");
   const [canConfirm, setCanConfirm] = useState(false);
   const [readiness, setReadiness] = useState<AnalysisReadiness>();
   const canStart = Boolean(readiness?.owner && readiness.guardianCount > 0
     && readiness.readyGuardianCount === readiness.guardianCount);
   const [confirmed, setConfirmed] = useState<ConfirmedAnalysis | null>(null);
-  const [draft, setDraft] = useState<AnalysisDraft | null>(null);
+  const [draft, setDraft] = useState<AnalysisDraft | null>(followUpDraft ?? null);
   const [choices, setChoices] = useState<Record<string, Selection["action"]>>({});
   const [transactions, setTransactions] = useState<Record<string, Transactions>>({});
   const [excludeRemaining, setExcludeRemaining] = useState(false);
@@ -136,7 +137,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   async function start() {
     if (!canStart) return;
     const key = startKey.current ??= crypto.randomUUID();
-    const result = await (import.meta.env.DEV ? api.startPeriod(key, period) : api.start(key));
+    const result = await (import.meta.env.DEV ? api.startPeriod(key, "BASELINE") : api.start(key));
     if (!active.current) return;
     startKey.current = null;
     if ("reasonCode" in result) {
@@ -176,6 +177,10 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     }
     const result = await api.confirm(draft.analysisId, confirmKey.current.key, body);
     if (!active.current) return;
+    if (followUpDraft?.analysisId === result.analysisId && onFollowUpConfirmed) {
+      onFollowUpConfirmed();
+      return;
+    }
     setConfirmed(result);
     replaceDraft(null);
   }
@@ -205,12 +210,6 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
         <p className="small muted">확정한 분석이에요. 거래를 다시 검토하려면 새 분석을 시작해 주세요.</p>
       </section>}
     </>}
-    <details className="analysis-card scope-details"><summary>시연 분석 기간 선택</summary>
-      <label className="direct-select-label">은행·카드 원천 조회 기간<select value={period} disabled={busy || !!draft} onChange={e => { setPeriod(e.target.value as "BASELINE" | "FOLLOW_UP"); startKey.current = null; }}>
-        <option value="BASELINE">최초 기준 · 2025년 10~12월</option><option value="FOLLOW_UP">후속 변화 · 2026년 1~3월</option>
-      </select></label>
-      {!draft && <Button variant="text" disabled={busy || !canStart} onClick={() => void execute(start)}>새 분석 시작하기</Button>}
-    </details>
     {draft && <>
       <label className="check-label server-review-confirm">
         <input type="checkbox" checked={excludeRemaining} disabled={busy} onChange={event => setExcludeRemaining(event.target.checked)} />
