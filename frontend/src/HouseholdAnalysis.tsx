@@ -1,4 +1,4 @@
-import { BigNumber, Button, Card, Notice, RatioBar } from "./components";
+import { BigNumber, Card, Notice, RatioBar } from "./components";
 import { memberLabel, money, type State } from "./model";
 import type { FlowProps } from "./Registration";
 import { householdAnalysis, parentFinances } from "./plan-household";
@@ -84,13 +84,13 @@ export function AnalysisSummaryCard({
 }
 
 /** 03 · 가구 재무 분석 확정 */
-export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, detailsOpen, onDetailsChange, startFresh, onServerContinue, onServerViewPlan, followUpDraft, onFollowUpConfirmed }:
-  FlowProps & { detailsOpen: boolean; onDetailsChange: (open: boolean) => void; serverFamily?: ServerFamily; startFresh?: boolean;
+export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, startFresh, onServerContinue, onServerViewPlan, followUpDraft, onFollowUpConfirmed }:
+  FlowProps & { serverFamily?: ServerFamily; startFresh?: boolean;
     followUpDraft?: AnalysisDraft; onFollowUpConfirmed?: () => void;
     onServerContinue?: (result: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void;
     onServerViewPlan?: (childId: string) => void }) {
   if (serverFamily) {
-    return <ServerFinanceAnalysis {...serverFamily} detailsOpen={detailsOpen} onDetailsChange={onDetailsChange} footer={footer} startFresh={startFresh} onContinue={onServerContinue} onViewPlan={onServerViewPlan} followUpDraft={followUpDraft}
+    return <ServerFinanceAnalysis {...serverFamily} footer={footer} startFresh={startFresh} onContinue={onServerContinue} onViewPlan={onServerViewPlan} followUpDraft={followUpDraft}
       onFollowUpConfirmed={onFollowUpConfirmed} renderSummary={(result) => (
       <AnalysisSummaryCard s={s} badge="" serverMonths={result.analysisMonths}
         data={{ included: [], assets: 0, income: result.monthlyAvgIncomeKrw,
@@ -107,17 +107,6 @@ export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily,
       confirmed.expenses !== live.expenses ||
       confirmed.included.join() !== live.included.join());
   const upToDate = analysisConfirmed(s) && !changed;
-  if (detailsOpen) return <>
-    <h1 className="analysis-title">우리 가족의<br />소득과 지출</h1>
-    <div className="finance-review-list">{live.included.map(parent => <section className="finance-review-card" key={parent}>
-      <h2>{s.members[parent].role || memberLabel(s, parent)}</h2>
-      {parentFinances[parent].entries.filter(entry => entry.kind !== "internal").map(entry => <div className="summary-line" key={entry.id}>
-        <span>{entry.kind === "income" ? "월 소득" : "월 고정지출"}</span><strong>{money(entry.amount)}</strong>
-      </div>)}
-      <p className="small muted">내부이체는 소득과 지출에서 제외돼요.</p>
-    </section>)}</div>
-    {footer("저장하고 돌아가기", () => onDetailsChange(false))}
-  </>;
   return (
     <>
       <h1 className="analysis-title">
@@ -144,7 +133,6 @@ export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily,
             data={live}
             badge={live.complete ? "공유 동의 완료" : "배우자 공유 전"}
           />
-          <div className="finance-review-entry"><Button variant="secondary" onClick={() => onDetailsChange(true)}>소득·지출 내역 확인하기</Button></div>
           {confirmed && changed && (
             <Card className="analysis-compare">
               <strong>직전 확정 결과와 비교</strong>

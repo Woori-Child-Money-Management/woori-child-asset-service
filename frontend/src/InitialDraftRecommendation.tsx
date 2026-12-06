@@ -6,6 +6,7 @@ import { assetClasses, investmentTypes, policies } from "./investment-policy";
 import { PlanActions } from "./PlanControls";
 import { BudgetChart, ForecastChart } from "./DirectCharts";
 import type { FlowProps } from "./Registration";
+import "./server-portfolio.css";
 
 export type ServerPlanStage = "portfolio" | "products" | "approval" | "complete";
 type EditingPlan = DraftCandidateDesign & {
