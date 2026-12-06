@@ -3,6 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ServerHome from "../src/ServerHome";
+import { canStartAnalysis } from "../src/analysis-review";
 import { saveConsentSelection } from "../src/server-consents";
 import { childrenWithoutActiveGoal } from "../src/server-goals";
 import { surveyProfileInput } from "../src/server-survey";
@@ -29,6 +30,16 @@ function scenario() {
   state.replanDraft = createDecreaseDraft(state.savedPlan!, state.surplusEvent);
   return state;
 }
+
+test("가구 분석은 보호자 한 명도 동의 완료 시 시작하고, 미동의 가족과 비모임장은 차단한다", () => {
+  assert.equal(canStartAnalysis({ owner: true, guardianCount: 1, readyGuardianCount: 1 }), true);
+  assert.equal(canStartAnalysis({ owner: true, guardianCount: 2, readyGuardianCount: 2 }), true);
+  assert.equal(canStartAnalysis({ owner: true, guardianCount: 1, readyGuardianCount: 0 }), false);
+  assert.equal(canStartAnalysis({ owner: true, guardianCount: 2, readyGuardianCount: 1 }), false);
+  assert.equal(canStartAnalysis({ owner: false, guardianCount: 2, readyGuardianCount: 2 }), false);
+  assert.equal(canStartAnalysis({ owner: true, guardianCount: 0, readyGuardianCount: 0 }), false);
+  assert.equal(canStartAnalysis(undefined), false);
+});
 
 test("server survey submission keeps risk caps, actual income score and provisional preferences", () => {
   const survey: State["survey"] = { risk: [0, 4, 4, 4, 4], pairs: Array(6).fill("equal"), index: 10, completed: true, by: "A" };

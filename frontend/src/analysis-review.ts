@@ -1,4 +1,9 @@
-import type { AnalysisDraft, ReviewGroup, Selection } from './be2FinanceApi';
+import type { AnalysisDraft, AnalysisReadiness, ReviewGroup, Selection } from './be2FinanceApi';
+
+export function canStartAnalysis(readiness: AnalysisReadiness | undefined): boolean {
+  return Boolean(readiness?.owner && readiness.guardianCount > 0
+    && readiness.readyGuardianCount === readiness.guardianCount);
+}
 
 export type ReviewChoices = Record<string, Selection['action']>;
 export const selectable = (group: ReviewGroup) =>

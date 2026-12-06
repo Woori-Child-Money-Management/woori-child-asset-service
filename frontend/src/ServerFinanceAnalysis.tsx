@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BigNumber, Button, Notice } from "./components";
 import { money } from "./model";
 import FinanceReviewDetails from "./FinanceReviewDetails";
-import { needsReview, previewAnalysis } from "./analysis-review";
+import { canStartAnalysis, needsReview, previewAnalysis } from "./analysis-review";
 import type { FlowProps } from "./Registration";
 import {
   financeApi,
@@ -41,8 +41,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
   const [canConfirm, setCanConfirm] = useState(false);
   const [readiness, setReadiness] = useState<AnalysisReadiness>();
-  const canStart = Boolean(readiness?.owner && readiness.guardianCount >= 2
-    && readiness.readyGuardianCount === readiness.guardianCount);
+  const canStart = canStartAnalysis(readiness);
   const [confirmed, setConfirmed] = useState<ConfirmedAnalysis | null>(null);
   const [draft, setDraft] = useState<AnalysisDraft | null>(followUpDraft ?? null);
   const [choices, setChoices] = useState<Record<string, Selection["action"]>>({});
