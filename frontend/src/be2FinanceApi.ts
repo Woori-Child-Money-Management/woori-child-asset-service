@@ -4,10 +4,10 @@ export type ReviewGroup = {
   category: "INCOME" | "FIXED_EXPENSE";
   classification: "INCLUDED" | "EXCLUDED" | "REVIEW_REQUIRED";
   decisionMode: "INCLUDE_OR_EXCLUDE" | "EXCLUDE_ONLY" | "LOCKED" | "RELEASE_TRANSFER";
+  reasonCodes: string[];
   itemCount: number;
   totalKrw: number | null;
   transferId: string | null;
-  reasonCodes?: string[];
 };
 
 export type AnalysisDraft = {
@@ -41,6 +41,13 @@ type ReviewTransaction = {
 };
 export type Transactions = { items: ReviewTransaction[]; nextCursor: string | null };
 export type RegisteredChild = { childId: string; displayName: string; birthDate: string };
+export type ServerIssuedInvitation = {
+  invitationId: string;
+  inviteToken: string;
+  expiresAt: string;
+  demoInviteeGuardianId?: string;
+};
+
 export type ServerFamily = { guardianId: string; familyId: string };
 export type GuardianRelationship = "MOTHER" | "FATHER" | "GUARDIAN";
 export type ServerFamilyDetail = {
@@ -49,6 +56,7 @@ export type ServerFamilyDetail = {
   members: { guardianId: string; displayName: string; role: string; membershipStatus: string; relationship: GuardianRelationship | null }[];
   pendingInvitation: { invitationId: string; status: string; expiresAt: string } | null;
 };
+export type AnalysisReadiness = { owner: boolean; guardianCount: number; readyGuardianCount: number };
 export type ServerConsent = {
   consentId: string;
   consentType: "MYDATA_CONNECTION" | "ANALYSIS" | "FAMILY_SHARE";
@@ -59,7 +67,17 @@ export type ServerConsent = {
 };
 export type ServerConnection = {
   connectionId: string; institutionCode: string; institutionName: string;
-  sector: string; status: string; dataTypes: string[];
+  sector: string; status: string; dataTypes: string[]; defaultForAnalysis?: boolean;
+};
+export type SupportedInstitution = {
+  institutionCode: string; institutionName: string; sector: "BANK" | "CARD";
+};
+export type InstitutionGroup = {
+  label: string;
+  institutions: { institutionName: string; institutionCode: string | null; sector: "BANK" | "CARD" | null }[];
+};
+export type DiscoveredInstitution = {
+  institution: SupportedInstitution; assets: string[];
 };
 export type GoalTarget = { goalName: string; targetAmountKrw: number; durationMonths: number; monthlyBudgetKrw: number };
 export type GoalDraft = {
@@ -215,15 +233,23 @@ export function financeApi(guardianId: string, familyId: string) {
   }
 
   return {
-    resetDemo: () => request<{ reset: boolean }>(familyPath + "/demo-reset", { body: {} }),
     family: (signal?: AbortSignal) => request<ServerFamilyDetail>(familyPath, { signal }),
     saveRelationship: (relationship: GuardianRelationship) =>
       request<ServerFamilyDetail>(familyPath + "/members/me/relationship", { method: "PUT", body: { relationship } }),
-    invite: (inviteeEmail: string) => request<{ invitationId: string; inviteToken: string; expiresAt: string }>(
+    invite: (inviteeEmail: string) => request<ServerIssuedInvitation>(
       familyPath + "/invitations", { body: { inviteeEmail } }),
     acceptInvitation: (token: string) => request<{ familyId: string }>("/api/v1/family-invitations/accept", { body: { token } }),
+    receivedInvitations: (signal?: AbortSignal) =>
+      request<{ invitationId: string; expiresAt: string }[]>("/api/v1/family-invitations/received", { signal }),
+    acceptReceivedInvitation: (invitationId: string) =>
+      request<{ familyId: string }>(`/api/v1/family-invitations/${encodeURIComponent(invitationId)}/accept`, { body: {} }),
+    analysisReadiness: (signal?: AbortSignal) => request<AnalysisReadiness>(familyPath + "/finance-consents/analysis-readiness", { signal }),
     consents: (signal?: AbortSignal) => request<{ items: ServerConsent[] }>(familyPath + "/finance-consents/me", { signal }),
     connections: (signal?: AbortSignal) => request<{ items: ServerConnection[] }>("/api/v1/finance-connections/me", { signal }),
+    institutions: (signal?: AbortSignal) =>
+      request<InstitutionGroup[]>("/api/v1/finance-connections/institutions", { signal }),
+    discoverAssets: (institutionCodes: string[]) =>
+      request<DiscoveredInstitution[]>(familyPath + "/finance-connections/me/assets", { body: { institutionCodes } }),
     registerConsent: (body: { consentType: ServerConsent["consentType"]; policyVersion: string;
       scope: ServerConsent["scope"]; renew?: boolean }) => request<ServerConsent>(familyPath + "/finance-consents", { body }),
     revokeConsent: (consentId: string) => request<ServerConsent>(

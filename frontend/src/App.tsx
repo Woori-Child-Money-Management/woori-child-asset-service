@@ -20,13 +20,12 @@ import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import { ChildCount } from "./FamilyRegistration";
 import Home from "./Home";
-import { resetLocalDemoSession } from "./demo-session";
 import { Capsule, WonServiceGuide } from "./WonServices";
 import ServerCapsule from "./ServerCapsule";
 import PlanFlow from "./PlanFlow";
 import InitialDraftRecommendation, { type ServerPlanStage } from "./InitialDraftRecommendation";
 import ServerProductCatalog from "./ServerProductCatalog";
-import ServerOnboarding from "./ServerOnboarding";
+import ServerOnboarding, { ReceivedFamilyInvitations } from "./ServerOnboarding";
 import { childrenWithoutActiveGoal } from "./server-goals";
 import { surveyProfileInput } from "./server-survey";
 import ReplanFlow from "./ReplanFlow";
@@ -138,16 +137,10 @@ const analysisGatedScreens: Screen[] = [
   "approval",
   "dashboard",
 ];
-type AppProps = { serverFamily?: ServerFamily; startAtHome?: boolean };
-export default function App(props: AppProps) {
-  const [session, setSession] = useState(0);
-  return <AppSession key={session} {...props} startAtHome={session === 0 && props.startAtHome}
-    onReset={() => setSession(value => value + 1)} />;
-}
-
-function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & { onReset: () => void }) {
+type AppProps = { serverFamily?: ServerFamily; startAtHome?: boolean; startAtRegistration?: boolean; startAtInvitation?: boolean; receivedInvitation?: { invitationId: string; token: string } };
+export default function App({ serverFamily, startAtHome = false, startAtRegistration = false, startAtInvitation = false, receivedInvitation }: AppProps) {
   const [s, setS] = useState<State>(() => serverFamily
-    ? { ...structuredClone(initialState), screen: startAtHome ? "home" : "splash" }
+    ? { ...structuredClone(initialState), screen: startAtInvitation ? "invite" : startAtHome ? "home" : startAtRegistration ? "start" : "splash" }
     : loadState());
   const [error, setError] = useState("");
   const [analysisDetailsOpen, setAnalysisDetailsOpen] = useState(false);
@@ -175,7 +168,8 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
   const [serverPlanBusy, setServerPlanBusy] = useState(false);
   const [serverPlanStage, setServerPlanStage] = useState<ServerPlanStage>("portfolio");
   const [serverSaving, setServerSaving] = useState(false);
-  const [serverJoining, setServerJoining] = useState(false);
+  const [serverJoining, setServerJoining] = useState(startAtInvitation);
+  const [serverFreshAnalysis, setServerFreshAnalysis] = useState(false);
   const [serverSurvey, setServerSurvey] = useState<{ signature: string; profile: InvestmentProfile }>();
   const serverChildIds = useRef(new Set<string>());
   const serverRegistered = useRef<State["children"]>([]);
@@ -219,6 +213,7 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
     setError("");
     if (serverFamily && next === "portfolio" && screen !== "portfolio") setServerPlanStage("portfolio");
     if (serverFamily && requested !== "invite") setServerJoining(false);
+    if (serverFamily && next === "household-analysis" && screen !== next) setServerFreshAnalysis(screen === "connect");
     setPromptOpen(false);
     if (next !== "household-analysis") setAnalysisDetailsOpen(false);
     update({ ...patch, screen: next });
@@ -650,43 +645,14 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
       setServerSaving(false);
     }
   }
-  const resetDemoSession = async () => {
-    if (savingRef.current || saving || serverSaving || serverPlanBusy) return;
-    if (serverFamily) {
-      savingRef.current = true;
-      setServerSaving(true);
-      setError("");
-      try {
-        await financeApi(serverFamily.guardianId, serverFamily.familyId).resetDemo();
-      } catch (problem) {
-        setError(problem instanceof Error ? problem.message : "시연 데이터를 초기화하지 못했어요. 다시 시도해 주세요.");
-        return;
-      } finally {
-        savingRef.current = false;
-        setServerSaving(false);
-      }
-    } else {
-      try {
-        // Reset this demo only; keep separately authored capsule records.
-        const reset = resetLocalDemoSession(s);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(reset));
-      } catch {
-        setError("시연 상태를 초기화하지 못했어요. 브라우저 저장 공간을 확인해 주세요.");
-        return;
-      }
-    }
-    // Remount only after the server reset has committed successfully.
-    onReset();
-    window.scrollTo(0, 0);
-  };
-  const loadDemo = (demo: "new" | "registered" | "existing" | "reset") => {
+  const loadDemo = (demo: "new" | "registered" | "existing") => {
     if (savingRef.current) return;
     requestId.current++;
     navigation.current = [];
     setError("");
     setMode("success");
     setPromptOpen(false);
-    setS(demo === "reset" ? structuredClone(initialState) : createDemoState(demo));
+    setS(createDemoState(demo));
     setDemoOpen(false);
     window.scrollTo(0, 0);
     notify("시연용 모의 상태로 전환했어요.");
@@ -747,6 +713,7 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
           </ul>
         </div>
         <div className="splash-actions">
+          {serverFamily && <ReceivedFamilyInvitations family={serverFamily} linkedInvitation={receivedInvitation} />}
           <Button onClick={startPlan}>우리 아이 계획 시작하기</Button>
           <Button variant="secondary" onClick={joinByInvite}>
             초대 코드로 참여하기
@@ -781,7 +748,6 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
           </button>
         )}
         <strong>{screen === "household-analysis" && analysisDetailsOpen ? "소득·지출 내역" : titles[displayScreen]}</strong>
-        {screen === "home" && <button type="button" className="demo-pill" onClick={resetDemoSession} disabled={saving || serverSaving || serverPlanBusy}>시연 초기화</button>}
         {screen !== "home" && !serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
           DEMO
         </button>}
@@ -843,7 +809,8 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
           onResultContinue={serverFamily ? () => void saveServerSurvey() : undefined}
           savingResult={serverFamily ? serverSaving : undefined} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} detailsOpen={analysisDetailsOpen} onDetailsChange={changeAnalysisDetails} serverFamily={serverFamily}
-          onServerContinue={serverFamily ? openServerGoal : undefined} />}
+          startFresh={serverFreshAnalysis} onServerContinue={serverFamily ? openServerGoal : undefined}
+          onServerViewPlan={(childId) => void selectServerGoal(childId)} />}
         {serverFamily && screen === "surplus-proposal" && serverReviewEvent && (
           <ServerReviewFlow key={serverReviewEvent} family={serverFamily} eventId={serverReviewEvent} footer={footer}
             stage={serverReviewStage} setStage={setServerReviewStage} onBusyChange={setServerPlanBusy} back={() => go("home")} />
@@ -1030,9 +997,6 @@ function AppSession({ serverFamily, startAtHome = false, onReset }: AppProps & {
               가입 직후 홈 시연 · 계획 없음
             </Button>
             <Button onClick={() => loadDemo("existing")}>기존 이용자 홈 시연 · 모의 계획</Button>
-            <Button variant="text" onClick={() => loadDemo("reset")}>
-              데모 초기화
-            </Button>
             <Button variant="text" onClick={() => setDemoOpen(false)}>
               계속 둘러보기
             </Button>

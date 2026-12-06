@@ -51,7 +51,7 @@ test("first-plan entry excludes children with an active goal and unknown dashboa
   assert.deepEqual(childrenWithoutActiveGoal([], dashboard), []);
 });
 
-test("live consent retry preserves a narrower active collection scope and does not duplicate successful writes", async () => {
+test("live consent preserves the same selection and replaces a changed collection scope", async () => {
   const collection: ServerConsent = { consentId: "collection", consentType: "MYDATA_CONNECTION",
     policyVersion: "mydata-2026.12", status: "ACTIVE", scope: { sources: [
       { institutionCode: "BANK_ONLY", sector: "BANK", dataTypes: ["BANK_TRANSACTION"] },
@@ -64,8 +64,12 @@ test("live consent retry preserves a narrower active collection scope and does n
   };
   const extraCard: ServerConnection = { connectionId: "card", institutionCode: "CARD", institutionName: "Card",
     sector: "CARD", status: "AVAILABLE", dataTypes: ["CARD_STATEMENT"] };
+  const bank: ServerConnection = { connectionId: "bank", institutionCode: "BANK_ONLY", institutionName: "Bank",
+    sector: "BANK", status: "CONNECTED", dataTypes: ["BANK_TRANSACTION"] };
+  await saveConsentSelection(api, { collection: true, analysis: false, share: false }, [bank], undefined, "SUMMARY");
+  assert.deepEqual(writes, [], "retrying the same selection does not write again");
   await saveConsentSelection(api, { collection: true, analysis: false, share: false }, [extraCard], undefined, "SUMMARY");
-  assert.deepEqual(writes, [], "continuing does not broaden the original bank-only permission");
+  assert.deepEqual(writes, ["register"], "a changed selection replaces the prior scope");
 });
 
 test("live collection can be re-enabled after withdrawal and upstream failures are propagated", async () => {
@@ -84,6 +88,38 @@ test("live collection can be re-enabled after withdrawal and upstream failures a
     scope: { sources: [{ institutionCode: "MOCK_BANK", sector: "BANK", dataTypes: ["BANK_TRANSACTION"] }] } }]);
   await assert.rejects(saveConsentSelection({ ...api, registerConsent: async () => { throw new Error("offline"); } },
     { collection: true, analysis: false, share: false }, [source], undefined, "SUMMARY"), /offline/);
+});
+
+test("retry after a partial consent save preserves the saved sources and explicit sharing scope", async () => {
+  const bank: ServerConnection = { connectionId: "bank", institutionCode: "BANK", institutionName: "Bank",
+    sector: "BANK", status: "AVAILABLE", dataTypes: ["BANK_TRANSACTION"] };
+  const card: ServerConnection = { connectionId: "card", institutionCode: "CARD", institutionName: "Card",
+    sector: "CARD", status: "AVAILABLE", dataTypes: ["CARD_STATEMENT", "CARD_ITEM"] };
+  let saved: ServerConsent[] = [];
+  let failAnalysis = true;
+  const writes: ServerConsent["consentType"][] = [];
+  const api = {
+    consents: async () => ({ items: saved }),
+    registerConsent: async (body: { consentType: ServerConsent["consentType"]; policyVersion: string; scope: ServerConsent["scope"] }) => {
+      if (body.consentType === "ANALYSIS" && failAnalysis) throw new Error("offline");
+      const consent: ServerConsent = { ...body, consentId: body.consentType, status: "ACTIVE" };
+      writes.push(body.consentType);
+      saved = [...saved.filter((item) => item.consentType !== consent.consentType), consent];
+      return consent;
+    },
+    revokeConsent: async () => { throw new Error("unexpected revocation"); },
+  };
+  const selection = { collection: true, analysis: true, share: true };
+  await assert.rejects(saveConsentSelection(api, selection, [bank, card], "partner", "DETAIL"), /offline/);
+  failAnalysis = false;
+  await saveConsentSelection(api, selection,
+    [{ ...card, dataTypes: [...card.dataTypes].reverse() }, bank], "partner", "DETAIL");
+  assert.deepEqual(writes, ["MYDATA_CONNECTION", "ANALYSIS", "FAMILY_SHARE"]);
+  assert.deepEqual(saved.find((item) => item.consentType === "FAMILY_SHARE")?.scope,
+    { recipientGuardianId: "partner", level: "DETAIL" });
+  await saveConsentSelection(api, selection, [bank, card], "partner", "SUMMARY");
+  assert.deepEqual(writes, ["MYDATA_CONNECTION", "ANALYSIS", "FAMILY_SHARE", "FAMILY_SHARE"]);
+  assert.equal(saved.find((item) => item.consentType === "FAMILY_SHARE")?.scope.level, "SUMMARY");
 });
 const signal = (baseline: number, amounts: number[]): SurplusEvent => ({
   id: "test-event",
@@ -259,27 +295,6 @@ test("저장 실패나 손상된 기록은 타임캡슐 저장 성공으로 처�
   assert.throws(() => readCapsuleNotes({ getItem: () => "broken-json" }, family));
 });
 
-
-import { resetLocalDemoSession } from "../src/demo-session";
-import { initialState } from "../src/model";
-test("시연 초기화는 임시 입력과 진행을 비우고 저장한 편지를 유지한다", () => {
-  const before = createDemoState("existing");
-  before.screen = "portfolio";
-  before.goal.name = "시연 중 수정한 목표";
-  before.capsuleNotes = { child: { text: "남겨둔 편지", savedAt: "2026-12-05" } };
-  const next = resetLocalDemoSession(before);
-  assert.equal(next.screen, "splash");
-  assert.deepEqual(next.goal, initialState.goal);
-  assert.deepEqual(next.survey, initialState.survey);
-  assert.deepEqual(next.planOptions, initialState.planOptions);
-  assert.deepEqual(next.plans, initialState.plans);
-  assert.deepEqual(next.replanDraft, initialState.replanDraft);
-  assert.deepEqual(next.capsuleNotes, before.capsuleNotes);
-  next.goal.name = "새 시연";
-  next.capsuleNotes!.child.text = "새 편지";
-  assert.equal(before.goal.name, "시연 중 수정한 목표");
-  assert.equal(before.capsuleNotes.child.text, "남겨둔 편지");
-});
 
 import { duplicateChildName } from "../src/child-names";
 test("자녀 이름은 입력 목록과 기존 가족 모두에서 중복을 막고 동일 자녀는 허용한다", () => {

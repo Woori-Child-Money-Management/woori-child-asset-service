@@ -83,11 +83,12 @@ export function AnalysisSummaryCard({
 }
 
 /** 03 · 가구 재무 분석 확정 */
-export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, onServerContinue, detailsOpen, onDetailsChange }:
-  FlowProps & { detailsOpen: boolean; onDetailsChange: (open: boolean) => void; serverFamily?: ServerFamily;
-    onServerContinue?: (result: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void }) {
+export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, detailsOpen, onDetailsChange, startFresh, onServerContinue, onServerViewPlan }:
+  FlowProps & { detailsOpen: boolean; onDetailsChange: (open: boolean) => void; serverFamily?: ServerFamily; startFresh?: boolean;
+    onServerContinue?: (result: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void;
+    onServerViewPlan?: (childId: string) => void }) {
   if (serverFamily) {
-    return <ServerFinanceAnalysis {...serverFamily} detailsOpen={detailsOpen} onDetailsChange={onDetailsChange} footer={footer} onContinue={onServerContinue} renderSummary={(result) => (
+    return <ServerFinanceAnalysis {...serverFamily} detailsOpen={detailsOpen} onDetailsChange={onDetailsChange} footer={footer} startFresh={startFresh} onContinue={onServerContinue} onViewPlan={onServerViewPlan} renderSummary={(result) => (
       <AnalysisSummaryCard s={s} badge="" serverMonths={result.analysisMonths}
         data={{ included: [], assets: 0, income: result.monthlyAvgIncomeKrw,
           expenses: result.monthlyAvgFixedExpenseKrw, surplus: result.monthlyAvailableKrw }} />
