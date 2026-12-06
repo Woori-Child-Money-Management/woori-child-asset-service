@@ -76,13 +76,44 @@ public class ExistingPlanReviewService implements Planning {
         Object min=item.conditions().value("min_monthly_krw");
         return min instanceof Number n ? n.longValue() : item.forecast().assetClass()==AssetClass.CASH ? 0 : item.forecast().monthlyAmountKrw();
     }
+    private Item reviewItem(String id, SimulationItem item, Plan plan) {
+        var forecast = item.forecast();
+        Object unit = item.conditions().value("monthly_change_step_krw");
+        // 기존 시연 카탈로그의 일반 상품은 원 단위로 납입액을 조정한다.
+        long step = forecast.assetClass() == AssetClass.INSURANCE ? 0
+                : unit instanceof Number number ? number.longValue() : 1;
+        if (step < 0) throw conflict("상품 납입 변경 단위를 확인해 주세요.");
+        return new Item(id, forecast.monthlyAmountKrw(), minimum(item), step,
+                !forecast.receiptDate().isAfter(plan.goalDate()),
+                "미실행 시연 계획 · 기존 상품/옵션과 납입기간 유지 · " + forecast.catalogKey(),
+                forecast.assetClass().name());
+    }
+
+    private InitialProfile initialProfile(Plan plan) {
+        return db.query("""
+                SELECT profile.investor_type, profile.preference_type,
+                       JSON_EXTRACT(run.allocation_snapshot, '$.initial.targetWeightsPercent') AS weights
+                FROM plan_revisions revision
+                JOIN plan_simulations simulation ON simulation.id = revision.simulation_id
+                JOIN recommendation_runs run ON run.id = simulation.run_id
+                JOIN risk_preferences profile ON profile.id = run.risk_preference_id
+                WHERE revision.plan_id = ? AND revision.revision_no = 1
+                """, (row, index) -> {
+                    String weights = row.getString("weights");
+                    if (weights == null) throw conflict("최초 추천 비율을 확인해 주세요.");
+                    return new InitialProfile(row.getString("investor_type"), row.getString("preference_type"),
+                            json.readValue(weights, new tools.jackson.core.type.TypeReference<Map<String, Integer>>() {}));
+                }, plan.planId().toString()).stream().findFirst()
+                .orElseThrow(() -> conflict("최초 추천에 사용한 설문 결과를 확인해 주세요."));
+    }
+
     public Conditions conditions(Plan plan) {
-        var source=items(plan);
-        requireUnchangedTerms(simulation(plan),source);
-        return new Conditions(source.entrySet().stream().map(e->new Item(e.getKey(),e.getValue().forecast().monthlyAmountKrw(),minimum(e.getValue()),
-            e.getValue().forecast().assetClass() == AssetClass.INSURANCE ? 0 : 1,
-            !e.getValue().forecast().receiptDate().isAfter(plan.goalDate()),"미실행 시연 계획 · 기존 상품/옵션과 납입기간 유지 · "+e.getValue().forecast().catalogKey())).toList(),
-            simulation(plan).input().target().remainingMonths());
+        var source = items(plan);
+        var simulation = simulation(plan);
+        requireUnchangedTerms(simulation, source);
+        return new Conditions(source.entrySet().stream()
+                .map(entry -> reviewItem(entry.getKey(), entry.getValue(), plan)).toList(),
+                simulation.input().target().remainingMonths(), initialProfile(plan));
     }
     public Optional<Compared> compare(Plan plan, Map<String,Long> changes) { return evaluate(plan,changes,false); }
     public Optional<Compared> compareEdited(Plan plan, Map<String,Long> changes) { return evaluate(plan,changes,true); }
@@ -97,7 +128,11 @@ public class ExistingPlanReviewService implements Planning {
         long sum=0,expected=0,previous=0,pessimistic=0,optimistic=0;
         for(var e:source.entrySet()) {
             var old=e.getValue();var f=old.forecast();long value=changes.getOrDefault(e.getKey(),f.monthlyAmountKrw());
-            if(value<minimum(old) || value>f.monthlyAmountKrw()) return Optional.empty();
+            var condition = reviewItem(e.getKey(), old, plan);
+            if (value < condition.minimumKrw() || value > condition.currentKrw()) return Optional.empty();
+            long cut = condition.currentKrw() - value;
+            if (cut != 0 && (condition.stepKrw() == 0 || cut % condition.stepKrw() != 0))
+                return Optional.empty();
             before.put(e.getKey(),f.monthlyAmountKrw());after.put(e.getKey(),value);sum=Math.addExact(sum,value);
             if (f.assetClass() == AssetClass.INSURANCE) {
                 expected = Math.addExact(expected, f.expectedReceiptKrw());
