@@ -9,10 +9,10 @@
     }
   },
   "main": {
-    "mockAnalysisInstant": "2026-09-04T01:00:00Z"
+    "mockAnalysisInstant": "2026-12-04T01:00:00Z"
   },
   "agent": {
-    "mockAnalysisInstant": "2026-12-04T01:00:00Z"
+    "mockAnalysisInstant": "2027-03-04T01:00:00Z"
   },
   "providers": [
     {
