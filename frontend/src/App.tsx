@@ -14,7 +14,7 @@ import { duration, initialState, loadState, money, STORAGE_KEY, type Screen, typ
 import { applyDraftPatch, createSavedPlan, validPortfolio } from "./planning";
 import { createDemoState } from "./demo";
 import { mockApi, type AnalysisMode } from "./services";
-import { financeApi, type AnalysisDraft, type ConfirmedAnalysis, type DashboardSummary, type GoalDraft, type RegisteredChild, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
+import { financeApi, FinanceApiError, type AnalysisDraft, type ConfirmedAnalysis, type DashboardSummary, type GoalDraft, type RegisteredChild, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
 import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import { ChildCount } from "./FamilyRegistration";
@@ -132,6 +132,14 @@ const analysisGatedScreens: Screen[] = [
   "approval",
   "dashboard",
 ];
+function confirmedAnalysisState(analysis: DashboardSummary["financeSummary"]): State["confirmedAnalysis"] {
+  return {
+    status: "CONFIRMED", version: 1, included: [], assets: 0, confirmedAt: analysis.confirmedAt,
+    income: analysis.monthlyAvgIncomeKrw, expenses: analysis.monthlyAvgFixedExpenseKrw,
+    surplus: analysis.monthlyAvailableKrw,
+  };
+}
+
 export default function App({ serverFamily, startAtHome = false, startAtRegistration = false, startAtInvitation = false, receivedInvitation }: {
   serverFamily?: ServerFamily; startAtHome?: boolean; startAtRegistration?: boolean; startAtInvitation?: boolean;
   receivedInvitation?: { invitationId: string; token: string };
@@ -149,6 +157,9 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const [serverDrafts, setServerDrafts] = useState<Record<string, GoalDraft>>({});
   const [pendingChildren, setPendingChildren] = useState<State["children"]>([]);
   const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
+  const [checkingSavedPlan, setCheckingSavedPlan] = useState(Boolean(serverFamily));
+  const [savedPlanCheckError, setSavedPlanCheckError] = useState("");
+  const [savedPlanCheckAttempt, setSavedPlanCheckAttempt] = useState(0);
   const [serverReviewStage, setServerReviewStage] = useState<ServerReviewStage>("surplus-proposal");
   const [serverReviewEvent, setServerReviewEvent] = useState<string>();
   const [serverDetail, setServerDetail] = useState<string>();
@@ -171,6 +182,32 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const screen = s.screen;
   const displayScreen = serverFamily && screen === "portfolio" ? serverPlanStage
     : serverFamily && screen === "surplus-proposal" ? serverReviewStage : screen;
+  useEffect(() => {
+    if (!serverFamily) return;
+    const controller = new AbortController();
+    void financeApi(serverFamily.guardianId, serverFamily.familyId).dashboard(controller.signal)
+      .then((dashboard) => {
+        if (controller.signal.aborted || !dashboard.children.some((child) => child.goal && child.planId)) return;
+        setServerDashboard(dashboard);
+        setServerJoining(false);
+        setS((state) => ({
+          ...state,
+          screen: "home",
+          registrationCompleted: true,
+          confirmedAnalysis: confirmedAnalysisState(dashboard.financeSummary),
+        }));
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        if (reason instanceof FinanceApiError && ["NO_ACCESSIBLE_CONFIRMED", "FORBIDDEN"].includes(reason.code)) return;
+        setSavedPlanCheckError("저장된 계획을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCheckingSavedPlan(false);
+      });
+    return () => controller.abort();
+  }, [serverFamily, savedPlanCheckAttempt]);
+
   const update = (patch: Partial<State>, affectsPlan = false) =>
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
@@ -185,7 +222,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     if (gated && !serverFamily && !canAnalyzeParent(view, view.parent)) {
       next = view.registrationCompleted ? "family" : "connect";
       notify("마이데이터 연결과 분석 동의를 먼저 해주세요.");
-    } else if (gated && !analysisConfirmed(view) && !(serverFamily && startAtHome && wanted === "dashboard")) {
+    } else if (gated && !analysisConfirmed(view) && !(serverFamily && wanted === "dashboard")) {
       next = "household-analysis";
       notify("가구 재무 분석을 먼저 확정해 주세요.");
     }
@@ -231,7 +268,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       else if (screen === "start") go("splash");
       else if (screen === "invite") go("start");
       else if (screen === "connect") go("invite");
-      else if (screen === "household-analysis") go("connect");
+      else if (screen === "household-analysis") go(navigation.current.at(-1) === "home" ? "home" : "connect");
       else if (screen === "products") go("home");
       else if (screen === "child-count") go("household-analysis");
       else if (screen === "child" && navigation.current.at(-1) === "child-count") go("child-count");
@@ -465,11 +502,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       planOptions: { ...initialState.planOptions, childId: eligible[0]?.id ?? "" },
       goal: { ...initialState.goal },
       planDesign: currentDesign(initialState),
-      confirmedAnalysis: {
-        status: "CONFIRMED", version: 1, included: [], assets: 0, confirmedAt: analysis.confirmedAt,
-        income: analysis.monthlyAvgIncomeKrw, expenses: analysis.monthlyAvgFixedExpenseKrw,
-        surplus: analysis.monthlyAvailableKrw,
-      },
+      confirmedAnalysis: confirmedAnalysisState(analysis),
     });
     if (children.length && !eligible.length) notify("등록된 자녀에게 이미 활성 목표가 있어요. 기존 계획을 확인하거나 새 자녀 목표를 설정해 주세요.");
   }
@@ -605,6 +638,22 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     window.scrollTo(0, 0);
     notify("시연용 모의 상태로 전환했어요.");
   };
+  if (checkingSavedPlan || savedPlanCheckError) {
+    return (
+      <main className="app-shell">
+        <div className="main">
+          {checkingSavedPlan ? <p role="status">저장된 계획을 확인하고 있어요.</p> : <>
+            <Notice warning>{savedPlanCheckError}</Notice>
+            <Button onClick={() => {
+              setSavedPlanCheckError("");
+              setCheckingSavedPlan(true);
+              setSavedPlanCheckAttempt((attempt) => attempt + 1);
+            }}>다시 조회하기</Button>
+          </>}
+        </div>
+      </main>
+    );
+  }
   if (screen === "splash") {
     // 09 도입 페이지: 사이트 첫 장면이에요. 버튼을 눌러야 다음으로 넘어가요.
     const startPlan = () => go(s.registrationCompleted ? "home" : "start");

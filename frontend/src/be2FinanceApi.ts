@@ -210,7 +210,7 @@ export type DashboardChild = {
   forecast: { expectedAmountKrw: number | null; shortfallKrw: number | null } | null;
 };
 export type DashboardSummary = {
-  financeSummary: { analysisId: string; analysisMonths: string[]; monthlyAvailableKrw: number };
+  financeSummary: ConfirmedAnalysis;
   householdMonthlyContributionKrw: number;
   remainingKrw: number;
   overBudget: boolean;
