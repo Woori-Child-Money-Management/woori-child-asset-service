@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -41,7 +42,7 @@ class InvitationService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    InviteResponse invite(UUID actorId, UUID familyId, String inviteeEmail) {
+    InviteResponse invite(UUID actorId, UUID familyId, String inviteeEmail, boolean includeDemoInvitee) {
         if (inviteeEmail == null || inviteeEmail.isBlank() || inviteeEmail.length() > 254) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
@@ -68,7 +69,7 @@ class InvitationService {
         String token = newToken();
         UUID invitationId = UUID.randomUUID();
         families.insertInvitation(invitationId, familyId, actorId, invitee.id(), hash(token), expiresAt, now);
-        return new InviteResponse(invitationId, "PENDING", expiresAt, token);
+        return new InviteResponse(invitationId, "PENDING", expiresAt, token, includeDemoInvitee ? invitee.id() : null);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -79,10 +80,28 @@ class InvitationService {
         String tokenHash = hash(token.trim());
         InvitationRow found = families.findInvitationByHash(tokenHash, false)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVITATION_INVALID));
-        // Lock order: families -> users, then re-read the invitation under the lock.
+        return acceptInvitation(actorId, found);
+    }
+
+    List<FamilyViews.PendingInvitation> received(UUID actorId) {
+        return families.pendingInvitationsFor(actorId, clock.instant()).stream()
+                .map(row -> new FamilyViews.PendingInvitation(row.id(), row.status(), row.expiresAt()))
+                .toList();
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    AcceptResponse acceptById(UUID actorId, UUID invitationId) {
+        InvitationRow found = families.findInvitationById(invitationId, false)
+                .filter(row -> actorId.equals(row.inviteeUserId()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVITATION_INVALID));
+        return acceptInvitation(actorId, found);
+    }
+
+    private AcceptResponse acceptInvitation(UUID actorId, InvitationRow found) {
+        // Lock order: families -> users. All invitation writes take the family lock.
         families.lockFamily(found.familyId());
         families.lockUser(actorId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
-        InvitationRow invitation = families.findInvitationByHash(tokenHash, true)
+        InvitationRow invitation = families.findInvitationById(found.id(), true)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVITATION_INVALID));
         Instant now = clock.instant();
         var activeMembers = families.activeMembers(invitation.familyId());

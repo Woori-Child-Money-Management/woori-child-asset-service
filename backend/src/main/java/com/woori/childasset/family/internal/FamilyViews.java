@@ -26,7 +26,8 @@ final class FamilyViews {
 
     record InviteRequest(String inviteeEmail) {}
 
-    record InviteResponse(UUID invitationId, String status, Instant expiresAt, String inviteToken) {}
+    record InviteResponse(UUID invitationId, String status, Instant expiresAt, String inviteToken,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) UUID demoInviteeGuardianId) {}
 
     record AcceptRequest(String token) {}
 

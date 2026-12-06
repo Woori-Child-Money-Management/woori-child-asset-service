@@ -175,30 +175,50 @@ final class TransactionPreprocessor {
     }
 
     private static void markCardPayments(List<BankSource> bank, List<CardSource> cards, Map<SourceRef, Mark> marks) {
+        var candidatesByPayment = new LinkedHashMap<BankSource, List<CardSource>>();
+        var paymentCounts = new HashMap<CardSource, Integer>();
         for (BankSource item : bank) {
             var row = item.transaction();
-            if (!"OUT".equals(row.direction()) || (!hasText(row.cardBillingHint())
-                    && !normalize(row.memo()).replace(" ", "").matches(".*(카드대금|카드결제대금|카드결제금액).*"))) {
+            if (marks.containsKey(bankRef(item)) || !"OUT".equals(row.direction()) || !"KRW".equals(row.currencyCode())
+                    || (!hasText(row.cardBillingHint()) && !normalize(row.memo()).replace(" ", "")
+                            .matches(".*(카드대금|카드결제대금|카드결제금액).*"))) {
                 continue;
             }
-            var comparable = cards.stream().filter(card -> !card.items().isEmpty() && matchesSettlementAccount(item, card));
-            var candidates = comparable.filter(card -> hasText(row.cardBillingHint())
-                    ? row.cardBillingHint().equals(card.statement().statementKey())
-                    : sameAmount(row.amountKrw(), card.statement().billedTotalKrw())
-                            && !card.statement().billingMonth().isAfter(YearMonth.from(row.transactionDate()))
-                            && !card.statement().billingMonth().isBefore(YearMonth.from(row.transactionDate()).minusMonths(1)))
-                    .toList();
-            Mark mark = hasText(row.cardBillingHint()) && candidates.size() == 1 ? Mark.locked("CARD_DUPLICATE")
+            var candidates = cards.stream().filter(card -> !card.items().isEmpty() && matchesSettlementAccount(item, card))
+                    .filter(card -> matchesCardPayment(row, card)).toList();
+            candidatesByPayment.put(item, candidates);
+            candidates.forEach(card -> paymentCounts.merge(card, 1, Integer::sum));
+        }
+        candidatesByPayment.forEach((item, candidates) -> {
+            boolean uniqueMatch = candidates.size() == 1 && paymentCounts.get(candidates.getFirst()) == 1;
+            boolean verified = uniqueMatch && (hasText(item.transaction().cardBillingHint())
+                    || candidates.getFirst().statement().paidOutDate() != null);
+            Mark mark = verified ? Mark.locked("CARD_DUPLICATE")
                     : candidates.isEmpty() ? Mark.review("CARD_PAYMENT_WITHOUT_STATEMENT", DecisionMode.INCLUDE_OR_EXCLUDE)
                     : Mark.review("CARD_DUPLICATE_SUSPECTED", DecisionMode.EXCLUDE_ONLY);
-            marks.putIfAbsent(bankRef(item), mark);
+            marks.put(bankRef(item), mark);
+        });
+    }
+
+    private static boolean matchesCardPayment(BankTransaction row, CardSource card) {
+        var statement = card.statement();
+        if (hasText(row.cardBillingHint())) {
+            return row.cardBillingHint().equals(statement.statementKey());
         }
+        if (!sameAmount(row.amountKrw(), statement.billedTotalKrw())) {
+            return false;
+        }
+        if (statement.paidOutDate() != null) {
+            return statement.paidOutDate().equals(row.transactionDate());
+        }
+        YearMonth withdrawalMonth = YearMonth.from(row.transactionDate());
+        return statement.billingMonth().equals(withdrawalMonth) || statement.billingMonth().equals(withdrawalMonth.minusMonths(1));
     }
 
     private static boolean matchesSettlementAccount(BankSource item, CardSource card) {
         String accountHint = card.statement().paymentAccountHint();
-        return hasText(accountHint) ? item.account().accountKey().equals(accountHint)
-                : item.scope().subjectKey().equals(card.scope().subjectKey());
+        return item.scope().subjectKey().equals(card.scope().subjectKey())
+                && (!hasText(accountHint) || item.account().accountKey().equals(accountHint));
     }
 
     private static void markTransfers(List<BankSource> bank, Map<SourceRef, Mark> marks, Map<String, String> names) {

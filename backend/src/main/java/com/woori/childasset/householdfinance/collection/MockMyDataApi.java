@@ -6,6 +6,8 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 public final class MockMyDataApi {
     private MockMyDataApi() {}
 
@@ -14,7 +16,11 @@ public final class MockMyDataApi {
 
     public enum Coverage { AVAILABLE, UNAVAILABLE }
 
-    public record BankAccount(String accountKey, String currencyCode) {}
+    public record BankAccount(String accountKey, String currencyCode, @JsonProperty("account_num") String accountNumber) {
+        public BankAccount(String accountKey, String currencyCode) {
+            this(accountKey, currencyCode, null);
+        }
+    }
 
     public record BankTransaction(String sourceRowKey, String transactionNumber, LocalDate transactionDate,
                                   LocalDateTime transactionAt, String direction, String originalTypeCode,
@@ -22,10 +28,14 @@ public final class MockMyDataApi {
                                   String memo, String counterpartyAccountKey, String originalTransactionKey,
                                   String cardBillingHint) {}
 
-    public record Card(String cardKey) {}
+    public record Card(String cardKey, @JsonProperty("card_num") String cardNumber) {
+        public Card(String cardKey) {
+            this(cardKey, null);
+        }
+    }
 
     public record CardStatement(String statementKey, YearMonth billingMonth, Long billedTotalKrw,
-                                String paymentAccountHint) {}
+                                String paymentAccountHint, @JsonProperty("paid_out_date") LocalDate paidOutDate) {}
 
     public record CardItem(String itemKey, String approvalKey, String originalItemKey, String merchantName,
                            LocalDate usedOn, String currencyCode, Long purchaseAmountKrw, Long billedAmountKrw,
