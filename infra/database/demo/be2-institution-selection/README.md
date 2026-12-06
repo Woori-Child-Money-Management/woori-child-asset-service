@@ -4,7 +4,7 @@
 
 1. Flyway가 적용된 목업 DB에 01-mock-mydata.sql을 실행한다.
 2. Flyway가 적용된 서비스 DB에 02-service-family.sql을 실행한다.
-3. scenario.json의 가족·보호자 ID를 로컬 프런트에 지정한다. 분석 기준일은 서버의 mock.analysis.baseline-instant와 mock.analysis.follow-up-instant로 지정한다.
+3. scenario.json의 가족·보호자 ID를 로컬 프런트에 지정한다. 분석 기준일은 서버의 mock.analysis.baseline-instant와 mock.analysis.follow-up-instant로 지정한다. 미래 시점까지 시연하려면 로컬 BE4 배치의 be4.month.demo-as-of에도 에이전트 기준일을 지정한다.
 4. 엄마가 standard-be2-dad@example.test를 초대한다. 아빠가 자신의 로컬 시연 계정으로 수락한다.
 5. 엄마는 신한은행·국민은행·우리카드를 선택한다. 아빠는 신한은행·국민은행·신한카드를 선택한다. 각자의 우리은행 계좌는 수집·분석 동의 범위에 기본으로 포함된다.
 6. 둘 다 수집·분석에 동의한다. 아빠는 모임장에게 거래 상세 공유를 선택하고, 엄마는 가족에게 분석 결과 요약을 공유한다.
