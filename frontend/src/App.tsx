@@ -1,3 +1,4 @@
+import { duplicateChildName } from "./child-names";
 import ServerReviewFlow, { type ServerReviewStage } from "./ServerReviewFlow";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -19,6 +20,8 @@ import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import { ChildCount } from "./FamilyRegistration";
 import Home from "./Home";
+import { Capsule, WonServiceGuide } from "./WonServices";
+import ServerCapsule from "./ServerCapsule";
 import PlanFlow from "./PlanFlow";
 import InitialDraftRecommendation, { type ServerPlanStage } from "./InitialDraftRecommendation";
 import ServerProductCatalog from "./ServerProductCatalog";
@@ -69,6 +72,8 @@ const titles: Record<Screen, string> = {
   approval: "계획 한눈에 보기",
   dashboard: "내 계획 한눈에 보기",
   complete: "모의 저장 결과",
+  "won-service": "우리WON과 준비하기",
+  capsule: "금융 타임캡슐",
 };
 
 const registrationStep: Partial<Record<Screen, number>> = {
@@ -148,12 +153,21 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     ? { ...structuredClone(initialState), screen: startAtInvitation ? "invite" : startAtHome ? "home" : startAtRegistration ? "start" : "splash" }
     : loadState());
   const [error, setError] = useState("");
+  const [analysisDetailsOpen, setAnalysisDetailsOpen] = useState(false);
+  const changeAnalysisDetails = (open: boolean) => {
+    setAnalysisDetailsOpen(open);
+    document.querySelector(".phone-display .main")?.scrollTo(0, 0);
+  };
+  useEffect(() => {
+    document.querySelector(".phone-display .main")?.scrollTo(0, 0);
+  }, [analysisDetailsOpen]);
   const [toast, setToast] = useState("");
   const [mode, setMode] = useState<AnalysisMode>("success");
   const [saving, setSaving] = useState(false);
   const [storageFailed, setStorageFailed] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
+  const [goalReminderPending, setGoalReminderPending] = useState(false);
   const [serverDrafts, setServerDrafts] = useState<Record<string, GoalDraft>>({});
   const [pendingChildren, setPendingChildren] = useState<State["children"]>([]);
   const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
@@ -162,6 +176,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const [savedPlanCheckAttempt, setSavedPlanCheckAttempt] = useState(0);
   const [serverReviewStage, setServerReviewStage] = useState<ServerReviewStage>("surplus-proposal");
   const [serverReviewEvent, setServerReviewEvent] = useState<string>();
+  const [serverHomeChild, setServerHomeChild] = useState<string>();
   const [serverDetail, setServerDetail] = useState<string>();
   const [serverPlanBusy, setServerPlanBusy] = useState(false);
   const [serverPlanStage, setServerPlanStage] = useState<ServerPlanStage>("portfolio");
@@ -212,7 +227,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
-    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal"].includes(requested)) return;
+    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal", "won-service", "capsule"].includes(requested)) return;
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
@@ -242,11 +257,13 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     if (serverFamily && requested !== "invite") setServerJoining(false);
     if (serverFamily && next === "household-analysis" && screen !== next) setServerFreshAnalysis(screen === "connect");
     setPromptOpen(false);
+    if (next !== "household-analysis") setAnalysisDetailsOpen(false);
     update({ ...patch, screen: next });
     window.scrollTo(0, 0);
   };
   const notify = (message: string) => setToast(message);
   const back = () => {
+    if (screen === "household-analysis" && analysisDetailsOpen) { changeAnalysisDetails(false); return; }
     if (serverFamily) {
       if (screen === "survey" && s.survey.index > 0) update({ survey: { ...s.survey, index: s.survey.index - 1 } });
       else if (screen === "survey") go("survey-intro");
@@ -269,7 +286,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       else if (screen === "invite") go("start");
       else if (screen === "connect") go("invite");
       else if (screen === "household-analysis") go(navigation.current.at(-1) === "home" ? "home" : "connect");
-      else if (screen === "products") go("home");
+      else if (["products", "won-service", "capsule"].includes(screen)) go("home");
       else if (screen === "child-count") go("household-analysis");
       else if (screen === "child" && navigation.current.at(-1) === "child-count") go("child-count");
       else if (["dashboard", "goal", "child"].includes(screen)) go("home");
@@ -300,6 +317,8 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       portfolio: "survey-result",
       products: "portfolio",
       approval: "products",
+      "won-service": "home",
+      capsule: "home",
     };
     if (["dashboard", "complete"].includes(screen)) {
       update({ screen: "home" });
@@ -318,6 +337,14 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       setStorageFailed(true);
     }
   }, [s, serverFamily]);
+  useEffect(() => {
+    if (!serverFamily || screen !== "home" || !goalReminderPending || !pendingChildren.length) return;
+    const timer = setTimeout(() => {
+      setGoalReminderPending(false);
+      setPromptOpen(true);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [serverFamily, screen, goalReminderPending, pendingChildren.length]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 4000);
@@ -467,14 +494,16 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     }
   };
   const isSignup = signupScreens.includes(screen);
-  const footer = (label: string, action: () => void, disabled = false, subtitle?: string) =>
+  const footer = (label: string, action: () => void, disabled = false, subtitle?: string, secondary?: { label: string; action: () => void }) =>
     createPortal(
       isSignup ? (
         <div className="bottom-bar signup-bottom-bar">
+          {secondary && <Button variant="text" disabled={disabled} onClick={secondary.action}>{secondary.label}</Button>}
           <SignupFooter label={label} onClick={action} disabled={disabled} note={subtitle} />
         </div>
       ) : (
       <div className="bottom-bar">
+        {secondary && <Button variant="text" disabled={disabled} onClick={secondary.action}>{secondary.label}</Button>}
         {subtitle && <small>{subtitle}</small>}
         <Button disabled={disabled} onClick={action}>
           {label}
@@ -493,25 +522,46 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     serverChildIds.current = new Set(children.map((child) => child.id));
     serverRegistered.current = children;
     setServerDashboard(dashboard);
-    const eligible = childrenWithoutActiveGoal(registered, dashboard)
-      .map((child) => ({ id: child.childId, name: child.displayName, birth: child.birthDate }));
-    go(eligible.length ? "goal" : children.length ? "home" : "child-count", {
-      children: eligible.length ? eligible : children.length ? children : pendingChildren,
-      childCount: eligible.length || children.length || pendingChildren.length || 1,
+    const inputChildren = pendingChildren.length ? pendingChildren : [{ id: crypto.randomUUID(), name: "", birth: "" }];
+    go("child-count", {
+      children: inputChildren,
+      childCount: inputChildren.length,
       registrationCompleted: true,
-      planOptions: { ...initialState.planOptions, childId: eligible[0]?.id ?? "" },
+      planOptions: { ...initialState.planOptions, childId: inputChildren[0]?.id ?? "" },
       goal: { ...initialState.goal },
       planDesign: currentDesign(initialState),
       confirmedAnalysis: confirmedAnalysisState(analysis),
     });
-    if (children.length && !eligible.length) notify("등록된 자녀에게 이미 활성 목표가 있어요. 기존 계획을 확인하거나 새 자녀 목표를 설정해 주세요.");
+
   }
 
-  function startPendingGoals(children: State["children"], childId = children[0]?.id) {
+  async function serverAnalysisPatch(): Promise<Partial<State>> {
+    if (!serverFamily) return {};
+    const { analysis } = await financeApi(serverFamily.guardianId, serverFamily.familyId).latest();
+    if (!analysis) throw new Error("가구 재무 분석을 먼저 확정해 주세요.");
+    return { confirmedAnalysis: {
+      status: "CONFIRMED", version: 1, included: [], assets: 0, confirmedAt: analysis.confirmedAt,
+      income: analysis.monthlyAvgIncomeKrw, expenses: analysis.monthlyAvgFixedExpenseKrw,
+      surplus: analysis.monthlyAvailableKrw,
+    }, registrationCompleted: true };
+  }
+
+  async function addServerChildren() {
+    try {
+      if (!serverFamily) return;
+      const [patch, dashboard] = await Promise.all([serverAnalysisPatch(), financeApi(serverFamily.guardianId, serverFamily.familyId).dashboard()]);
+      setServerDashboard(dashboard);
+      const children = pendingChildren.length ? pendingChildren : [{ id: crypto.randomUUID(), name: "", birth: "" }];
+      go("child-count", { ...patch, children, childCount: children.length,
+        child: { name: "", birth: "", saved: false }, goal: { ...initialState.goal }, planDesign: currentDesign(initialState) });
+    } catch (problem) { setError(problem instanceof Error ? problem.message : "분석 결과를 확인할 수 없어요."); }
+  }
+
+  function startPendingGoals(children: State["children"], childId = children[0]?.id, patch: Partial<State> = {}) {
     if (!childId) return;
     const draft = serverDrafts[childId];
     go("goal", {
-      children, childCount: children.length,
+      ...patch, children, childCount: children.length,
       planOptions: { ...initialState.planOptions, childId },
       goal: draft ? { ...initialState.goal, name: draft.goal.goalName, amount: draft.goal.targetAmountKrw, months: draft.goal.durationMonths }
         : { ...initialState.goal },
@@ -524,29 +574,28 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       setError("");
       try {
         setServerDashboard(await financeApi(serverFamily.guardianId, serverFamily.familyId).dashboard());
-        startPendingGoals(pendingChildren, childId);
+        startPendingGoals(pendingChildren, childId, await serverAnalysisPatch());
       } catch (problem) {
         setError(problem instanceof Error ? problem.message : "가구 잔여 예산을 확인할 수 없어요.");
       }
       return;
     }
     if (!childId) {
-      go("child", { children: [], child: { name: "", birth: "", saved: false },
-        goal: { ...initialState.goal }, planDesign: currentDesign(initialState) });
+      await addServerChildren();
       return;
     }
     if (!serverFamily) return;
     setError("");
     try {
       const api = financeApi(serverFamily.guardianId, serverFamily.familyId);
-      const [{ items }, dashboard] = await Promise.all([api.children(), api.dashboard()]);
+      const [{ items }, dashboard, patch] = await Promise.all([api.children(), api.dashboard(), serverAnalysisPatch()]);
       const children = items.map((child) => ({ id: child.childId, name: child.displayName, birth: child.birthDate }));
       serverRegistered.current = children;
       serverChildIds.current = new Set(children.map((child) => child.id));
       setServerDashboard(dashboard);
       if (dashboard.children.some((child) => child.childId === childId && child.goal !== null)) {
         setServerDetail(childId);
-        go("dashboard");
+        go("dashboard", patch);
         return;
       }
       const eligible = childrenWithoutActiveGoal(items, dashboard);
@@ -556,7 +605,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       }
       const draft = serverDrafts[childId];
       go("goal", {
-        children: eligible.map((child) => ({ id: child.childId, name: child.displayName, birth: child.birthDate })),
+        ...patch, children: eligible.map((child) => ({ id: child.childId, name: child.displayName, birth: child.birthDate })),
         planOptions: { ...initialState.planOptions, childId },
         goal: draft ? { ...initialState.goal, name: draft.goal.goalName, amount: draft.goal.targetAmountKrw, months: draft.goal.durationMonths }
           : { ...initialState.goal },
@@ -565,6 +614,13 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "자녀의 목표 상태를 확인할 수 없어요.");
     }
+  }
+
+  async function validateServerChildNames(children: State["children"]) {
+    if (!serverFamily) return;
+    const { items } = await financeApi(serverFamily.guardianId, serverFamily.familyId).children();
+    const duplicate = duplicateChildName(children, items.map(child => ({ id: child.childId, name: child.displayName, birth: child.birthDate })));
+    if (duplicate) throw new Error(`‘${duplicate}’ 이름은 이미 등록되어 있어요. 다른 이름이나 별명을 입력해 주세요.`);
   }
 
   async function saveServerGoal() {
@@ -580,6 +636,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     setServerSaving(true);
     setError("");
     try {
+      if (!existing && !serverChildIds.current.has(serverTarget.id)) await validateServerChildNames([serverTarget]);
       if (serverChildIds.current.has(serverTarget.id)) {
         const dashboard = await api.dashboard();
         setServerDashboard(dashboard);
@@ -626,14 +683,14 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       setServerSaving(false);
     }
   }
-  const loadDemo = (demo: "new" | "registered" | "existing" | "reset") => {
+  const loadDemo = (demo: "new" | "registered" | "existing") => {
     if (savingRef.current) return;
     requestId.current++;
     navigation.current = [];
     setError("");
     setMode("success");
     setPromptOpen(false);
-    setS(demo === "reset" ? structuredClone(initialState) : createDemoState(demo));
+    setS(createDemoState(demo));
     setDemoOpen(false);
     window.scrollTo(0, 0);
     notify("시연용 모의 상태로 전환했어요.");
@@ -723,7 +780,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     <div className={`app-shell app-screen-${displayScreen}`}>
       {isSignup ? (
         <div className="signup-top">
-          <SignupHeader title={titles[screen]} onBack={back} />
+          <SignupHeader title={screen === "household-analysis" && analysisDetailsOpen ? "소득·지출 내역" : titles[screen]} onBack={back} />
           {((serverFamily && screen === "child-count") ||
             (!s.registrationCompleted && s.parent === s.invitation.from)) &&
             registrationStep[screen] !== undefined && (
@@ -744,8 +801,8 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
             <Icon name="back" />
           </button>
         )}
-        <strong>{titles[displayScreen]}</strong>
-        {!serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
+        <strong>{screen === "household-analysis" && analysisDetailsOpen ? "소득·지출 내역" : titles[displayScreen]}</strong>
+        {screen !== "home" && !serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
           DEMO
         </button>}
       </header>
@@ -779,7 +836,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       )}
       <main
         key={screen}
-        className={`main screen-${displayScreen} ${[...onboardingScreens, ...surveyScreens, "assets", "household-analysis"].includes(screen) ? "compact-screen" : ""}`}
+        className={`main screen-${displayScreen} ${screen === "household-analysis" && analysisDetailsOpen ? "finance-details-screen" : ""} ${[...onboardingScreens, ...surveyScreens, "assets", "household-analysis"].includes(screen) ? "compact-screen" : ""}`}
       >
         {storageFailed && (
           <Notice warning>
@@ -787,8 +844,15 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           </Notice>
         )}
         {screen === "home" && !serverFamily && <Home {...props} />}
+        {screen === "won-service" && <WonServiceGuide {...props} />}
+        {screen === "capsule" && (serverFamily
+          ? <ServerCapsule key={`${serverFamily.familyId}:${serverFamily.guardianId}`} family={serverFamily}
+              selectedChildId={serverHomeChild} footer={footer} notify={notify} back={() => go("home")} />
+          : <Capsule {...props} />)}
         {serverFamily && (screen === "home" || screen === "dashboard") && (
-          <ServerDashboard openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
+          <ServerDashboard selectedChildId={serverHomeChild} onSelectChild={setServerHomeChild}
+            openService={key => go("won-service", { wonService: key })}
+            openCapsule={id => { setServerHomeChild(id); go("capsule"); }} openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal} pendingChildren={pendingChildren}
             followUpDraft={followUpDraft} onFollowUpDraft={setFollowUpDraft} reviewWaitUntil={reviewWaitUntil}
             openFollowUp={() => { setOpeningFollowUp(true); go("household-analysis"); }}
@@ -800,7 +864,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         {(surveyScreens as readonly Screen[]).includes(screen) && <SurveyFlow {...props}
           onResultContinue={serverFamily ? () => void saveServerSurvey() : undefined}
           savingResult={serverFamily ? serverSaving : undefined} />}
-        {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily}
+        {screen === "household-analysis" && <HouseholdAnalysis {...props} detailsOpen={analysisDetailsOpen} onDetailsChange={changeAnalysisDetails} serverFamily={serverFamily}
           followUpDraft={openingFollowUp ? followUpDraft : undefined}
           onFollowUpConfirmed={() => {
             setFollowUpDraft(undefined);
@@ -822,15 +886,21 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         {!serverFamily && ["start", "assets"].includes(screen) && <Registration {...props} />}
         {serverFamily && screen === "child-count" && <ChildCount {...props} />}
         {serverFamily && screen === "child" && (
-          <ChildInformation {...props} onContinue={(children) => {
+          <ChildInformation {...props} validateNames={validateServerChildNames} onLater={(children) => {
             setPendingChildren(children);
+            setGoalReminderPending(true);
             go("home", { children, childCount: children.length });
-            setPromptOpen(true);
+          }} onContinue={(children) => {
+            setPendingChildren(children);
+            startPendingGoals(children);
           }} />
         )}
         {serverFamily && screen === "goal" && (
           <>
-            <GoalEntry {...props} serverSaving={serverSaving} proceed={() => void saveServerGoal()}
+            <GoalEntry {...props} serverSaving={serverSaving} onLater={() => {
+              setGoalReminderPending(true);
+              go("home");
+            }} proceed={() => void saveServerGoal()}
               serverBudget={serverDraft ? { committed: serverDraft.budget.householdMonthlyContributionKrw,
                 remaining: serverDraft.budget.remainingKrw } : serverDashboard
                   ? { committed: serverDashboard.householdMonthlyContributionKrw, remaining: serverDashboard.remainingKrw }
@@ -948,7 +1018,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
               <br />
               선호도에 맞는 포트폴리오를 추천해드려요.
               <br />
-              나중에 홈의 자녀별 카드에서 다시 시작할 수 있어요.
+              나중에 홈의 ‘이번 달 할 일’에서 다시 시작할 수 있어요.
             </p>
             <Button
               onClick={() => {
@@ -990,9 +1060,6 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
               가입 직후 홈 시연 · 계획 없음
             </Button>
             <Button onClick={() => loadDemo("existing")}>기존 이용자 홈 시연 · 모의 계획</Button>
-            <Button variant="text" onClick={() => loadDemo("reset")}>
-              데모 초기화
-            </Button>
             <Button variant="text" onClick={() => setDemoOpen(false)}>
               계속 둘러보기
             </Button>

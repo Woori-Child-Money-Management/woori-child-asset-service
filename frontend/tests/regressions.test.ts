@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ServerHome from "../src/ServerHome";
 import { saveConsentSelection } from "../src/server-consents";
 import { childrenWithoutActiveGoal } from "../src/server-goals";
 import { surveyProfileInput } from "../src/server-survey";
@@ -88,6 +91,38 @@ test("live collection can be re-enabled after withdrawal and upstream failures a
     scope: { sources: [{ institutionCode: "MOCK_BANK", sector: "BANK", dataTypes: ["BANK_TRANSACTION"] }] } }]);
   await assert.rejects(saveConsentSelection({ ...api, registerConsent: async () => { throw new Error("offline"); } },
     { collection: true, analysis: false, share: false }, [source], undefined, "SUMMARY"), /offline/);
+});
+
+test("retry after a partial consent save preserves the saved sources and explicit sharing scope", async () => {
+  const bank: ServerConnection = { connectionId: "bank", institutionCode: "BANK", institutionName: "Bank",
+    sector: "BANK", status: "AVAILABLE", dataTypes: ["BANK_TRANSACTION"] };
+  const card: ServerConnection = { connectionId: "card", institutionCode: "CARD", institutionName: "Card",
+    sector: "CARD", status: "AVAILABLE", dataTypes: ["CARD_STATEMENT", "CARD_ITEM"] };
+  let saved: ServerConsent[] = [];
+  let failAnalysis = true;
+  const writes: ServerConsent["consentType"][] = [];
+  const api = {
+    consents: async () => ({ items: saved }),
+    registerConsent: async (body: { consentType: ServerConsent["consentType"]; policyVersion: string; scope: ServerConsent["scope"] }) => {
+      if (body.consentType === "ANALYSIS" && failAnalysis) throw new Error("offline");
+      const consent: ServerConsent = { ...body, consentId: body.consentType, status: "ACTIVE" };
+      writes.push(body.consentType);
+      saved = [...saved.filter((item) => item.consentType !== consent.consentType), consent];
+      return consent;
+    },
+    revokeConsent: async () => { throw new Error("unexpected revocation"); },
+  };
+  const selection = { collection: true, analysis: true, share: true };
+  await assert.rejects(saveConsentSelection(api, selection, [bank, card], "partner", "DETAIL"), /offline/);
+  failAnalysis = false;
+  await saveConsentSelection(api, selection,
+    [{ ...card, dataTypes: [...card.dataTypes].reverse() }, bank], "partner", "DETAIL");
+  assert.deepEqual(writes, ["MYDATA_CONNECTION", "ANALYSIS", "FAMILY_SHARE"]);
+  assert.deepEqual(saved.find((item) => item.consentType === "FAMILY_SHARE")?.scope,
+    { recipientGuardianId: "partner", level: "DETAIL" });
+  await saveConsentSelection(api, selection, [bank, card], "partner", "SUMMARY");
+  assert.deepEqual(writes, ["MYDATA_CONNECTION", "ANALYSIS", "FAMILY_SHARE", "FAMILY_SHARE"]);
+  assert.equal(saved.find((item) => item.consentType === "FAMILY_SHARE")?.scope.level, "SUMMARY");
 });
 const signal = (baseline: number, amounts: number[]): SurplusEvent => ({
   id: "test-event",
@@ -192,4 +227,103 @@ test("over-capacity needs acknowledgement and applying changes only the selected
   assert.equal(saved.changeHistory![0].kind, "decrease");
   assert.equal(saved.savedPlan!.portfolio.monthly, preview.request!.revisedMonthlyBudgetKrw);
   assert.ok(decreasePreview(saved).error, "resolved event cannot be applied again");
+});
+
+
+// Review choices must preserve exclusions and the server's monthly rounding boundary.
+import { includeUnselected, needsReview, previewAnalysis } from "../src/analysis-review";
+import type { AnalysisDraft, ReviewGroup } from "../src/be2FinanceApi";
+const reviewGroup = (groupId: string, patch: Partial<ReviewGroup> = {}): ReviewGroup => ({
+  groupId, label: groupId, category: "FIXED_EXPENSE", classification: "REVIEW_REQUIRED",
+  decisionMode: "INCLUDE_OR_EXCLUDE", itemCount: 1, totalKrw: 100000, transferId: null, ...patch,
+});
+test("전체 반영은 기존 제외와 내부이체·제외 전용 제약을 보존한다", () => {
+  const groups = [reviewGroup("new"), reviewGroup("excluded"), reviewGroup("restricted", { decisionMode: "EXCLUDE_ONLY" }),
+    reviewGroup("transfer", { classification: "EXCLUDED", decisionMode: "RELEASE_TRANSFER" })];
+  const choices = { excluded: "EXCLUDE" as const };
+  const result = includeUnselected(groups, choices);
+  assert.deepEqual(result, { excluded: "EXCLUDE", new: "INCLUDE" });
+  assert.deepEqual(choices, { excluded: "EXCLUDE" });
+  assert.equal(needsReview(groups[0], result), false);
+  assert.equal(needsReview(groups[2], result), true);
+});
+test("선택 금액은 소득·지출별 합산 후 월평균 반올림하고 음수 가용액도 유지한다", () => {
+  const draft: AnalysisDraft = { analysisId: "draft", status: "DRAFT", draftVersion: 1, analysisMonths: ["2026-01", "2026-02", "2026-03"], warnings: [],
+    reviewGroups: [reviewGroup("salary", { category: "INCOME", classification: "INCLUDED", totalKrw: 100001 }),
+      reviewGroup("cost", { totalKrw: 100003 }), reviewGroup("skipped", { totalKrw: 999999 })] };
+  assert.equal(previewAnalysis(draft, {})?.monthlyAvailableKrw, 33334);
+  const result = previewAnalysis(draft, { cost: "INCLUDE", skipped: "EXCLUDE" });
+  assert.equal(result?.monthlyAvgIncomeKrw, 33334);
+  assert.equal(result?.monthlyAvgFixedExpenseKrw, 33334);
+  assert.equal(result?.monthlyAvailableKrw, 0);
+  draft.reviewGroups[1].totalKrw = 200003;
+  assert.equal(previewAnalysis(draft, { cost: "INCLUDE" })?.monthlyAvailableKrw, -33334);
+});
+test("금액이 비공개인 포함 거래는 0원으로 꾸미지 않고 예상 계산을 중단한다", () => {
+  const draft: AnalysisDraft = { analysisId: "draft", status: "DRAFT", draftVersion: 1, analysisMonths: ["2026-01"], warnings: [],
+    reviewGroups: [reviewGroup("private", { totalKrw: null })] };
+  assert.equal(previewAnalysis(draft, { private: "INCLUDE" }), null);
+  assert.equal(previewAnalysis(draft, { private: "EXCLUDE" })?.monthlyAvailableKrw, 0);
+});
+
+
+import { serverHomeChildren, selectedServerHomeChild } from "../src/server-home";
+import { capsuleStorageKey, readCapsuleNotes, saveCapsuleNote } from "../src/server-capsule";
+test("통합 홈은 모임장에게만 AI 제안과 후속 분석 제어를 표시한다", () => {
+  const summary = {
+    financeSummary: { monthlyAvailableKrw: 600000 }, householdMonthlyContributionKrw: 0,
+    remainingKrw: 600000, overBudget: true, children: [],
+    activeReviewEvent: { eventId: "review-a", status: "DETECTED", direction: "DECREASE", detectedMonth: "2027-02" },
+  } as DashboardSummary;
+  const render = (isOwner: boolean) => renderToStaticMarkup(createElement(ServerHome, {
+    summary, isOwner, pendingChildren: [], profile: null,
+    followUpControls: createElement("button", null, "3개월 뒤로 이동"),
+    onSelectChild() {}, openChild() {}, openGoal() {}, openAnalysis() {}, openReview() {},
+    openService() {}, openCapsule() {}, footer: () => null,
+  }));
+  const owner = render(true);
+  assert.match(owner, /AI 코치 새 제안/);
+  assert.match(owner, /3개월 뒤로 이동/);
+  assert.match(owner, /최근 3개월, 월 가용금액이 줄었어요/);
+  const invited = render(false);
+  assert.doesNotMatch(invited, /AI 코치 새 제안|3개월 뒤로 이동|최근 3개월, 월 가용금액이 줄었어요|납입 계획이 가용금액을 넘었어요/);
+  assert.match(invited, /우리WON과 준비하기/);
+});
+test("서버 홈 자녀 선택은 상세 이동 없이 선택한 자녀의 서버 금액을 사용한다", () => {
+  const base = { financeSummary: { monthlyAvailableKrw: 600000 }, householdMonthlyContributionKrw: 300000, remainingKrw: 300000, overBudget: false, activeReviewEvent: null };
+  const first = { childId: "server-a", displayName: "같은 이름", goal: { goalId: "g-a", goalName: "교육", targetAmountKrw: 20000000, targetDate: "2036-12-05", monthlyBudgetKrw: 200000 }, planId: "p-a", revision: 1, confirmedMonthlyContributionKrw: 200000, forecast: { expectedAmountKrw: 17498354, shortfallKrw: 2501646 } };
+  const second = { ...first, childId: "server-b", confirmedMonthlyContributionKrw: 100000, forecast: { expectedAmountKrw: 9000000, shortfallKrw: 11000000 } };
+  const list = serverHomeChildren({ ...base, children: [first, second] }, [{ id: "server-a", name: "중복", birth: "2020-01-01" }, { id: "pending", name: "새 자녀", birth: "2021-01-01" }]);
+  assert.equal(list.length, 3);
+  assert.equal(selectedServerHomeChild(list, "server-b")?.plan?.confirmedMonthlyContributionKrw, 100000);
+  assert.equal(selectedServerHomeChild(list, "pending")?.plan, null);
+  assert.equal(selectedServerHomeChild(list, "deleted")?.id, "server-a");
+  assert.equal(selectedServerHomeChild([]), undefined);
+});
+test("서버 타임캡슐은 가족·보호자·자녀별로 저장을 분리하고 다시 읽는다", () => {
+  const values = new Map<string, string>();
+  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+  const family = { guardianId: "guardian-a", familyId: "family-a" };
+  saveCapsuleNote(storage, family, "child-a", "첫째에게", "2026-12-05T00:00:00Z");
+  saveCapsuleNote(storage, family, "child-b", "둘째에게", "2026-12-05T00:00:00Z");
+  assert.equal(readCapsuleNotes(storage, family)["child-a"].text, "첫째에게");
+  assert.equal(readCapsuleNotes(storage, family)["child-b"].text, "둘째에게");
+  assert.deepEqual(readCapsuleNotes(storage, { ...family, guardianId: "guardian-b" }), {});
+  assert.deepEqual(readCapsuleNotes(storage, { ...family, familyId: "family-b" }), {});
+  assert.notEqual(capsuleStorageKey(family), capsuleStorageKey({ ...family, guardianId: "guardian-b" }));
+});
+test("저장 실패나 손상된 기록은 타임캡슐 저장 성공으로 처리하지 않는다", () => {
+  const family = { guardianId: "a", familyId: "f" };
+  assert.throws(() => saveCapsuleNote({ getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); } }, family, "child", "편지", "date"));
+  assert.throws(() => readCapsuleNotes({ getItem: () => "broken-json" }, family));
+});
+
+
+import { duplicateChildName } from "../src/child-names";
+test("자녀 이름은 입력 목록과 기존 가족 모두에서 중복을 막고 동일 자녀는 허용한다", () => {
+  const child = { id: "one", name: "지우", birth: "2018-01-01" };
+  assert.equal(duplicateChildName([child, { ...child, id: "two", name: " 지 우 " }]), "지 우");
+  assert.equal(duplicateChildName([{ ...child, id: "new" }], [child]), "지우");
+  assert.equal(duplicateChildName([child], [child]), null);
+  assert.equal(duplicateChildName([{ ...child, id: "new", name: "지안" }], [child]), null);
 });

@@ -170,7 +170,7 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   }
 
   return <>
-    <h1 className="signup-title">{s.screen === "start" ? <>먼저 보호자님을<br /><span>알려주세요</span></>
+    <h1 className="signup-title">{s.screen === "start" ? <>보호자님과 아이의<br /><span>관계를 알려주세요</span></>
       : <>아이의 내일을<br /><span>함께 볼 가족을</span><br />초대해요</>}</h1>
     <p className="signup-lead">{s.screen === "start"
       ? detail && detail.myRole !== "OWNER" ? "아이와의 관계를 선택하면 금융기관 연결을 시작할 수 있어요."
@@ -179,7 +179,7 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     {!detail && !error && <p role="status">가족 정보를 불러오고 있어요.</p>}
     {error && <Notice warning>{error}</Notice>}
     {!detail && error && <Button variant="secondary" onClick={() => setRetry(retry + 1)}>다시 조회하기</Button>}
-    {detail && s.screen === "start" && <div className="signup-fields">
+    {detail && s.screen === "start" && <div className="signup-fields guardian-relationship-fields">
       <div className="signup-choice">
         <span className="signup-field-label">아이와의 관계</span>
         <div className="goal-chips" role="radiogroup" aria-label="아이와의 관계">
@@ -229,7 +229,6 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
         </a>
       </p>
     )}
-    {s.screen === "start" && me?.relationship && <Button variant="text" onClick={() => go("household-analysis")}>저장된 분석부터 이어보기</Button>}
     {s.screen === "start"
       ? footer(busy ? "저장 중…" : "다음", () => void saveRelationship(), !detail || !relationship || busy)
       : footer("다음 · 마이데이터 연결", () => go("connect"), !detail || busy)}
@@ -274,12 +273,17 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
         const active = saved.items.filter((consent) => consent.status === "ACTIVE");
         const sharing = active.find((consent) => consent.consentType === "FAMILY_SHARE"
           && consent.scope.recipientGuardianId === partner);
-        setSelectedIds([]);
+        const collection = active.find((consent) => consent.consentType === "MYDATA_CONNECTION");
+        setSelectedIds(catalog.flatMap(({ label, institutions }) => institutions
+          .filter((institution) => collection?.scope.sources?.some((source) =>
+            source.institutionCode === institution.institutionCode && source.sector === institution.sector))
+          .map((institution) => institutionChoiceId(label, institution))));
         setReviewingConsent(false); setConsentSaved(false); setDiscovered(null);
         setInstitutionGroups(catalog); setConnections(available.items); setPartnerId(partner);
-        setSelected({ collection: false, analysis: false, share: false });
+        setSelected({ collection: Boolean(collection),
+          analysis: active.some((consent) => consent.consentType === "ANALYSIS"), share: Boolean(sharing) });
         setCanShareDetailsWithOwner(invitedByOwner);
-        setLevel(invitedByOwner ? "SUMMARY" : sharing?.scope.level ?? "SUMMARY");
+        setLevel(sharing?.scope.level ?? "SUMMARY");
         setLoaded(true); setError("");
       }).catch((reason: unknown) => { if (!controller.signal.aborted) setError(message(reason)); });
     return () => controller.abort();
@@ -299,7 +303,8 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
     setBusy(true); setError("");
     try {
       if (!consentSaved) {
-        await saveConsentSelection(api, selected, [...defaultSources, ...selectedSources], partnerId, level);
+        await saveConsentSelection(api, selected, connections.filter((source) =>
+          source.defaultForAnalysis || selectedSources.includes(source)), partnerId, level);
         setConsentSaved(true);
       }
       setDiscovered(await api.discoverAssets(selectedSources.map(({ institutionCode }) => institutionCode)));
@@ -392,6 +397,7 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
         {defaultSources.length > 0 && <p>본인 우리은행 계좌도 수집·분석 동의 범위에 포함돼요.</p>}
         <Button variant="text" disabled={busy} onClick={() => { setReviewingConsent(false); setError(""); }}>선택 변경</Button>
       </section>
+      <p className="signup-note">선택한 내용은 본인의 동의에만 적용돼요. 시연용 자료를 사용하며 실제 은행에 접속하지 않아요.</p>
       <ConsentGroup>
         <ConsentRow all title={<span className="connect-edited-consent">전체 동의</span>}
           checked={selected.collection && selected.analysis && (!partnerId || selected.share)} disabled={busy}
@@ -419,6 +425,11 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
             if (checked) setSelected({ ...selected, share: true });
           }} />}
       </ConsentGroup>
+      {selected.share && !canShareDetailsWithOwner && <label className="direct-select-label">가족 공유 범위
+        <select value={level} disabled={busy} onChange={(event) => setLevel(event.target.value as "SUMMARY" | "DETAIL")}>
+          <option value="SUMMARY">분석 요약만 공유</option><option value="DETAIL">분석 요약과 거래 상세 공유</option>
+        </select>
+      </label>}
       <section className="connect-scope" aria-label="공유 범위">
         <div><strong>배우자에게 보여요</strong><p>{!selected.share ? "공유 동의 후 표시돼요"
           : level === "DETAIL" ? <>분석 결과 요약<br />거래 상세</> : <>월 적립 여력<br />분석 결과 요약</>}</p></div>

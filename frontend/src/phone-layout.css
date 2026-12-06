@@ -234,3 +234,44 @@
     animation: none;
   }
 }
+
+/* Relationship selection on the server onboarding screen. */
+:root .phone-display .screen-start:has(.guardian-relationship-fields) > .signup-title {
+  margin-top: 40px;
+}
+:root .phone-display .guardian-relationship-fields {
+  margin-top: 56px;
+  padding: 28px 20px;
+  border-radius: var(--radius-card);
+  background: var(--color-sky);
+}
+:root .phone-display .guardian-relationship-fields .signup-choice { gap: 20px; }
+:root .phone-display .guardian-relationship-fields .goal-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+:root .phone-display .guardian-relationship-fields .goal-chips button {
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 12px 8px;
+}
+
+/* Use the bold Wooridaum face consistently for large screen headings. */
+:root .app-shell h1,
+:root .app-shell h1 * {
+  /* Screen-specific title classes must not restore the light face. */
+  font-weight: 700 !important;
+}
+
+/* Live home uses the same layout as Home, with server-only financial values. */
+:root .phone-display .server-home-hero .home-hero-top { align-items: flex-start; gap: var(--space-small); }
+:root .phone-display .server-home-hero .home-child-tabs { flex: 1; min-width: 0; flex-wrap: wrap; }
+:root .phone-display .server-home-hero .home-child-tabs button { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+:root .phone-display .server-home-hero .home-bell { flex-shrink: 0; min-width: 44px; min-height: 44px; }
+:root .phone-display .server-home-hero .home-goal-title { font-size: var(--text-page); overflow-wrap: anywhere; }
+:root .phone-display .server-home-hero .home-progress { flex-wrap: wrap; gap: var(--space-medium); }
+:root .phone-display .server-home-hero .home-progress .big-number { font-size: var(--text-display); }
+:root .phone-display .server-home-estimate-note { margin-top: var(--space-medium); font-size: var(--text-description); color: var(--color-on-primary); line-height: 1.6; }
+:root .phone-display .server-home-disclaimer { font-size: var(--text-description); line-height: 1.6; }

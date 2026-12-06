@@ -547,7 +547,7 @@
 }
 .institution-picker > p {
   margin: 10px 0 20px;
-  color: var(--color-muted, #596579);
+  color: var(--color-muted);
   line-height: 1.5;
 }
 .institution-picker-list {

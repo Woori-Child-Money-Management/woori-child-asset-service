@@ -1,14 +1,16 @@
-import { HomeNews } from "./Home";
-import { investmentTypes } from "./investment-policy";
+import ServerHome from "./ServerHome";
 import { ServerPlanHistory } from "./ServerReviewFlow";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AiBanner, BigNumber, Button, Card, DonutChart, ForecastNotice, Icon, KeyValueRow, Notice, Pill, RatioBar, LegendItem, Tabs, TimelineBars } from "./components";
-import { financeApi, previewTotals, type AnalysisDraft, type DashboardChild, type DashboardDetail, type DashboardSummary, type ServerFamily, type GuardianRelationship, type RegisteredChild, type ServerFamilyDetail, type ServerConsent, type InvestmentProfile } from "./be2FinanceApi";
-import { money, type Child } from "./model";
+import { AiBanner, BigNumber, Button, Card, DonutChart, Icon, Notice } from "./components";
+import { financeApi, previewTotals, type AnalysisDraft, type DashboardDetail, type DashboardSummary, type ServerFamily, type ServerFamilyDetail, type ServerConsent, type InvestmentProfile } from "./be2FinanceApi";
+import { money, type Child, type WonService } from "./model";
 import type { FlowProps } from "./Registration";
 
-export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back, footer, openReview, pendingChildren,
-  followUpDraft, onFollowUpDraft, openFollowUp, reviewWaitUntil }: {
+export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back, footer, openReview, pendingChildren, selectedChildId, onSelectChild, openService, openCapsule, followUpDraft, onFollowUpDraft, openFollowUp, reviewWaitUntil }: {
+  selectedChildId?: string;
+  onSelectChild: (id: string) => void;
+  openService: (key: WonService) => void;
+  openCapsule: (id: string) => void;
   family: ServerFamily;
   pendingChildren: readonly Child[];
   openReview: (eventId: string) => void;
@@ -31,38 +33,23 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   const [waitingForReview, setWaitingForReview] = useState(() => reviewWaitUntil > Date.now());
   const [issue, setIssue] = useState("");
   const [version, retry] = useState(0);
-  const [tab, setTab] = useState<"현황" | "알림" | "AI 코치">("현황");
   const [homeFamily, setHomeFamily] = useState<ServerFamilyDetail>();
-  const [registeredChildren, setRegisteredChildren] = useState<RegisteredChild[]>([]);
   const [profile, setProfile] = useState<InvestmentProfile | null>(null);
   const [consents, setConsents] = useState<ServerConsent[]>();
-  const [featuredPlan, setFeaturedPlan] = useState<DashboardDetail>();
-  const featuredId = result && "children" in result
-    ? result.children.find((child) => child.planId && child.goal)?.childId : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     void Promise.allSettled([
-      api.family(signal), childId ? undefined : api.children(), api.consents(signal), childId ? undefined : api.profile(),
-    ]).then(([familyResult, childrenResult, consentsResult, profileResult]) => {
+      api.family(signal), api.consents(signal), childId ? undefined : api.profile(),
+    ]).then(([familyResult, consentsResult, profileResult]) => {
       if (signal.aborted) return;
       if (familyResult.status === "fulfilled") setHomeFamily(familyResult.value);
-      if (childrenResult.status === "fulfilled" && childrenResult.value) setRegisteredChildren(childrenResult.value.items);
       if (consentsResult.status === "fulfilled") setConsents(consentsResult.value.items);
       if (profileResult.status === "fulfilled" && profileResult.value) setProfile(profileResult.value.profile);
     });
     return () => controller.abort();
   }, [api, childId, version]);
-
-  useEffect(() => {
-    if (!featuredId || childId) return;
-    const controller = new AbortController();
-    void api.dashboardChild(featuredId, controller.signal).then((detail) => {
-      if (!controller.signal.aborted) setFeaturedPlan(detail);
-    }).catch(() => { if (!controller.signal.aborted) setFeaturedPlan(undefined); });
-    return () => controller.abort();
-  }, [api, childId, featuredId, version]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -118,7 +105,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
 
   if (issue) return <Card><Notice warning>{issue}</Notice>
     <Button onClick={() => { setIssue(""); retry((value) => value + 1); }}>다시 조회하기</Button></Card>;
-  if (!result) return <p role="status">확정 계획을 조회하고 있어요.</p>;
+  if (!result || (childId ? !("items" in result) || result.childId !== childId : "items" in result)) return <p role="status">확정 계획을 조회하고 있어요.</p>;
   if ("items" in result) {
     const totalScheduled = result.items.length && result.items.every((item) => item.termMonths != null)
       ? result.items.reduce((total, item) => total + item.monthlyAmountKrw * (item.termMonths ?? 0), 0) : null;
@@ -184,208 +171,30 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
       </>
     );
   }
-  const featured = result.children.find((child) => child.planId && child.goal);
   const isOwner = homeFamily?.myRole === "OWNER";
+  const featured = result.children.find((child) => child.planId && child.goal);
   const event = isOwner ? result.activeReviewEvent : null;
-  // The March rehearsal uses February 2027 as its latest completed month.
   const followUpConfirmed = result.financeSummary.analysisMonths.some((month) => month >= "2027-02");
   const showFollowUp = import.meta.env.DEV && isOwner && Boolean(featured) && !event && !followUpConfirmed;
   const provisionalDecrease = followUpDraft
     && followUpDraft.reviewGroups.every((group) => group.classification !== "INCLUDED" || group.totalKrw !== null)
     && previewTotals(followUpDraft, {}).monthlyAvailableKrw < result.financeSummary.monthlyAvailableKrw;
-  const familyMembers = homeFamily?.members ?? [];
-  const connected = consents?.some((consent) => consent.status === "ACTIVE" && consent.consentType === "MYDATA_CONNECTION");
-  const investmentType = investmentTypes.find((type) => type.code === profile?.investmentType);
-  const featuredItems = featuredPlan?.childId === featuredId ? featuredPlan?.items : undefined;
-  const planAmounts = portfolioGroups.map(({ label, color, assetClasses }) => ({
-    label, color, value: featuredItems?.reduce((sum, item) =>
-      sum + (assetClasses.some((asset) => asset === item.assetClass) ? item.monthlyAmountKrw : 0), 0) ?? 0,
-  }));
-  const allocationTotal = planAmounts.reduce((sum, group) => sum + group.value, 0);
-  const news = [
-    ...(event ? [{ key: event.eventId, icon: "spark", title: "AI 코치가 여윳돈 변화를 발견했어요",
-      meta: koreanMonth(event.detectedMonth) }] : []),
-    ...result.children.filter((child) => child.planId).map((child) => ({
-      key: child.childId, icon: "check", title: `${child.displayName} 계획을 확정했어요`, meta: "시연용 계획",
-    })),
-  ].slice(0, 3);
-  const childCount = result.children.length + pendingChildren.length;
-  const confirmedCount = result.children.filter((child) => child.planId).length;
-  return (
-    <>
-      <section className="home-hero">
-        {featured?.goal ? <>
-          <div className="home-hero-top"><div className="home-child-tabs" role="tablist" aria-label="자녀 선택">
-            {result.children.map((child) => <button key={child.childId} role="tab" aria-selected={featured.childId === child.childId} className={featured.childId === child.childId ? "active" : ""}
-              onClick={() => child.goal ? openChild(child.childId) : openGoal(child.childId)}>{child.displayName}</button>)}
-          </div>
-            <div className="home-hero-actions">
-              <span className="home-members">
-                {familyMembers.map((member) => (
-                  <span key={member.guardianId} className="home-avatar">{relationshipLabel(member.relationship)}</span>
-                ))}
-              </span>
-              <button type="button" className="home-bell" aria-label="알림 보기" onClick={() => {
-                setTab("알림");
-                document.getElementById("server-home-tabs")?.scrollIntoView({ behavior: "smooth" });
-              }}><Icon name="bell" size={20} /></button>
-            </div>
-          </div>
-          <div className="home-goal"><h1>{featured.displayName}의<br /><span className="home-goal-date">{koreanMonth(featured.goal.targetDate)}</span></h1></div>
-          <TimelineBars ratio={null} start="계획 시작" end={featured.goal.goalName} />
-          <div className="home-progress">
-            <span>적립 현황 미집계</span>
-            <p>목표 {money(featured.goal.targetAmountKrw)}</p>
-          </div>
-          {featured.forecast?.expectedAmountKrw != null && <ForecastNotice
-            title={<>이대로면 {koreanMonth(featured.goal.targetDate)}에 <b>{money(featured.forecast.expectedAmountKrw)}</b> 예상</>}
-            description={featured.forecast.expectedAmountKrw >= featured.goal.targetAmountKrw
-              ? "목표 달성 전망이에요" : "목표까지 추가 준비가 필요해요"} />}
-        </> : <div className="home-welcome">
-          <span className="eyebrow">WON FAMILY · 우리 가족의 자산</span>
-          <h1>우리 아이의 내일,<br />함께 준비하고 있어요.</h1>
-          <p>작은 준비를 한곳에서 차근차근 살펴보세요.</p>
-        </div>}
-      </section>
-      <section className="home-sheet">
-        {isOwner && (
-          <div className="home-todos">
-            <h2>새 제안 <b>{event ? 1 : 0}</b></h2>
-            {event ? <AiBanner
-              title={event.direction === "DECREASE" ? "최근 3개월, 월 가용금액이 줄었어요" : "월 가용금액이 늘었어요"}
-              description={featured ? `${featured.displayName}의 월 납입 계획을 살펴볼까요?` : "가계 변화를 확인해 보세요."}
-              onClick={() => openReview(event.eventId)} />
-              : !followUpDraft && <p className="small muted" role="status">{waitingForReview ? "확정한 가구 재무 분석에서 여윳돈 변화를 확인하고 있어요." : "새 제안이 없어요."}</p>}
-            {showFollowUp && followUpDraft && <Card className="home-card">
-              <strong>{provisionalDecrease ? "자동 집계에서 월 가용금액이 줄었어요" : "3개월 뒤 거래를 확인해 주세요"}</strong>
-              <Button variant="secondary" onClick={openFollowUp}>거래 내역 확인하기</Button>
-            </Card>}
-            {showFollowUp && !followUpDraft && !waitingForReview && reviewWaitUntil === 0 && <>
-              <Button variant="secondary" disabled={startingFollowUp} onClick={() => void startFollowUp()}>
-                {startingFollowUp ? "최근 거래를 불러오는 중…" : "3개월 뒤로 이동"}
-              </Button>
-              {followUpError && <Notice warning>{followUpError}</Notice>}
-            </>}
-          </div>
-        )}
-        {featured?.goal && (
-          <Card className="home-card">
-            <div className="home-card-head">
-              <span>{featured.displayName}의 포트폴리오</span>
-              <span className="muted">{featured.goal.goalName}</span>
-            </div>
-            <BigNumber value={featured.confirmedMonthlyContributionKrw == null ? "—" : (featured.confirmedMonthlyContributionKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}
-              unit="만 원 / 월" />
-            {allocationTotal > 0 && <>
-              <RatioBar label="상품 종류별 월 납입 비율" parts={planAmounts} />
-              <div className="home-legend">
-                {planAmounts.map(({ label, value }) => (
-                  <LegendItem key={label} label={label} value={`${Math.round(value / allocationTotal * 100)}%`} />
-                ))}
-              </div>
-            </>}
-            <Button variant="secondary" onClick={() => openChild(featured.childId)}>계획 자세히 보기</Button>
-          </Card>
-        )}
-        <Card className="home-card integrated-family-summary">
-          <div className="home-card-head">
-            <span>우리 가족 전체</span>
-            {investmentType && <Pill tone="sky">{investmentType.name}</Pill>}
-          </div>
-          <div className={`home-family-number${result.overBudget ? " home-negative" : ""}`}>
-            <BigNumber value={(result.remainingKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}
-              unit="만 원 남은 여유 / 월" />
-          </div>
-          <RatioBar label="월 가용금액 중 자녀 계획 비율" parts={[
-            { value: result.householdMonthlyContributionKrw, color: "var(--color-primary)", label: "자녀 계획 합계" },
-            { value: Math.max(0, result.remainingKrw), color: "var(--color-gray-bg)", label: "남은 여유" },
-          ]} />
-          <div className="home-rows">
-            <KeyValueRow label="월 가용금액" value={money(result.financeSummary.monthlyAvailableKrw)} />
-            <KeyValueRow label={`자녀 계획 합계 (${confirmedCount}/${result.children.length}명)`} value={money(result.householdMonthlyContributionKrw)} />
-          </div>
-          {isOwner && <Button variant="text" onClick={openAnalysis}>분석 결과 보기 · 다시 확정</Button>}
-        </Card>
-        <HomeNews items={news} />
-      </section>
-      <section className="home-manage">
-        <div className="home-manage-heading"><h2>가족·계획 관리</h2></div>
-        <Card className="home-card">
-          <div className="home-card-head">
-            <span className="home-card-title"><span className="home-news-icon"><Icon name="family" size={18} /></span>우리 가족</span>
-            {homeFamily && <Pill tone="sky">가족 연결 완료</Pill>}
-          </div>
-          <div className="home-rows">
-            {familyMembers.map((member) => (
-              <KeyValueRow key={member.guardianId} label={`보호자 · ${relationshipLabel(member.relationship)}`}
-                value={member.guardianId === family.guardianId && connected !== undefined
-                  ? connected ? "마이데이터 연결" : "연결 전" : "가족 연결"} />
-            ))}
-            {homeFamily && familyMembers.length === 1 && <KeyValueRow label="배우자"
-              value={homeFamily.pendingInvitation?.status === "PENDING" ? "초대 수락 대기" : "초대 전"} />}
-            {registeredChildren.map((child) => (
-              <KeyValueRow key={child.childId} label={`자녀 · ${child.displayName}`} value={child.birthDate} />
-            ))}
-          </div>
-        </Card>
-        <div className="home-manage-subheading">
-          <h3>자녀별 계획</h3>
-          <Pill tone="sky">{childCount ? `${confirmedCount}/${childCount}명 계획` : "자녀 등록 전"}</Pill>
-        </div>
-        {childCount === 0 && (
-          <Card className="home-card home-empty">
-            <span className="home-news-icon"><Icon name="goal" size={18} /></span>
-            <strong>꿈을 준비할 계획을 만들어볼까요?</strong>
-            <p className="home-card-note">자녀를 등록하고 목표를 세워요.</p>
-          </Card>
-        )}
-        {result.children.map((child) => (
-          <Card className="home-card" key={child.childId}>
-            <ServerChildPlan child={child} />
-            <Button variant="secondary" onClick={() => child.goal ? openChild(child.childId) : openGoal(child.childId)}>
-              {child.goal ? "계획 보기" : `${child.displayName} 목표 설정하기`}
-            </Button>
-          </Card>
-        ))}
-        {pendingChildren.map((child) => (
-          <Card className="home-card" key={child.id}>
-            <div className="home-card-head"><span>{child.name}</span><Pill tone="outline">목표 없음</Pill></div>
-            <Button variant="secondary" onClick={() => openGoal(child.id)}>{child.name} 목표 설정하기</Button>
-          </Card>
-        ))}
-        <div id="server-home-tabs" className="home-tabs">
-          <Tabs options={isOwner ? ["현황", "알림", "AI 코치"] : ["현황", "알림"]} value={tab} onChange={setTab} />
-        </div>
-        <Card className="home-card">
-          <div className="home-card-head">
-            <span className="home-card-title">
-              <span className="home-news-icon"><Icon name={tab === "현황" ? "chart" : tab === "알림" ? "bell" : "spark"} size={18} /></span>
-              {tab === "현황" ? "적립 현황" : tab === "알림"
-                ? featured ? "계획을 시연용으로 저장했어요." : "아직 확정한 계획이 없어요."
-                : "우리 가족의 속도로 준비해요."}
-            </span>
-          </div>
-          <p className="home-card-note">{tab === "현황" ? "시연에서는 실제 상품 가입·납입·투자 내역을 집계하지 않아요."
-            : tab === "알림" ? featured ? "선택한 포트폴리오는 계획 상세에서 다시 볼 수 있어요." : "계획을 확정하면 여기에서 확인할 수 있어요."
-            : "가족 상황이 달라지면 월 가용금액과 납입 계획을 다시 살펴보세요."}</p>
-          {event && tab !== "현황" && <Button variant="text" onClick={() => openReview(event.eventId)}>가계 변화 확인하기</Button>}
-        </Card>
-        <p className="home-mock-note">시연용 데이터예요.<br />실제 상품 가입·납입·거래는 이루어지지 않아요.</p>
-      </section>
-      {footer(featured ? "내 계획 한눈에 보기" : "자녀 목표 설정하기", () => featured ? openChild(featured.childId) : openGoal())}
-    </>
-  );
-}
-
-const portfolioGroups = [
-  { label: "예금", color: "var(--color-primary)", assetClasses: ["CASH"] },
-  { label: "적금", color: "var(--color-primary-mid)", assetClasses: ["SAVINGS"] },
-  { label: "펀드", color: "var(--color-primary-soft)", assetClasses: ["BOND_FUND", "EQUITY_FUND"] },
-  { label: "보험", color: "var(--color-level-below)", assetClasses: ["INSURANCE"] },
-] as const;
-
-function relationshipLabel(relationship: GuardianRelationship | null) {
-  return relationship === "MOTHER" ? "엄마" : relationship === "FATHER" ? "아빠" : "보호자";
+  const followUpControls = <>
+    {!event && !followUpDraft && waitingForReview && <p role="status">확정한 가구 재무 분석에서 여윳돈 변화를 확인하고 있어요.</p>}
+    {showFollowUp && followUpDraft && <Card className="home-card">
+      <strong>{provisionalDecrease ? "자동 집계에서 월 가용금액이 줄었어요" : "3개월 뒤 거래를 확인해 주세요"}</strong>
+      <Button variant="secondary" onClick={openFollowUp}>거래 내역 확인하기</Button>
+    </Card>}
+    {showFollowUp && !followUpDraft && !waitingForReview && reviewWaitUntil === 0 && <>
+      <Button variant="secondary" disabled={startingFollowUp} onClick={() => void startFollowUp()}>
+        {startingFollowUp ? "최근 거래를 불러오는 중…" : "3개월 뒤로 이동"}
+      </Button>
+      {followUpError && <Notice warning>{followUpError}</Notice>}
+    </>}
+  </>;
+  return <ServerHome summary={result} isOwner={isOwner} followUpControls={followUpControls} pendingChildren={pendingChildren} profile={profile}
+    selectedChildId={selectedChildId} onSelectChild={onSelectChild} openChild={openChild} openGoal={openGoal}
+    openAnalysis={openAnalysis} openReview={openReview} openService={openService} openCapsule={openCapsule} footer={footer} />;
 }
 
 function koreanMonth(date: string) {
@@ -394,24 +203,3 @@ function koreanMonth(date: string) {
 }
 
 const chartColors = ["var(--color-primary)", "var(--color-primary-mid)", "var(--color-primary-strong)", "var(--color-primary-soft)", "var(--color-level-below)"];
-
-function ServerChildPlan({ child }: { child: DashboardChild }) {
-  return <>
-    <div className="home-card-head"><span>{child.displayName}{child.goal ? ` · ${child.goal.goalName}` : ""}</span><Pill tone={child.planId ? "sky" : "outline"}>{child.planId ? "계획 확정" : child.goal ? "목표 설정됨" : "목표 없음"}</Pill></div>
-    {child.goal ? <>
-      <BigNumber value={child.confirmedMonthlyContributionKrw === null ? "—" : (child.confirmedMonthlyContributionKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })} unit="만 원 / 월" />
-      <RatioBar label="목표 대비 예상 금액" parts={[
-        { value: Math.min(child.goal.targetAmountKrw, child.forecast?.expectedAmountKrw ?? 0), color: "var(--color-primary)", label: "예상" },
-        { value: Math.max(0, child.goal.targetAmountKrw - (child.forecast?.expectedAmountKrw ?? 0)), color: "var(--color-gray-bg)", label: "남은 목표" },
-      ]} />
-      <div className="home-rows">
-        <KeyValueRow label="목표 금액" value={money(child.goal.targetAmountKrw)} />
-        <KeyValueRow label="목표일" value={koreanMonth(child.goal.targetDate)} />
-        {child.forecast?.expectedAmountKrw != null && (
-          <KeyValueRow label={`예상 ${money(child.forecast.expectedAmountKrw)}`}
-            value={child.forecast.expectedAmountKrw >= child.goal.targetAmountKrw ? "달성 전망" : "추가 준비 필요"} className="is-accent" />
-        )}
-      </div>
-    </> : <p className="home-card-note">아직 목표가 없어요. 가용금액을 보면서 목표와 월 납입액을 정해요.</p>}
-  </>;
-}
