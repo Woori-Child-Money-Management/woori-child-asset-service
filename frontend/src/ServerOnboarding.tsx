@@ -116,8 +116,11 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   const [detail, setDetail] = useState<ServerFamilyDetail>();
   const [error, setError] = useState("");
   const [relationshipDraft, setRelationshipDraft] = useState<GuardianRelationship>();
-  const [email, setEmail] = useState("");
+  const [email] = useState(
+    import.meta.env.DEV ? (import.meta.env.VITE_BE2_DEMO_INVITEE_EMAIL ?? "") : "",
+  );
   const [invitation, setInvitation] = useState<ServerIssuedInvitation>();
+  const [shareNotice, setShareNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -149,7 +152,7 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     setError("");
     try {
       await api.saveRelationship(relationship);
-      go("invite");
+      go(s.screen === "start" ? "connect" : "invite");
     } catch (reason) {
       setError(message(reason));
     } finally {
@@ -169,6 +172,23 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     finally { setBusy(false); }
   }
 
+  async function copyInvitationLink() {
+    if (!invitation) return;
+    const link = invitationLink(invitation, family.familyId);
+    try {
+      await navigator.clipboard.writeText(link);
+      setError("");
+      setShareNotice("지금 초대하지 않아도 괜찮아요.");
+    } catch {
+      setError("링크를 자동으로 복사할 수 없어요. 아래 링크를 길게 눌러 복사해 주세요.");
+    }
+  }
+
+  function shareInvitationLink() {
+    if (!invitation) return;
+    setShareNotice("지금 초대하지 않아도 괜찮아요.");
+  }
+
   return <>
     <h1 className="signup-title">{s.screen === "start" ? <>보호자님과 아이의<br /><span>관계를 알려주세요</span></>
       : <>아이의 내일을<br /><span>함께 볼 가족을</span><br />초대해요</>}</h1>
@@ -179,7 +199,8 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     {!detail && !error && <p role="status">가족 정보를 불러오고 있어요.</p>}
     {error && <Notice warning>{error}</Notice>}
     {!detail && error && <Button variant="secondary" onClick={() => setRetry(retry + 1)}>다시 조회하기</Button>}
-    {detail && s.screen === "start" && <div className="signup-fields guardian-relationship-fields">
+    {detail && s.screen === "start" && <>
+      <div className={`signup-fields guardian-relationship-fields${relationshipDraft ? " has-selection" : ""}`}>
       <div className="signup-choice">
         <span className="signup-field-label">아이와의 관계</span>
         <div className="goal-chips" role="radiogroup" aria-label="아이와의 관계">
@@ -192,7 +213,32 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
           ))}
         </div>
       </div>
-    </div>}
+      </div>
+      {relationshipDraft && <section className="inline-invite-panel" aria-label="가족 초대">
+        <h2>아이의 내일을<br /><span>함께 볼 배우자를 초대해요</span></h2>
+        <p>초대를 수락하면 같은 계획과 알림을 함께 받아요.</p>
+        <div className="invite-code-card">
+          <span className="invite-code-label">가족 초대 링크</span>
+          <p className="invite-code-value invite-status-message">{invitation ? "배우자에게 전달할 링크가 준비됐어요" : "배우자에게 보낼 초대 링크를 발급해 주세요"}</p>
+          {!invitation && <div className="invite-code-actions">
+            <button type="button" disabled={busy || !email.trim()} onClick={() => void invite()}>
+              {busy ? "초대 발급 중…" : "초대 링크 발급하기"}
+            </button>
+          </div>}
+          {invitation && <>
+            <label className="invite-link">
+              <span>초대 링크</span>
+              <input readOnly value={invitationLink(invitation, family.familyId)}
+                onFocus={(event) => event.currentTarget.select()} />
+            </label>
+            <div className="invite-code-actions">
+              <button type="button" onClick={() => void copyInvitationLink()}>링크 복사</button>
+              <button type="button" onClick={shareInvitationLink}>공유하기</button>
+            </div>
+          </>}
+        </div>
+      </section>}
+    </>}
     {s.screen === "invite" && detail && <>
       <section className="invite-code-card" aria-label="배우자 초대 정보">
         <span className="invite-code-label">가족 초대 링크</span>
@@ -203,24 +249,25 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
           : detail.pendingInvitation?.status === "PENDING"
             ? "초대 수락을 기다리고 있어요" : "아직 초대하지 않았어요"}</p>
         {!partner && <>
-          <SignupField label="초대할 보호자의 시연 계정 이메일" value={email} type="email"
-            onChange={(event) => setEmail(event.target.value)} placeholder="등록된 시연 계정 이메일" />
-          <div className="invite-code-actions">
+          {!invitation && <div className="invite-code-actions">
             <button type="button" disabled={busy || !email.trim()} onClick={() => void invite()}>
               {busy ? "초대 발급 중…" : "초대 링크 발급하기"}
             </button>
-          </div>
+          </div>}
           {invitation && <>
             <label className="invite-link">
               <span>초대 링크</span>
               <input readOnly value={invitationLink(invitation, family.familyId)}
                 onFocus={(event) => event.currentTarget.select()} />
             </label>
+            <div className="invite-code-actions">
+              <button type="button" onClick={() => void copyInvitationLink()}>링크 복사</button>
+              <button type="button" onClick={() => void shareInvitationLink()}>공유하기</button>
+            </div>
             <p className="signup-note">만료 {new Date(invitation.expiresAt).toLocaleString("ko-KR")}</p>
           </>}
         </>}
       </section>
-      {!partner && <button type="button" className="invite-later" onClick={() => go("connect")}>나중에 초대할게요</button>}
     </>}
     {s.screen === "invite" && partner && (
       <p className="small muted">
@@ -232,6 +279,15 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     {s.screen === "start"
       ? footer(busy ? "저장 중…" : "다음", () => void saveRelationship(), !detail || !relationship || busy)
       : footer("다음 · 마이데이터 연결", () => go("connect"), !detail || busy)}
+    {shareNotice && <div className="modal-backdrop" onClick={() => setShareNotice("")}>
+      <section className="reset-dialog invite-share-dialog" role="dialog" aria-modal="true"
+        aria-label="초대 링크 공유 완료" onClick={(event) => event.stopPropagation()}>
+        <button type="button" className="close-button push" aria-label="닫기"
+          onClick={() => setShareNotice("")}>×</button>
+        <h2>{shareNotice}</h2>
+        <p>마이데이터 연결을 먼저 진행하고,<br />초대는 나중에 홈에서 다시 할 수 있어요.</p>
+      </section>
+    </div>}
   </>;
 
 }

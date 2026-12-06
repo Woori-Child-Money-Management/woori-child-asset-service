@@ -851,11 +851,11 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           : <Capsule {...props} />)}
         {serverFamily && (screen === "home" || screen === "dashboard") && (
           <ServerDashboard selectedChildId={serverHomeChild} onSelectChild={setServerHomeChild}
+            followUpDraft={followUpDraft} onFollowUpDraft={setFollowUpDraft} reviewWaitUntil={reviewWaitUntil}
+            openFollowUp={() => { setOpeningFollowUp(true); changeAnalysisDetails(false); go("household-analysis"); }}
             openService={key => go("won-service", { wonService: key })}
             openCapsule={id => { setServerHomeChild(id); go("capsule"); }} openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal} pendingChildren={pendingChildren}
-            followUpDraft={followUpDraft} onFollowUpDraft={setFollowUpDraft} reviewWaitUntil={reviewWaitUntil}
-            openFollowUp={() => { setOpeningFollowUp(true); go("household-analysis"); }}
             openAnalysis={() => { setOpeningFollowUp(false); go("household-analysis"); }}
             back={() => go("home")} />
         )}
