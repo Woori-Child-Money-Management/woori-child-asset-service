@@ -71,3 +71,42 @@
 .dash-legend li > span {
   overflow-wrap: anywhere;
 }
+.server-review-section { margin-block: var(--space-medium); }
+.server-review-section h3 { margin-block: var(--space-medium) 0; }
+.server-review-decided > summary { cursor: pointer; }
+.server-review-actions {
+  display: flex;
+  gap: var(--space-medium);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.server-review-actions button {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.server-review-actions button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-weight: 700;
+}
+.analysis-breakdown h2,
+.analysis-breakdown li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-small);
+}
+.analysis-breakdown h2 { font-size: var(--text-body); margin: 0; }
+.analysis-breakdown h2 span { color: var(--color-primary); }
+.analysis-breakdown ul { list-style: none; padding: 0; margin-bottom: 0; }
+.analysis-breakdown li { padding-block: 10px; border-top: 1px solid var(--color-border); }
+.analysis-breakdown li > strong { text-align: right; }
+.analysis-breakdown li small { display: block; font-weight: 400; }

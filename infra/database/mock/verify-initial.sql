@@ -19,3 +19,14 @@ SELECT 'mock_card_statements', COUNT(*) FROM mock_card_statements;
 SELECT 'mock_card_statement_items', COUNT(*) FROM mock_card_statement_items;
 SELECT 'mock_month_coverage', COUNT(*) FROM mock_month_coverage;
 SELECT 'available_months', COUNT(*) FROM mock_month_coverage WHERE coverage_status = 'AVAILABLE';
+SELECT 'successful_migrations', COUNT(*)
+FROM flyway_schema_history WHERE version IN ('1','2','3','4') AND success = 1;
+SELECT 'asset_number_columns', COUNT(*)
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND ((TABLE_NAME = 'mock_bank_accounts' AND COLUMN_NAME = 'account_num')
+    OR (TABLE_NAME = 'mock_cards' AND COLUMN_NAME = 'card_num'));
+SELECT 'statement_paid_out_columns', COUNT(*)
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'mock_card_statements' AND COLUMN_NAME = 'paid_out_date';

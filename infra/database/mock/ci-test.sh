@@ -50,6 +50,6 @@ printf '%s\t%s\n' \
   business_tables 8 foreign_keys 9 successful_initial_migrations 2 failed_migrations 0 \
   mock_subjects 2 mock_institutions 2 mock_bank_accounts 2 mock_bank_transactions 42 \
   mock_cards 1 mock_card_statements 6 mock_card_statement_items 12 mock_month_coverage 18 \
-  available_months 18 > "$tmp/expected.tsv"
+  available_months 18 successful_migrations 4 asset_number_columns 2 statement_paid_out_columns 1 > "$tmp/expected.tsv"
 diff -u "$tmp/expected.tsv" "$tmp/second.tsv"
 echo 'Mock DB migration and repeated-deployment checks passed.'

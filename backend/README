@@ -45,6 +45,31 @@ Set-Location backend
 보험 환급표 시연의 계산 기준일은 `2026-12-02`입니다. 데모 적재 없이 실행하려면 `SPRING_PROFILES_ACTIVE=default`를 설정합니다.
 테이블을 수동으로 생성해 Flyway 이력이 없는 로컬 DB는 별도의 빈 로컬 스키마로 연결하면 스키마와 시연 데이터를 함께 준비할 수 있습니다.
 
+### 마이데이터 연결 실행 (macOS/Linux)
+
+은행·카드 모의 서버의 `mock_mydata` DB는 서비스 DB와 별도입니다. 서비스 서버만 실행해도 Mock DB 마이그레이션은 자동 적용되지 않습니다.
+기존 DB와 프로젝트 루트 `.env`가 준비되어 있다면, 프로젝트 루트에서 아래 순서로 실행합니다. 기존 `.env`는 덮어쓰지 않습니다.
+
+```bash
+# DB가 실행 중인 상태에서 Mock DB를 최신 구조로 변경합니다.
+bash infra/local-dev.sh migrate-mock
+
+# 터미널 1: 금융 모의 서버 (실행 상태로 유지)
+bash infra/local-dev.sh mock
+```
+
+```bash
+# 터미널 2: 서비스 서버 (프로젝트 루트에서 실행)
+bash infra/local-dev.sh backend
+```
+
+`.env`에는 서비스 DB 설정 외에 `MOCK_DB_URL`, `MOCK_DB_USER`, `MOCK_DB_PASSWORD`,
+`MOCK_MIGRATION_USER`, `MOCK_MIGRATION_PASSWORD`, `MOCK_MYDATA_BASE_URL`이 필요합니다.
+서버 접속 포트는 `SERVER_PORT`, 금융 모의 서버 포트는 `MOCK_PORT` 설정을 따릅니다.
+현재 자산 조회에는 Mock DB V1~V4가 필요합니다. V4가 없으면 ‘연결한 금융기관’ 화면의 계좌·카드 조회가
+`503 UPSTREAM_UNAVAILABLE`로 실패합니다. `/api/health`의 `UP`만으로 금융 모의 서버의 DB 구조까지 확인되지는 않습니다.
+기관 선택용 별도 시연 데이터 적재는 [시연 안내](../infra/database/demo/be2-institution-selection/README.md)를 따릅니다.
+
 ### F08 추천 API 로컬 검증
 
 위와 같이 DB 환경변수를 설정한 뒤 `backend`에서 실행합니다. 이 태스크는 테스트용 실행 구성으로, 로컬 루프백과 F08 시연용 보호자·목표에만 연결됩니다.

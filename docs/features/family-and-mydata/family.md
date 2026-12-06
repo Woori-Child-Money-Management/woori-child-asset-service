@@ -18,7 +18,7 @@
 | --- | :-: | :-: | --- |
 | `VIEW_FAMILY` 가족·자녀·목표·대시보드 조회 | ✅ | ✅ | BE1·BE2·BE4 |
 | `INVITE_GUARDIAN` 보호자 초대 | ✅ | ❌ | BE1 |
-| `START_ANALYSIS` 재무 분석 시작 | ✅ | ✅ | BE2 |
+| 가구 재무 분석 시작 | ✅ | — | BE2 시작 API는 모임장과 현재 동의 상태를 검증 |
 | `CONFIRM_ANALYSIS` 재무 분석 확정 | ✅ | ❌ | BE2 |
 | `MANAGE_CHILD_GOAL` 자녀·목표 작성 | ✅ | ❌ (최초 구성은 모임장만, 요구사항 1.3) | BE2 |
 | `CONFIGURE_INITIAL_PLAN` 최초 포트폴리오 구성·편집 | ✅ | ❌ (요구사항 4.6) | BE3 |
@@ -75,6 +75,9 @@ G05 최초 확정은 모임장 전용 `CONFIGURE_INITIAL_PLAN`을 사용한다. 
 ### F06 `POST /api/v1/family-invitations/accept`
 
 요청 `{ "token": "…" }`
+
+- `GET /api/v1/family-invitations/received`는 현재 보호자에게 온 미만료 `PENDING` 초대의 ID, 상태, 만료 시각을 반환한다.
+- `POST /api/v1/family-invitations/{invitationId}/accept`는 받은 초대를 ID로 수락한다. 링크 수락과 동일한 대상자·만료·가족 상태·정원 검사를 적용한다.
 
 1. `token_hash`로 초대를 찾는다.
 2. 대상 가족 행을 잠그고, 이어서 요청자 `users` 행을 잠근다. 초대/소속을 현재 읽기로 재조회한다.
