@@ -74,7 +74,6 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   const canStart = Boolean(readiness?.owner && readiness.guardianCount >= 2
     && readiness.readyGuardianCount === readiness.guardianCount);
   const [confirmed, setConfirmed] = useState<ConfirmedAnalysis | null>(null);
-  const [period, setPeriod] = useState<"BASELINE" | "FOLLOW_UP">("BASELINE");
   const [draft, setDraft] = useState<AnalysisDraft | null>(followUpDraft ?? null);
   const [choices, setChoices] = useState<Record<string, Selection["action"]>>({});
   const [transactions, setTransactions] = useState<Record<string, Transactions>>({});
@@ -92,7 +91,6 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
       .then(([{ analysis }, ready]) => {
         if (!controller.signal.aborted) {
           setConfirmed(startFresh && ready.owner ? null : analysis);
-          setPeriod(analysis ? "FOLLOW_UP" : "BASELINE");
           setCanConfirm(ready.owner);
           setReadiness(ready);
         }
@@ -165,7 +163,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   async function start() {
     if (!canStart) return;
     const key = startKey.current ??= crypto.randomUUID();
-    const result = await (import.meta.env.DEV ? api.startPeriod(key, period) : api.start(key));
+    const result = await (import.meta.env.DEV ? api.startPeriod(key, "BASELINE") : api.start(key));
     if (!active.current) return;
     startKey.current = null;
     if ("reasonCode" in result) {
@@ -210,7 +208,6 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
       return;
     }
     setConfirmed(result);
-    setPeriod("FOLLOW_UP");
     replaceDraft(null);
   }
 
@@ -313,19 +310,6 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
           {renderSummary(summary)}
         </section>
       </>}
-      {import.meta.env.DEV && !draft && readiness?.owner && (
-        <section className="analysis-card">
-          <label className="direct-select-label">시연 분석 기간
-            <select value={period} disabled={busy} onChange={(event) => {
-              setPeriod(event.target.value === "FOLLOW_UP" ? "FOLLOW_UP" : "BASELINE");
-              startKey.current = null;
-            }}>
-              <option value="BASELINE">{import.meta.env.VITE_BE2_BASELINE_PERIOD_LABEL || "최초 기준"}</option>
-              <option value="FOLLOW_UP">{import.meta.env.VITE_BE2_FOLLOW_UP_PERIOD_LABEL || "후속 분석"}</option>
-            </select>
-          </label>
-        </section>
-      )}
       {!draft && confirmed && onContinue && readiness?.owner && (
         <Button variant="text" disabled={busy || !canStart} onClick={() => void execute(start)}>새 분석 시작하기</Button>
       )}
