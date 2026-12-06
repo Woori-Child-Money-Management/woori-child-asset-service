@@ -39,7 +39,9 @@ public class SecurityConfig {
             "/api/v1/families/*/members/me", "/api/v1/family-invitations/accept",
             "/api/v1/family-invitations/received", "/api/v1/family-invitations/*/accept",
             "/api/v1/families/*/finance-consents", "/api/v1/families/*/finance-consents/me",
-            "/api/v1/families/*/finance-consents/*/revoke", "/api/v1/finance-connections/me"
+            "/api/v1/families/*/finance-consents/analysis-readiness",
+            "/api/v1/families/*/finance-consents/*/revoke", "/api/v1/finance-connections/me",
+            "/api/v1/finance-connections/institutions", "/api/v1/families/*/finance-connections/me/assets"
     };
 
     private static final JsonMapper JSON = JsonMapper.builder().build();

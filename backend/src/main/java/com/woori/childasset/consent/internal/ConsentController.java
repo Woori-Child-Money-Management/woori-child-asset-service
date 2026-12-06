@@ -1,6 +1,7 @@
 package com.woori.childasset.consent.internal;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.woori.childasset.consent.domain.MyDataInstitutionCatalog.Group;
 import com.woori.childasset.consent.internal.ConsentViews.ConnectionList;
 import com.woori.childasset.consent.internal.ConsentViews.ConsentList;
 import com.woori.childasset.consent.internal.ConsentViews.ConsentRequest;
@@ -23,8 +25,21 @@ import com.woori.childasset.global.web.ApiResponse;
 class ConsentController {
     private final ConsentService service;
 
-    ConsentController(ConsentService service) {
+    private final Be2FinanceAnalysisAccessAdapter analysisAccess;
+
+    private final MyDataAssetDiscovery assetDiscovery;
+
+    ConsentController(ConsentService service, Be2FinanceAnalysisAccessAdapter analysisAccess,
+                      MyDataAssetDiscovery assetDiscovery) {
         this.service = service;
+        this.analysisAccess = analysisAccess;
+        this.assetDiscovery = assetDiscovery;
+    }
+
+    @GetMapping("/api/v1/families/{familyId}/finance-consents/analysis-readiness")
+    ApiResponse<Be2FinanceAnalysisAccessAdapter.AnalysisReadiness> readiness(Principal principal,
+                                                                             @PathVariable UUID familyId) {
+        return ApiResponse.of(analysisAccess.analysisReadiness(CurrentGuardian.require(principal), familyId));
     }
 
     @GetMapping("/api/v1/families/{familyId}/finance-consents/me")
@@ -46,6 +61,19 @@ class ConsentController {
                                        @PathVariable UUID consentId) {
         return ApiResponse.of(service.revoke(CurrentGuardian.require(principal), familyId, consentId));
     }
+
+    @GetMapping("/api/v1/finance-connections/institutions")
+    ApiResponse<List<Group>> institutions(Principal principal) {
+        return ApiResponse.of(assetDiscovery.institutions(CurrentGuardian.require(principal)));
+    }
+
+    @PostMapping("/api/v1/families/{familyId}/finance-connections/me/assets")
+    ApiResponse<List<MyDataAssetDiscovery.Result>> discoverAssets(Principal principal, @PathVariable UUID familyId,
+                                                                   @RequestBody AssetRequest request) {
+        return ApiResponse.of(assetDiscovery.discover(CurrentGuardian.require(principal), familyId, request.institutionCodes()));
+    }
+
+    record AssetRequest(List<String> institutionCodes) {}
 
     @GetMapping("/api/v1/finance-connections/me")
     ApiResponse<ConnectionList> connections(Principal principal) {

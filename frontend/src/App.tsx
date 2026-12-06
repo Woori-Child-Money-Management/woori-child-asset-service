@@ -14,7 +14,7 @@ import { duration, initialState, loadState, money, STORAGE_KEY, type Screen, typ
 import { applyDraftPatch, createSavedPlan, validPortfolio } from "./planning";
 import { createDemoState } from "./demo";
 import { mockApi, type AnalysisMode } from "./services";
-import { financeApi, type ConfirmedAnalysis, type DashboardSummary, type GoalDraft, type RegisteredChild, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
+import { financeApi, type AnalysisDraft, type ConfirmedAnalysis, type DashboardSummary, type GoalDraft, type RegisteredChild, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
 import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import { ChildCount } from "./FamilyRegistration";
@@ -132,11 +132,12 @@ const analysisGatedScreens: Screen[] = [
   "approval",
   "dashboard",
 ];
-export default function App({ serverFamily, startAtHome = false, startAtRegistration = false }: {
-  serverFamily?: ServerFamily; startAtHome?: boolean; startAtRegistration?: boolean;
+export default function App({ serverFamily, startAtHome = false, startAtRegistration = false, startAtInvitation = false, receivedInvitation }: {
+  serverFamily?: ServerFamily; startAtHome?: boolean; startAtRegistration?: boolean; startAtInvitation?: boolean;
+  receivedInvitation?: { invitationId: string; token: string };
 }) {
   const [s, setS] = useState<State>(() => serverFamily
-    ? { ...structuredClone(initialState), screen: startAtHome ? "home" : startAtRegistration ? "start" : "splash" }
+    ? { ...structuredClone(initialState), screen: startAtInvitation ? "invite" : startAtHome ? "home" : startAtRegistration ? "start" : "splash" }
     : loadState());
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -154,7 +155,11 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const [serverPlanBusy, setServerPlanBusy] = useState(false);
   const [serverPlanStage, setServerPlanStage] = useState<ServerPlanStage>("portfolio");
   const [serverSaving, setServerSaving] = useState(false);
-  const [serverJoining, setServerJoining] = useState(false);
+  const [serverJoining, setServerJoining] = useState(startAtInvitation);
+  const [followUpDraft, setFollowUpDraft] = useState<AnalysisDraft>();
+  const [reviewWaitUntil, setReviewWaitUntil] = useState(0);
+  const [openingFollowUp, setOpeningFollowUp] = useState(false);
+  const [serverFreshAnalysis, setServerFreshAnalysis] = useState(false);
   const [serverSurvey, setServerSurvey] = useState<{ signature: string; profile: InvestmentProfile }>();
   const serverChildIds = useRef(new Set<string>());
   const serverRegistered = useRef<State["children"]>([]);
@@ -198,6 +203,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     setError("");
     if (serverFamily && next === "portfolio" && screen !== "portfolio") setServerPlanStage("portfolio");
     if (serverFamily && requested !== "invite") setServerJoining(false);
+    if (serverFamily && next === "household-analysis" && screen !== next) setServerFreshAnalysis(screen === "connect");
     setPromptOpen(false);
     update({ ...patch, screen: next });
     window.scrollTo(0, 0);
@@ -655,7 +661,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           </ul>
         </div>
         <div className="splash-actions">
-          {serverFamily && <ReceivedFamilyInvitations family={serverFamily} />}
+          {serverFamily && <ReceivedFamilyInvitations family={serverFamily} linkedInvitation={receivedInvitation} />}
           <Button onClick={startPlan}>우리 아이 계획 시작하기</Button>
           <Button variant="secondary" onClick={joinByInvite}>
             초대 코드로 참여하기
@@ -735,7 +741,9 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         {serverFamily && (screen === "home" || screen === "dashboard") && (
           <ServerDashboard openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal} pendingChildren={pendingChildren}
-            openAnalysis={() => go("household-analysis")}
+            followUpDraft={followUpDraft} onFollowUpDraft={setFollowUpDraft} reviewWaitUntil={reviewWaitUntil}
+            openFollowUp={() => { setOpeningFollowUp(true); go("household-analysis"); }}
+            openAnalysis={() => { setOpeningFollowUp(false); go("household-analysis"); }}
             back={() => go("home")} />
         )}
         {serverFamily && screen === "products" &&
@@ -744,7 +752,15 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           onResultContinue={serverFamily ? () => void saveServerSurvey() : undefined}
           savingResult={serverFamily ? serverSaving : undefined} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily}
-          onServerContinue={serverFamily ? openServerGoal : undefined} />}
+          followUpDraft={openingFollowUp ? followUpDraft : undefined}
+          onFollowUpConfirmed={() => {
+            setFollowUpDraft(undefined);
+            setOpeningFollowUp(false);
+            setReviewWaitUntil(Date.now() + 30_000);
+            go("home");
+          }}
+          startFresh={serverFreshAnalysis} onServerContinue={serverFamily ? openServerGoal : undefined}
+          onServerViewPlan={(childId) => { setServerDetail(childId); go("dashboard"); }} />}
         {serverFamily && screen === "surplus-proposal" && serverReviewEvent && (
           <ServerReviewFlow key={serverReviewEvent} family={serverFamily} eventId={serverReviewEvent} footer={footer}
             stage={serverReviewStage} setStage={setServerReviewStage} onBusyChange={setServerPlanBusy} back={() => go("home")} />

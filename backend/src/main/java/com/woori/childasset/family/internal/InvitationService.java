@@ -42,7 +42,7 @@ class InvitationService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    InviteResponse invite(UUID actorId, UUID familyId, String inviteeEmail) {
+    InviteResponse invite(UUID actorId, UUID familyId, String inviteeEmail, boolean includeDemoInvitee) {
         if (inviteeEmail == null || inviteeEmail.isBlank() || inviteeEmail.length() > 254) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
@@ -69,7 +69,7 @@ class InvitationService {
         String token = newToken();
         UUID invitationId = UUID.randomUUID();
         families.insertInvitation(invitationId, familyId, actorId, invitee.id(), hash(token), expiresAt, now);
-        return new InviteResponse(invitationId, "PENDING", expiresAt, token);
+        return new InviteResponse(invitationId, "PENDING", expiresAt, token, includeDemoInvitee ? invitee.id() : null);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

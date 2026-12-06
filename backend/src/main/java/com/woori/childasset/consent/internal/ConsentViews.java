@@ -25,7 +25,7 @@ final class ConsentViews {
 
     /** subjectKey and resource keys are never exposed to the client. */
     record FinanceConnectionSummary(UUID connectionId, String institutionCode, String institutionName, Sector sector,
-                                    String status, Instant expiresAt, List<DataType> dataTypes) {}
+                                    String status, Instant expiresAt, List<DataType> dataTypes, boolean defaultForAnalysis) {}
 
     record ConnectionList(List<FinanceConnectionSummary> items) {}
 

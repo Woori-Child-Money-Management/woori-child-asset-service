@@ -51,7 +51,7 @@ test("first-plan entry excludes children with an active goal and unknown dashboa
   assert.deepEqual(childrenWithoutActiveGoal([], dashboard), []);
 });
 
-test("live consent retry preserves a narrower active collection scope and does not duplicate successful writes", async () => {
+test("live consent preserves the same selection and replaces a changed collection scope", async () => {
   const collection: ServerConsent = { consentId: "collection", consentType: "MYDATA_CONNECTION",
     policyVersion: "mydata-2026.12", status: "ACTIVE", scope: { sources: [
       { institutionCode: "BANK_ONLY", sector: "BANK", dataTypes: ["BANK_TRANSACTION"] },
@@ -64,8 +64,12 @@ test("live consent retry preserves a narrower active collection scope and does n
   };
   const extraCard: ServerConnection = { connectionId: "card", institutionCode: "CARD", institutionName: "Card",
     sector: "CARD", status: "AVAILABLE", dataTypes: ["CARD_STATEMENT"] };
+  const bank: ServerConnection = { connectionId: "bank", institutionCode: "BANK_ONLY", institutionName: "Bank",
+    sector: "BANK", status: "CONNECTED", dataTypes: ["BANK_TRANSACTION"] };
+  await saveConsentSelection(api, { collection: true, analysis: false, share: false }, [bank], undefined, "SUMMARY");
+  assert.deepEqual(writes, [], "retrying the same selection does not write again");
   await saveConsentSelection(api, { collection: true, analysis: false, share: false }, [extraCard], undefined, "SUMMARY");
-  assert.deepEqual(writes, [], "continuing does not broaden the original bank-only permission");
+  assert.deepEqual(writes, ["register"], "a changed selection replaces the prior scope");
 });
 
 test("live collection can be re-enabled after withdrawal and upstream failures are propagated", async () => {
