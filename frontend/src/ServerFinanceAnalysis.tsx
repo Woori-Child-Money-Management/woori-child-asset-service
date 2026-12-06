@@ -5,6 +5,9 @@ import type { FlowProps } from "./Registration";
 import {
   financeApi,
   FinanceApiError,
+  previewTotals,
+  reviewSelection,
+  type AnalysisTotals,
   type AnalysisDraft,
   type AnalysisReadiness,
   type ConfirmedAnalysis,
@@ -54,33 +57,14 @@ const reviewReasons: Record<string, string> = {
   INTERNAL_TRANSFER_SUSPECTED: "가족 계좌 간 이체일 수 있어요.",
 };
 
-type AnalysisTotals = Pick<ConfirmedAnalysis,
-  "analysisMonths" | "monthlyAvgIncomeKrw" | "monthlyAvgFixedExpenseKrw" | "monthlyAvailableKrw">;
-
-function reviewSelection(group: ReviewGroup): Selection["action"] | undefined {
-  if (group.classification === "INCLUDED") return "INCLUDE";
-  if (group.classification === "EXCLUDED") return "EXCLUDE";
-}
-
-function previewTotals(draft: AnalysisDraft, choices: Record<string, Selection["action"]>): AnalysisTotals {
-  const monthlyAverage = (category: ReviewGroup["category"]) => {
-    const total = draft.reviewGroups.reduce((sum, group) =>
-      group.category === category && (choices[group.groupId] ?? reviewSelection(group)) === "INCLUDE"
-        ? sum + (group.totalKrw ?? 0) : sum, 0);
-    return Math.sign(total) * Math.round(Math.abs(total) / draft.analysisMonths.length);
-  };
-  const monthlyAvgIncomeKrw = monthlyAverage("INCOME");
-  const monthlyAvgFixedExpenseKrw = monthlyAverage("FIXED_EXPENSE");
-  return { analysisMonths: draft.analysisMonths, monthlyAvgIncomeKrw, monthlyAvgFixedExpenseKrw,
-    monthlyAvailableKrw: monthlyAvgIncomeKrw - monthlyAvgFixedExpenseKrw };
-}
-
-export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary, startFresh = false, onContinue, onViewPlan }: {
+export default function ServerFinanceAnalysis({ guardianId, familyId, footer, renderSummary, startFresh = false, onContinue, onViewPlan, followUpDraft, onFollowUpConfirmed }: {
   guardianId: string;
   familyId: string;
   footer: FlowProps["footer"];
   renderSummary: (totals: AnalysisTotals) => ReactNode;
   startFresh?: boolean;
+  followUpDraft?: AnalysisDraft;
+  onFollowUpConfirmed?: () => void;
   onContinue?: (confirmed: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void;
   onViewPlan?: (childId: string) => void;
 }) {
@@ -91,7 +75,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     && readiness.readyGuardianCount === readiness.guardianCount);
   const [confirmed, setConfirmed] = useState<ConfirmedAnalysis | null>(null);
   const [period, setPeriod] = useState<"BASELINE" | "FOLLOW_UP">("BASELINE");
-  const [draft, setDraft] = useState<AnalysisDraft | null>(null);
+  const [draft, setDraft] = useState<AnalysisDraft | null>(followUpDraft ?? null);
   const [choices, setChoices] = useState<Record<string, Selection["action"]>>({});
   const [transactions, setTransactions] = useState<Record<string, Transactions>>({});
   const [excludeRemaining, setExcludeRemaining] = useState(false);
@@ -221,6 +205,10 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     }
     const result = await api.confirm(draft.analysisId, confirmKey.current.key, body);
     if (!active.current) return;
+    if (followUpDraft?.analysisId === result.analysisId && onFollowUpConfirmed) {
+      onFollowUpConfirmed();
+      return;
+    }
     setConfirmed(result);
     setPeriod("FOLLOW_UP");
     replaceDraft(null);

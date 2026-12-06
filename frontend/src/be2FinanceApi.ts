@@ -33,6 +33,27 @@ type Unavailable = {
   reasonCode: "NO_CONSENT" | "FETCH_FAILED" | "INCOMPLETE_DATA" | "INSUFFICIENT_PERIOD";
 };
 export type Selection = { groupId: string; action: "INCLUDE" | "EXCLUDE" };
+export type AnalysisTotals = Pick<ConfirmedAnalysis,
+  "analysisMonths" | "monthlyAvgIncomeKrw" | "monthlyAvgFixedExpenseKrw" | "monthlyAvailableKrw">;
+
+export function reviewSelection(group: ReviewGroup): Selection["action"] | undefined {
+  if (group.classification === "INCLUDED") return "INCLUDE";
+  if (group.classification === "EXCLUDED") return "EXCLUDE";
+}
+
+export function previewTotals(draft: AnalysisDraft, choices: Record<string, Selection["action"]>): AnalysisTotals {
+  const monthlyAverage = (category: ReviewGroup["category"]) => {
+    const total = draft.reviewGroups.reduce((sum, group) =>
+      group.category === category && (choices[group.groupId] ?? reviewSelection(group)) === "INCLUDE"
+        ? sum + (group.totalKrw ?? 0) : sum, 0);
+    return Math.sign(total) * Math.round(Math.abs(total) / draft.analysisMonths.length);
+  };
+  const monthlyAvgIncomeKrw = monthlyAverage("INCOME");
+  const monthlyAvgFixedExpenseKrw = monthlyAverage("FIXED_EXPENSE");
+  return { analysisMonths: draft.analysisMonths, monthlyAvgIncomeKrw, monthlyAvgFixedExpenseKrw,
+    monthlyAvailableKrw: monthlyAvgIncomeKrw - monthlyAvgFixedExpenseKrw };
+}
+
 type ReviewTransaction = {
   itemId: string;
   transactionDate: string | null;

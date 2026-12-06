@@ -232,7 +232,7 @@
           "currency_code": "KRW",
           "trans_amt": 250000,
           "balance_amt": 13950000,
-          "trans_memo": "그린빌 9월 관리비"
+          "trans_memo": "그린빌 9월 아파트"
         },
         {
           "trans_dtime": "20261004090000",
@@ -252,7 +252,7 @@
           "currency_code": "KRW",
           "trans_amt": 250000,
           "balance_amt": 11900000,
-          "trans_memo": "그린빌 10월 관리비"
+          "trans_memo": "그린빌 10월 아파트"
         },
         {
           "trans_dtime": "20261104090000",
@@ -265,14 +265,24 @@
           "trans_memo": "별빛빌라 11월 월세"
         },
         {
+          "trans_dtime": "20261112141500",
+          "trans_no": "MB-2026-11-SIDE",
+          "trans_type": "03",
+          "trans_class": "계좌이체",
+          "currency_code": "KRW",
+          "trans_amt": 180000,
+          "balance_amt": 10280000,
+          "trans_memo": "다온교육 용역비"
+        },
+        {
           "trans_dtime": "20261125090000",
           "trans_no": "MB-2026-11-036",
           "trans_type": "02",
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 250000,
-          "balance_amt": 9850000,
-          "trans_memo": "그린빌 11월 관리비"
+          "balance_amt": 10030000,
+          "trans_memo": "그린빌 11월 아파트"
         },
         {
           "trans_dtime": "20261204090000",
@@ -281,7 +291,7 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 1800000,
-          "balance_amt": 8050000,
+          "balance_amt": 8230000,
           "trans_memo": "별빛빌라 12월 월세"
         },
         {
@@ -291,7 +301,7 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 250000,
-          "balance_amt": 7800000,
+          "balance_amt": 7980000,
           "trans_memo": "그린빌 12월 관리비"
         },
         {
@@ -301,18 +311,8 @@
           "trans_class": "자동이체",
           "currency_code": "KRW",
           "trans_amt": 1800000,
-          "balance_amt": 6000000,
-          "trans_memo": "별빛빌라 1월 월세"
-        },
-        {
-          "trans_dtime": "20270112141500",
-          "trans_no": "MB-2027-01-SIDE",
-          "trans_type": "03",
-          "trans_class": "계좌이체",
-          "currency_code": "KRW",
-          "trans_amt": 180000,
           "balance_amt": 6180000,
-          "trans_memo": "다온교육 용역비"
+          "trans_memo": "별빛빌라 1월 월세"
         },
         {
           "trans_dtime": "20270125090000",

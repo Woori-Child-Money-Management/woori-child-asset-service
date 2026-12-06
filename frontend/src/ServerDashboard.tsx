@@ -1,13 +1,14 @@
 import { HomeNews } from "./Home";
 import { investmentTypes } from "./investment-policy";
 import { ServerPlanHistory } from "./ServerReviewFlow";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AiBanner, BigNumber, Button, Card, DonutChart, ForecastNotice, Icon, KeyValueRow, Notice, Pill, RatioBar, LegendItem, Tabs, TimelineBars } from "./components";
-import { financeApi, type DashboardChild, type DashboardDetail, type DashboardSummary, type ServerFamily, type GuardianRelationship, type RegisteredChild, type ServerFamilyDetail, type ServerConsent, type InvestmentProfile } from "./be2FinanceApi";
+import { financeApi, previewTotals, type AnalysisDraft, type DashboardChild, type DashboardDetail, type DashboardSummary, type ServerFamily, type GuardianRelationship, type RegisteredChild, type ServerFamilyDetail, type ServerConsent, type InvestmentProfile } from "./be2FinanceApi";
 import { money, type Child } from "./model";
 import type { FlowProps } from "./Registration";
 
-export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back, footer, openReview, pendingChildren }: {
+export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back, footer, openReview, pendingChildren,
+  followUpDraft, onFollowUpDraft, openFollowUp, reviewWaitUntil }: {
   family: ServerFamily;
   pendingChildren: readonly Child[];
   openReview: (eventId: string) => void;
@@ -17,9 +18,17 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   openGoal: (childId?: string) => void;
   openAnalysis: () => void;
   back: () => void;
+  followUpDraft?: AnalysisDraft;
+  onFollowUpDraft: (draft: AnalysisDraft) => void;
+  openFollowUp: () => void;
+  reviewWaitUntil: number;
 }) {
   const api = useMemo(() => financeApi(family.guardianId, family.familyId), [family.guardianId, family.familyId]);
   const [result, setResult] = useState<DashboardSummary | DashboardDetail>();
+  const [startingFollowUp, setStartingFollowUp] = useState(false);
+  const [followUpError, setFollowUpError] = useState("");
+  const followUpKey = useRef<string | null>(null);
+  const [waitingForReview, setWaitingForReview] = useState(() => reviewWaitUntil > Date.now());
   const [issue, setIssue] = useState("");
   const [version, retry] = useState(0);
   const [tab, setTab] = useState<"현황" | "알림" | "AI 코치">("현황");
@@ -64,6 +73,48 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
       });
     return () => controller.abort();
   }, [api, childId, version]);
+
+  useEffect(() => {
+    if (childId || reviewWaitUntil <= Date.now()) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function checkForReview() {
+      try {
+        const updated = await api.dashboard(controller.signal);
+        if (controller.signal.aborted) return;
+        setResult(updated);
+        if (updated.activeReviewEvent) {
+          setWaitingForReview(false);
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      if (Date.now() < reviewWaitUntil) timer = setTimeout(checkForReview, 1500);
+      else setWaitingForReview(false);
+    }
+    timer = setTimeout(checkForReview, 1500);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [api, childId, reviewWaitUntil]);
+
+  async function startFollowUp() {
+    setStartingFollowUp(true);
+    setFollowUpError("");
+    try {
+      const key = followUpKey.current ??= crypto.randomUUID();
+      const draft = await api.startPeriod(key, "FOLLOW_UP");
+      followUpKey.current = null;
+      if ("reasonCode" in draft) {
+        setFollowUpError("재분석할 자료가 부족해요. 금융정보 연결을 확인해 주세요.");
+        return;
+      }
+      onFollowUpDraft(draft);
+    } catch (error: unknown) {
+      setFollowUpError(error instanceof Error ? error.message : "재분석을 시작하지 못했어요.");
+    } finally {
+      setStartingFollowUp(false);
+    }
+  }
 
   if (issue) return <Card><Notice warning>{issue}</Notice>
     <Button onClick={() => { setIssue(""); retry((value) => value + 1); }}>다시 조회하기</Button></Card>;
@@ -135,6 +186,10 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   }
   const featured = result.children.find((child) => child.planId && child.goal);
   const event = result.activeReviewEvent;
+  const showFollowUp = import.meta.env.DEV && Boolean(featured) && homeFamily?.myRole === "OWNER" && !event;
+  const provisionalDecrease = followUpDraft
+    && followUpDraft.reviewGroups.every((group) => group.classification !== "INCLUDED" || group.totalKrw !== null)
+    && previewTotals(followUpDraft, {}).monthlyAvailableKrw < result.financeSummary.monthlyAvailableKrw;
   const familyMembers = homeFamily?.members ?? [];
   const connected = consents?.some((consent) => consent.status === "ACTIVE" && consent.consentType === "MYDATA_CONNECTION");
   const investmentType = investmentTypes.find((type) => type.code === profile?.investmentType);
@@ -196,7 +251,17 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
             title={event.direction === "DECREASE" ? "최근 3개월, 월 가용금액이 줄었어요" : "월 가용금액이 늘었어요"}
             description={featured ? `${featured.displayName}의 월 납입 계획을 살펴볼까요?` : "가계 변화를 확인해 보세요."}
             onClick={() => openReview(event.eventId)} />
-            : <p className="small muted">새 제안이 없어요.</p>}
+            : !followUpDraft && <p className="small muted" role="status">{waitingForReview ? "확정한 가구 재무 분석에서 여윳돈 변화를 확인하고 있어요." : "새 제안이 없어요."}</p>}
+          {showFollowUp && followUpDraft && <Card className="home-card">
+            <strong>{provisionalDecrease ? "자동 집계에서 월 가용금액이 줄었어요" : "3개월 뒤 거래를 확인해 주세요"}</strong>
+            <Button variant="secondary" onClick={openFollowUp}>거래 내역 확인하기</Button>
+          </Card>}
+          {showFollowUp && !followUpDraft && !waitingForReview && reviewWaitUntil === 0 && <>
+            <Button variant="secondary" disabled={startingFollowUp} onClick={() => void startFollowUp()}>
+              {startingFollowUp ? "최근 거래를 불러오는 중…" : "3개월 뒤로 이동"}
+            </Button>
+            {followUpError && <Notice warning>{followUpError}</Notice>}
+          </>}
         </div>
         {featured?.goal && (
           <Card className="home-card">

@@ -5,7 +5,7 @@ import { householdAnalysis, parentFinances } from "./plan-household";
 import { wonAmount } from "./plan-calculations";
 import { analysisConfirmed, confirmAnalysis } from "./household-plans";
 import ServerFinanceAnalysis from "./ServerFinanceAnalysis";
-import type { ConfirmedAnalysis, DashboardSummary, RegisteredChild, ServerFamily } from "./be2FinanceApi";
+import type { AnalysisDraft, ConfirmedAnalysis, DashboardSummary, RegisteredChild, ServerFamily } from "./be2FinanceApi";
 
 /** 가구 재무 분석 요약 (design/11-household-analysis.html). 소득 중 지출·여유 막대와 부부 금융자산을 보여줘요. */
 export function AnalysisSummaryCard({
@@ -84,12 +84,14 @@ export function AnalysisSummaryCard({
 }
 
 /** 03 · 가구 재무 분석 확정 */
-export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, startFresh, onServerContinue, onServerViewPlan }:
+export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, startFresh, onServerContinue, onServerViewPlan, followUpDraft, onFollowUpConfirmed }:
   FlowProps & { serverFamily?: ServerFamily; startFresh?: boolean;
+    followUpDraft?: AnalysisDraft; onFollowUpConfirmed?: () => void;
     onServerContinue?: (result: ConfirmedAnalysis, children: RegisteredChild[], dashboard: DashboardSummary) => void;
     onServerViewPlan?: (childId: string) => void }) {
   if (serverFamily) {
-    return <ServerFinanceAnalysis {...serverFamily} footer={footer} startFresh={startFresh} onContinue={onServerContinue} onViewPlan={onServerViewPlan} renderSummary={(result) => (
+    return <ServerFinanceAnalysis {...serverFamily} footer={footer} startFresh={startFresh} onContinue={onServerContinue} onViewPlan={onServerViewPlan} followUpDraft={followUpDraft}
+      onFollowUpConfirmed={onFollowUpConfirmed} renderSummary={(result) => (
       <AnalysisSummaryCard s={s} badge="" serverMonths={result.analysisMonths}
         data={{ included: [], assets: 0, income: result.monthlyAvgIncomeKrw,
           expenses: result.monthlyAvgFixedExpenseKrw, surplus: result.monthlyAvailableKrw }} />
