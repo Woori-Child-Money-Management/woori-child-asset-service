@@ -16,7 +16,12 @@ public final class AdditionalProductLookupTool {
         }
     }
 
-    public record Candidate(String productId, String productName, String reason) {}
+    public record Candidate(String productId, String productName, String reason,
+                            String optionCode, Long monthlyKrw) {
+        public Candidate(String productId, String productName, String reason) {
+            this(productId, productName, reason, null, null);
+        }
+    }
 
     /** 해당 금액을 납입하고 목표 시점에 사용할 수 있는 후보와 근거를 반환한다. */
     @FunctionalInterface
