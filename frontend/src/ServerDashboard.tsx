@@ -185,8 +185,11 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
     );
   }
   const featured = result.children.find((child) => child.planId && child.goal);
-  const event = result.activeReviewEvent;
-  const showFollowUp = import.meta.env.DEV && Boolean(featured) && homeFamily?.myRole === "OWNER" && !event;
+  const isOwner = homeFamily?.myRole === "OWNER";
+  const event = isOwner ? result.activeReviewEvent : null;
+  // The March rehearsal uses February 2027 as its latest completed month.
+  const followUpConfirmed = result.financeSummary.analysisMonths.some((month) => month >= "2027-02");
+  const showFollowUp = import.meta.env.DEV && isOwner && Boolean(featured) && !event && !followUpConfirmed;
   const provisionalDecrease = followUpDraft
     && followUpDraft.reviewGroups.every((group) => group.classification !== "INCLUDED" || group.totalKrw !== null)
     && previewTotals(followUpDraft, {}).monthlyAvailableKrw < result.financeSummary.monthlyAvailableKrw;
@@ -245,24 +248,26 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
         </div>}
       </section>
       <section className="home-sheet">
-        <div className="home-todos">
-          <h2>새 제안 <b>{event ? 1 : 0}</b></h2>
-          {event ? <AiBanner
-            title={event.direction === "DECREASE" ? "최근 3개월, 월 가용금액이 줄었어요" : "월 가용금액이 늘었어요"}
-            description={featured ? `${featured.displayName}의 월 납입 계획을 살펴볼까요?` : "가계 변화를 확인해 보세요."}
-            onClick={() => openReview(event.eventId)} />
-            : !followUpDraft && <p className="small muted" role="status">{waitingForReview ? "확정한 가구 재무 분석에서 여윳돈 변화를 확인하고 있어요." : "새 제안이 없어요."}</p>}
-          {showFollowUp && followUpDraft && <Card className="home-card">
-            <strong>{provisionalDecrease ? "자동 집계에서 월 가용금액이 줄었어요" : "3개월 뒤 거래를 확인해 주세요"}</strong>
-            <Button variant="secondary" onClick={openFollowUp}>거래 내역 확인하기</Button>
-          </Card>}
-          {showFollowUp && !followUpDraft && !waitingForReview && reviewWaitUntil === 0 && <>
-            <Button variant="secondary" disabled={startingFollowUp} onClick={() => void startFollowUp()}>
-              {startingFollowUp ? "최근 거래를 불러오는 중…" : "3개월 뒤로 이동"}
-            </Button>
-            {followUpError && <Notice warning>{followUpError}</Notice>}
-          </>}
-        </div>
+        {isOwner && (
+          <div className="home-todos">
+            <h2>새 제안 <b>{event ? 1 : 0}</b></h2>
+            {event ? <AiBanner
+              title={event.direction === "DECREASE" ? "최근 3개월, 월 가용금액이 줄었어요" : "월 가용금액이 늘었어요"}
+              description={featured ? `${featured.displayName}의 월 납입 계획을 살펴볼까요?` : "가계 변화를 확인해 보세요."}
+              onClick={() => openReview(event.eventId)} />
+              : !followUpDraft && <p className="small muted" role="status">{waitingForReview ? "확정한 가구 재무 분석에서 여윳돈 변화를 확인하고 있어요." : "새 제안이 없어요."}</p>}
+            {showFollowUp && followUpDraft && <Card className="home-card">
+              <strong>{provisionalDecrease ? "자동 집계에서 월 가용금액이 줄었어요" : "3개월 뒤 거래를 확인해 주세요"}</strong>
+              <Button variant="secondary" onClick={openFollowUp}>거래 내역 확인하기</Button>
+            </Card>}
+            {showFollowUp && !followUpDraft && !waitingForReview && reviewWaitUntil === 0 && <>
+              <Button variant="secondary" disabled={startingFollowUp} onClick={() => void startFollowUp()}>
+                {startingFollowUp ? "최근 거래를 불러오는 중…" : "3개월 뒤로 이동"}
+              </Button>
+              {followUpError && <Notice warning>{followUpError}</Notice>}
+            </>}
+          </div>
+        )}
         {featured?.goal && (
           <Card className="home-card">
             <div className="home-card-head">
@@ -299,7 +304,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
             <KeyValueRow label="월 가용금액" value={money(result.financeSummary.monthlyAvailableKrw)} />
             <KeyValueRow label={`자녀 계획 합계 (${confirmedCount}/${result.children.length}명)`} value={money(result.householdMonthlyContributionKrw)} />
           </div>
-          <Button variant="text" onClick={openAnalysis}>분석 결과 보기 · 다시 확정</Button>
+          {isOwner && <Button variant="text" onClick={openAnalysis}>분석 결과 보기 · 다시 확정</Button>}
         </Card>
         <HomeNews items={news} />
       </section>
@@ -349,7 +354,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
           </Card>
         ))}
         <div id="server-home-tabs" className="home-tabs">
-          <Tabs options={["현황", "알림", "AI 코치"]} value={tab} onChange={setTab} />
+          <Tabs options={isOwner ? ["현황", "알림", "AI 코치"] : ["현황", "알림"]} value={tab} onChange={setTab} />
         </div>
         <Card className="home-card">
           <div className="home-card-head">
