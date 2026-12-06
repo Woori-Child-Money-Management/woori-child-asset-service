@@ -4,11 +4,15 @@ import com.woori.childasset.portfolio.product.api.dto.ProductDetail;
 import com.woori.childasset.portfolio.product.api.dto.ProductPage;
 import com.woori.childasset.portfolio.product.persistence.ProductCatalogRepository;
 import com.woori.childasset.portfolio.product.persistence.entity.*;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -19,12 +23,19 @@ public class ProductQueryService implements ProductCatalogQuery {
     private final ProductCatalogRepository repository;
     private final CatalogSourceMapper source;
     private final ProductResponseMapper responses;
+    private final ProductConditionResolver conditions;
+    private final Environment environment;
+    private final Clock clock;
 
     ProductQueryService(ProductCatalogRepository repository, CatalogSourceMapper source,
-                        ProductResponseMapper responses) {
+                        ProductResponseMapper responses, ProductConditionResolver conditions,
+                        Environment environment, Clock clock) {
         this.repository = repository;
         this.source = source;
         this.responses = responses;
+        this.conditions = conditions;
+        this.environment = environment;
+        this.clock = clock;
     }
 
     public ProductPage list(String assetClass, String paymentMode, boolean active, long page, int size) {
@@ -37,7 +48,46 @@ public class ProductQueryService implements ProductCatalogQuery {
     }
 
     public Optional<ProductDetail> findDetail(UUID productId) {
-        return find(productId, false).map(responses::detail);
+        return find(productId, false).map(product -> responses.detail(product, demoPaymentLimits(product)));
+    }
+
+    private Map<UUID, Map<String, Object>> demoPaymentLimits(ProductSnapshot product) {
+        if (!environment.matchesProfiles("local") || !"ACTIVE".equals(product.status())) {
+            return Map.of();
+        }
+        LocalDate businessDate = LocalDate.now(clock.withZone(ZoneId.of("Asia/Seoul")));
+        Map<UUID, Map<String, Object>> result = new HashMap<>();
+        for (var option : product.options()) {
+            if (!"ACTIVE".equals(option.status())) continue;
+            var resolved = conditions.resolve(product, option, EffectiveProductConditions.Mode.DEMO, businessDate);
+            var monthly = resolved.field("min_monthly_krw");
+            var initial = resolved.field("min_initial_amount");
+            Map<String, Object> limits = new LinkedHashMap<>();
+            if (monthly.value() instanceof Number
+                    || monthly.state() == EffectiveProductConditions.State.NOT_APPLICABLE) {
+                var minimum = monthly;
+                long monthlyAmount = monthly.value() instanceof Number value ? value.longValue() : 0;
+                if (initial.value() instanceof Number value && value.longValue() > monthlyAmount
+                        && (initial.state() == EffectiveProductConditions.State.KNOWN
+                            || initial.state() == EffectiveProductConditions.State.DEMO_ASSUMPTION)) {
+                    minimum = initial;
+                }
+                if (minimum.value() instanceof Number value && value.longValue() > 0) {
+                    limits.put("minMonthlyKrw", value.longValue());
+                    limits.put("minMonthlyAssumed", minimum.state() == EffectiveProductConditions.State.DEMO_ASSUMPTION);
+                }
+            }
+            if (resolved.value("max_monthly_krw") instanceof Number maximum) {
+                limits.put("maxMonthlyKrw", maximum.longValue());
+            }
+            if (resolved.value("max_total_krw") instanceof Number maximum) {
+                limits.put("maxTotalKrw", maximum.longValue());
+            }
+            if (!limits.isEmpty()) {
+                result.put(option.optionId(), Map.copyOf(limits));
+            }
+        }
+        return result;
     }
 
     @Override

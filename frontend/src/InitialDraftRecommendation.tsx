@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AccentTitle, BigNumber, Button, Card, DonutChart, Field, Icon, KeyValueRow, Notice, Pill, ProductRow, Tabs } from "./components";
-import { financeApi, type AppliedInitialPlan, type DraftCandidate, type DraftPreview, type DraftRecommendation, type GoalDraft, type ServerFamily, type InvestmentProfile, type ServerProductDetail } from "./be2FinanceApi";
-import { ProductRequirements } from "./ProductRequirements";
-import { duration, money } from "./model";
+import { financeApi, type AppliedInitialPlan, type DraftCandidate, type DraftCandidateDesign, type DraftPreview, type DraftRecommendation, type GoalDraft, type ServerFamily, type InvestmentProfile, type ServerProductDetail } from "./be2FinanceApi";
+import { duration, money, won } from "./model";
 import { assetClasses, investmentTypes, policies } from "./investment-policy";
 import { PlanActions } from "./PlanControls";
 import { BudgetChart, ForecastChart } from "./DirectCharts";
@@ -10,6 +9,11 @@ import type { FlowProps } from "./Registration";
 import "./server-portfolio.css";
 
 export type ServerPlanStage = "portfolio" | "products" | "approval" | "complete";
+type EditingPlan = DraftCandidateDesign & {
+  editedProductId?: string;
+  rejectedAmountProductId?: string;
+  invalidAmountInputs?: Record<string, string | undefined>;
+};
 
 export default function InitialDraftRecommendation({ draft, family, profile, onPrevious, childName, onConfirmed, onNextChild, stage, setStage, footer, onHome, onBusyChange }: {
   draft: GoalDraft; family: ServerFamily; profile: InvestmentProfile; onPrevious: () => void; childName?: string;
@@ -27,9 +31,9 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
   const request = useRef<{ simulationId: string; key: string } | null>(null);
   const [pending, setPending] = useState(draft.status !== "CONFIRMED");
   const [error, setError] = useState("");
-  const [productGroup, setProductGroup] = useState<ProductGroup>("예·적금");
+  const [productGroup, setProductGroup] = useState<ProductGroup>("통장·적금");
   const [selectedCandidateId, setSelectedCandidateId] = useState<string>();
-  const [editing, setEditing] = useState<DraftCandidate | null>(null);
+  const [editing, setEditing] = useState<EditingPlan | null>(null);
 
   const [attempt, setAttempt] = useState(0);
   const recommendation = useRef<{ attempt: number; result: Promise<DraftRecommendation> } | null>(null);
@@ -76,7 +80,7 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
     window.scrollTo(0, 0);
   }
 
-  async function compare(result: DraftRecommendation, candidate: DraftCandidate, stayOnProducts = false) {
+  async function compare(result: DraftRecommendation, candidate: DraftCandidateDesign, stayOnProducts = false) {
     onBusyChange(true);
     setPending(true);
     setError("");
@@ -134,8 +138,8 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
     </div>;
   }
 
+  const selectedItems = editing?.items.filter((item) => item.selected !== false) ?? [];
   if (stage === "approval" && preview && run && editing) {
-    const selected = editing.items.filter((item) => item.monthlyAmountKrw > 0);
     return <>
       <div className="flow-head">
         <Pill tone="outline">확정 전 · 최종 확인</Pill>
@@ -155,7 +159,7 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
       <div className="flow-subheading"><h2>선택한 상품 구성</h2><Pill tone="white">읽기 전용</Pill></div>
       <Card className="flow-card">
         <div className="product-rows">
-          {selected.map((item) => (
+          {selectedItems.filter((item) => item.monthlyAmountKrw > 0).map((item) => (
             <ProductRow key={`${item.productId}:${item.optionCode}`}
               color={assetInfo(item.assetClass).color} name={productNames[item.productId] ?? item.catalogKey}
               description={`납입기간 ${duration(item.paymentMonths)}`} amount={money(item.monthlyAmountKrw)}
@@ -176,17 +180,38 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
   }
 
   const designing = stage === "products" && editing;
-  const groupedItems = (editing?.items ?? []).map((item, index) => ({
-    item, index, group: groupForAsset(item.assetClass ?? productDetails[item.productId]?.summary.assetClass),
-  }));
+  const allocated = selectedItems.reduce((sum, item) => sum + item.monthlyAmountKrw, 0);
+  const budgetExceeded = run !== null && allocated > run.monthlyBudgetKrw;
+  const budgetItem = selectedItems.find((item) => item.productId === editing?.editedProductId) ?? selectedItems[0];
+  const groupedItems = (editing?.items ?? []).map((item, index) => {
+    const detail = productDetails[item.productId];
+    const asset = item.assetClass ?? detail?.summary.assetClass;
+    const productOption = detail?.summary.options.find((option) => option.optionCode === item.optionCode);
+    const minMonthly = productOption?.demoEffective?.minMonthlyKrw ?? productOption?.minMonthlyKrw ?? 0;
+    const maxMonthly = productOption?.demoEffective?.maxMonthlyKrw ?? productOption?.maxMonthlyKrw ?? Infinity;
+    const maxTotal = productOption?.demoEffective?.maxTotalKrw ?? productOption?.maxTotalKrw;
+    const maxForPeriod = maxTotal == null ? Infinity : Math.floor(maxTotal / item.paymentMonths);
+    const maxAmount = Math.min(maxMonthly, maxForPeriod);
+    const invalidAmountInput = editing?.invalidAmountInputs?.[item.productId];
+    const amountError = invalidAmountInput === undefined
+      ? amountLimitMessage(item.monthlyAmountKrw, Math.max(1, minMonthly), maxMonthly, maxForPeriod)
+      : invalidAmountMessage(invalidAmountInput);
+    return { item, index, detail, asset, group: groupForAsset(asset), productOption, minMonthly, maxMonthly, maxAmount, amountError, invalidAmountInput };
+  });
+  const hasAmountErrors = groupedItems.some(({ item, amountError }) => item.selected !== false && amountError !== null);
+  const cannotCalculate = pending || selectedItems.length === 0 || hasAmountErrors || budgetExceeded;
   const productGroups: ProductGroup[] = groupedItems.some(({ group }) => group === "기타")
-    ? ["예·적금", "보험", "펀드", "기타"] : ["예·적금", "보험", "펀드"];
+    ? ["통장·적금", "보험", "펀드", "기타"] : ["통장·적금", "보험", "펀드"];
   const visibleItems = groupedItems.filter(({ group }) => group === productGroup);
   const candidate = run?.topPortfolios.find((item) => item.candidateId === selectedCandidateId)
     ?? run?.topPortfolios[0];
   const matchesRecommendation = !!editing && candidate?.candidateId === editing.candidateId
-    && editing.items.every((item, index) => item.monthlyAmountKrw === candidate.items[index]?.monthlyAmountKrw);
-  const expected = preview ? preview.expectedAmountKrw : matchesRecommendation ? candidate.expectedAmountKrw : null;
+    && editing.items.every((item, index) => {
+      const original = candidate.items[index];
+      return item.selected !== false && item.monthlyAmountKrw === original?.monthlyAmountKrw
+        && item.optionCode === original.optionCode && item.paymentMonths === original.paymentMonths;
+    });
+  const expected = preview ? preview.expectedAmountKrw : matchesRecommendation && !hasAmountErrors ? candidate.expectedAmountKrw : null;
   const reasons = candidate?.recommendationReasons;
   const reasonLabels = reasons
     ? [...reasons.allocationReasonCodes, ...reasons.productReasonCodes, ...reasons.rankingReasonCodes]
@@ -226,7 +251,7 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
             <ol className="recommend-steps">{reasonLabels.map((reason) => <li key={reason}>{reason}</li>)}</ol>
           </Card>}
           <PlanActions previous={onPrevious} disabled={pending || !candidate.canApply}
-            next={() => { setEditing(candidate); setProductGroup("예·적금"); setPreview(null); showStage("products"); }}
+            next={() => { setEditing(candidate); setProductGroup("통장·적금"); setPreview(null); showStage("products"); }}
             label="이 추천으로 상품 고르기" />
         </>}
         {!candidate && !pending && <div className="server-portfolio-links">
@@ -235,65 +260,101 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
         </div>}
       </>}
       {run && designing && editing && <>
-        {editing.items.every((item) => item.assetClass) ? <BudgetChart splitDeposits budget={run.monthlyBudgetKrw} amounts={{
-          예금: editing.items.filter((item) => item.assetClass === "CASH").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
-          적금: editing.items.filter((item) => item.assetClass === "SAVINGS").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
-          보험: editing.items.filter((item) => item.assetClass === "INSURANCE").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
-          펀드: editing.items.filter((item) => item.assetClass === "BOND_FUND" || item.assetClass === "EQUITY_FUND").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
+        {selectedItems.every((item) => item.assetClass) ? <BudgetChart splitDeposits budget={run.monthlyBudgetKrw} amounts={{
+          예금: selectedItems.filter((item) => item.assetClass === "CASH").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
+          적금: selectedItems.filter((item) => item.assetClass === "SAVINGS").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
+          보험: selectedItems.filter((item) => item.assetClass === "INSURANCE").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
+          펀드: selectedItems.filter((item) => item.assetClass === "BOND_FUND" || item.assetClass === "EQUITY_FUND").reduce((sum, item) => sum + item.monthlyAmountKrw, 0),
         }} /> : <Card className="direct-allocation">
           <h2>월 납입 예산 배분</h2>
-          <DonutChart size={170} thickness={22} label="월 납입액 배분" parts={compositionParts(editing.items)}>
-            <small>배분 합계</small><strong>{money(editing.items.reduce((sum, item) => sum + item.monthlyAmountKrw, 0))}</strong>
+          <DonutChart size={170} thickness={22} label="월 납입액 배분" parts={compositionParts(selectedItems)}>
+            <small>배분 합계</small><strong>{money(selectedItems.reduce((sum, item) => sum + item.monthlyAmountKrw, 0))}</strong>
           </DonutChart>
           <Notice>상품군이 확인되지 않은 상품이 있어 상품별 납입액으로 표시해요.</Notice>
         </Card>}
         <div className="section-heading"><h2>상품 선택·납입 조건</h2><span>추천 {editing.rank}안</span></div>
         <Tabs options={productGroups} value={productGroup} onChange={setProductGroup} />
         {visibleItems.length === 0 && <Notice>이 추천안에 포함된 {productGroup} 상품이 없어요.</Notice>}
-        {visibleItems.map(({ item, index, group }) => {
+        {visibleItems.map(({ item, index, detail, asset, group, productOption, minMonthly, maxMonthly, maxAmount, amountError, invalidAmountInput }) => {
+          const selected = item.selected !== false;
           const original = candidate?.items[index];
-          const forecast = preview
+          const forecast = !selected || invalidAmountInput !== undefined ? undefined : preview
             ? preview.items?.find((row) => row.productId === item.productId && row.optionCode === item.optionCode
                 && row.monthlyAmountKrw === item.monthlyAmountKrw && row.paymentMonths === item.paymentMonths)
             : original?.productId === item.productId && original.optionCode === item.optionCode
               && original.monthlyAmountKrw === item.monthlyAmountKrw && original.paymentMonths === item.paymentMonths ? original : undefined;
           const insurance = group === "보험";
-          const detail = productDetails[item.productId];
-          const asset = item.assetClass ?? detail?.summary.assetClass;
-          const productOption = detail?.summary.options.find((option) => option.optionCode === item.optionCode);
+          const fund = group === "펀드";
+          const serverAmountError = preview?.violations.find((violation) =>
+            violation.code === "AMOUNT_OUT_OF_RANGE" && violation.productId === item.productId)?.message;
+          const budgetError = budgetExceeded && item === budgetItem
+            ? `다른 상품 납입액을 유지하면 이 상품에는 월 ${limitMoney(Math.max(0, run.monthlyBudgetKrw - (allocated - item.monthlyAmountKrw)))}까지 배정할 수 있어요.`
+            : null;
+          const minimumLabel = minMonthly > 0
+            ? `${productOption?.demoEffective?.minMonthlyAssumed ? "시연 적용" : "상품"} 월 최소 ${limitMoney(minMonthly)}`
+            : null;
+          const maximumLabel = Number.isFinite(maxAmount)
+            ? `상품 월 최대 ${limitMoney(maxAmount)}${maxAmount < maxMonthly ? " (선택한 납입기간 기준)" : ""}`
+            : null;
+          const limitLabel = insurance ? "" : [minimumLabel, maximumLabel].filter(Boolean).join(" · ");
+          const amountHintId = `plan-amount-${item.productId}`;
           const canSetMonths = asset === "CASH" || asset === "BOND_FUND" || asset === "EQUITY_FUND";
           const savingsOptions = asset === "SAVINGS" ? detail?.summary.options.filter((option) =>
             option.active && option.termMonths != null && option.termMonths <= draft.goal.durationMonths) ?? [] : [];
-          const changePeriod = (paymentMonths: number, optionCode = item.optionCode) => {
-            setEditing({ ...editing, items: editing.items.map((row, i) => i === index
-              ? { ...row, paymentMonths, optionCode } : row) });
+          const updateItem = (changes: Partial<Pick<typeof item, "selected" | "monthlyAmountKrw" | "paymentMonths" | "optionCode">>) => {
+            setEditing({ ...editing, editedProductId: item.productId, rejectedAmountProductId: undefined,
+              invalidAmountInputs: changes.monthlyAmountKrw === undefined ? editing.invalidAmountInputs
+                : { ...editing.invalidAmountInputs, [item.productId]: undefined },
+              items: editing.items.map((row, i) => i === index ? { ...row, ...changes } : row) });
             setPreview(null);
           };
-          return <Card className="direct-editable-product selected" key={item.productId}>
+          return <Card className={selected ? "direct-editable-product selected" : "direct-editable-product"} key={item.productId}>
             <div className="row"><span className="badge">시연용 상품 · {assetInfo(item.assetClass ?? detail?.summary.assetClass).label}</span><label className="direct-product-check push">
-              <input type="checkbox" checked disabled aria-label={`${productNames[item.productId] ?? item.catalogKey} 선택`} />
+              <input type="checkbox" checked={selected} disabled={pending}
+                onChange={(event) => updateItem({ selected: event.target.checked })}
+                aria-label={`${productNames[item.productId] ?? item.catalogKey} 선택`} />
               <span>선택</span>
             </label></div>
             <h2>{productNames[item.productId] ?? item.catalogKey}</h2>
             <Field label="상품별 월 납입액" aria-label={`${productNames[item.productId] ?? item.catalogKey} 월 납입액`} suffix="원"
-              type="number" min="0" step="1" inputMode="numeric" disabled={pending} readOnly={insurance} value={item.monthlyAmountKrw} onChange={(event) => {
-              const value = event.target.valueAsNumber;
-              setEditing({ ...editing, items: editing.items.map((row, i) => i === index
-                ? { ...row, monthlyAmountKrw: Number.isSafeInteger(value) && value >= 0 ? value : 0 } : row) });
-              setPreview(null);
+              aria-describedby={amountHintId} aria-invalid={selected && Boolean(amountError || serverAmountError || budgetError)}
+              type="number" min="0" max={Number.isFinite(maxAmount) ? maxAmount : undefined} step="1" inputMode="numeric"
+              disabled={pending || !selected} readOnly={insurance} value={invalidAmountInput ?? item.monthlyAmountKrw} onChange={(event) => {
+                const raw = event.target.value;
+                const value = event.target.valueAsNumber;
+                const integerInput = /^(0|[1-9][0-9]*)$/.test(raw);
+                if (integerInput && value > maxAmount) {
+                  setEditing({ ...editing, rejectedAmountProductId: item.productId });
+                  return;
+                }
+                if (!integerInput || !Number.isSafeInteger(value)) {
+                  setEditing({ ...editing, rejectedAmountProductId: undefined,
+                    invalidAmountInputs: { ...editing.invalidAmountInputs, [item.productId]: raw } });
+                  setPreview(null);
+                  return;
+                }
+                updateItem({ monthlyAmountKrw: value });
             }} />
+            <div id={amountHintId} aria-live="polite" hidden={!limitLabel && editing.rejectedAmountProductId !== item.productId
+              && !(selected && (amountError || serverAmountError)) && !budgetError}>
+              {limitLabel && <p className="small muted">{limitLabel}</p>}
+              {editing.rejectedAmountProductId === item.productId && <Notice warning>한도를 넘는 금액은 입력할 수 없어요.</Notice>}
+              {selected && (amountError || serverAmountError) && <Notice warning>{amountError ?? serverAmountError}</Notice>}
+              {budgetError && <Notice warning>{budgetError}</Notice>}
+            </div>
             {canSetMonths ? (
               <label className="direct-select-label">납입기간
-                <select value={item.paymentMonths} disabled={pending} onChange={(event) => changePeriod(Number(event.target.value))}>
+                <select value={item.paymentMonths} disabled={pending || !selected}
+                  onChange={(event) => updateItem({ paymentMonths: Number(event.target.value) })}>
                   {Array.from({ length: draft.goal.durationMonths }, (_, index) => index + 1).map((months) =>
                     <option key={months} value={months}>{months}개월</option>)}
                 </select>
               </label>
             ) : savingsOptions.length > 1 ? (
               <label className="direct-select-label">가입·납입기간
-                <select value={item.optionCode} disabled={pending} onChange={(event) => {
+                <select value={item.optionCode} disabled={pending || !selected} onChange={(event) => {
                   const option = savingsOptions.find((entry) => entry.optionCode === event.target.value);
-                  if (option?.termMonths) changePeriod(option.termMonths, option.optionCode);
+                  if (option?.termMonths) updateItem({ paymentMonths: option.termMonths, optionCode: option.optionCode });
                 }}>
                   {savingsOptions.map((option) => <option key={option.optionCode} value={option.optionCode}>
                     {option.termMonths}개월
@@ -312,20 +373,29 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
                 <strong>목표시점 예상 {insurance ? "환급금" : "수령액"}</strong>
                 <b className="push">{forecast?.expectedReceiptKrw == null ? "—" : money(forecast.expectedReceiptKrw)}</b>
               </div>
-              <small>{item.monthlyAmountKrw === 0 ? "합계 미반영"
+              <small>{!selected || item.monthlyAmountKrw === 0 ? "합계 미반영"
                 : forecast?.expectedReceiptKrw != null ? "합계 반영"
                 : preview ? "계산 결과를 확인해 주세요."
                 : "계획 한눈에 보기에서 계산해요."}</small>
             </div>
             <details className="scope-details direct-product-details">
               <summary>상품 상세보기·계산 가정</summary>
-              {detail ? <ProductRequirements detail={detail} optionCode={item.optionCode} />
-                : <p>현재 상품 상세를 조회할 수 없어요.</p>}
+              {limitLabel && <p><strong>{limitLabel}</strong></p>}
+              {!forecast && <p>{selected ? "예상 금액을 다시 계산하면 납입 원금과 계산 기준을 확인할 수 있어요."
+                : "선택한 상품만 예상 금액을 계산해요."}</p>}
               {forecast?.principalKrw != null && (
                 <p><strong>{insurance ? "목표일까지 납입 보험료" : "목표일까지 납입 원금"}</strong> {money(forecast.principalKrw)}</p>
               )}
-              {forecast?.receiptDate && <p><strong>수령 가능일</strong> {forecast.receiptDate}</p>}
-              <p>예상 금액은 시연용 계산 결과예요. {insurance && "해지 시점과 상품 조건에 따라 환급금이 달라질 수 있어요."}</p>
+              {!fund && forecast?.receiptDate && (
+                <p><strong>{insurance ? "환급금 수령 가능일" : "수령 가능일"}</strong> {forecast.receiptDate}</p>
+              )}
+              {fund && <p>
+                {forecast?.scenarios?.pessimistic != null && <>
+                  <strong>비관 시나리오 예상 수령액</strong> {money(forecast.scenarios.pessimistic)}<br />
+                </>}
+                수익률에 따라 원금 손실이 발생할 수 있어요.
+              </p>}
+              {insurance && <p>해지 시점에 따라 환급금이 달라질 수 있어요.</p>}
             </details>
           </Card>;
         })}
@@ -334,11 +404,13 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
           : <section className="direct-forecast">
               <div className="section-heading"><h2>목표 시점 예상 수령액</h2></div>
               <Card>
-                <p>{preview ? "상품별 납입 조건을 확인해 주세요." : "현재 납입액으로 예상 수령액을 다시 계산할 수 있어요."}</p>
+                <p>{selectedItems.length === 0 ? "상품을 하나 이상 선택해 주세요."
+                  : hasAmountErrors || budgetExceeded ? "납입액 안내를 확인하고 금액을 조정해 주세요."
+                  : preview ? "상품별 납입 조건을 확인해 주세요." : "현재 납입액으로 예상 수령액을 다시 계산할 수 있어요."}</p>
                 {preview?.violations.map((violation, index) => (
                   <Notice warning key={`${violation.code}:${index}`}>{violation.message || violation.code}</Notice>
                 ))}
-                {!preview && <Button variant="secondary" disabled={pending}
+                {!preview && <Button variant="secondary" disabled={cannotCalculate}
                   onClick={() => void compare(run, editing, true)}>예상 수령액 다시 계산</Button>}
               </Card>
             </section>}
@@ -346,15 +418,33 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
           <summary>금리·세금·만기 계산 가정</summary>
           <p>새로 납입할 금액을 기준으로 계산해요. 기존 자녀 자금과 가구의 전체 금융자산은 합산하지 않아요.</p>
           <p>상품별 납입기간과 목표일을 기준으로 계산해요. 상품 금리, 세금·수수료, 만기·환급 조건은 서버의 상품별 계산 기준을 적용해요.</p>
-          <p>상품별 납입 조건과 수령 가능일은 각 상품의 상세보기에서 확인할 수 있어요.</p>
         </details>
-        <PlanActions previous={() => { if (!pending) showStage("portfolio"); }} disabled={pending}
+        <PlanActions previous={() => { if (!pending) showStage("portfolio"); }} disabled={cannotCalculate}
           next={() => void compare(run, editing)}
           label={pending ? "계획 확인 중…" : "계획 한눈에 보기"} />
       </>}
       <p className="flow-note is-left">시연용 상품과 설문 결과로 구성한 계획이에요. 실제 상품 가입이나 거래는 이루어지지 않아요.</p>
     </div>
   );
+}
+
+function limitMoney(amount: number) {
+  return amount % 100 === 0 ? money(amount) : won(amount);
+}
+
+function invalidAmountMessage(input: string) {
+  if (input === "") return "월 납입액을 입력해 주세요.";
+  if (input.startsWith("-")) return "월 납입액에는 음수를 입력할 수 없어요.";
+  if (/^0[0-9]/.test(input)) return "올바른 납입액을 입력해 주세요. 금액 앞에는 0을 붙일 수 없어요.";
+  return "올바른 납입액을 원 단위 정수로 입력해 주세요.";
+}
+
+function amountLimitMessage(amount: number, minimum: number, monthlyLimit: number, periodLimit: number) {
+  if (amount > monthlyLimit) return `이 상품은 월 ${limitMoney(monthlyLimit)}까지 납입할 수 있어요.`;
+  if (amount > periodLimit) return `선택한 납입기간에는 월 ${limitMoney(periodLimit)}까지 납입할 수 있어요.`;
+  if (amount === 0 && minimum === 1) return "선택한 상품의 납입액을 1원 이상 입력해 주세요.";
+  if (amount < minimum) return `이 상품은 월 ${limitMoney(minimum)} 이상 납입해야 해요.`;
+  return null;
 }
 
 const recommendationReasonLabels: Record<string, string> = {
@@ -366,13 +456,13 @@ const recommendationReasonLabels: Record<string, string> = {
 
 const recommendationLabel = (candidate: DraftCandidate) => `추천 ${candidate.rank}안`;
 
-type ProductGroup = "예·적금" | "보험" | "펀드" | "기타";
+type ProductGroup = "통장·적금" | "보험" | "펀드" | "기타";
 
 function groupForAsset(asset: DraftCandidate["items"][number]["assetClass"]): ProductGroup {
   switch (asset) {
     case "CASH":
     case "SAVINGS":
-      return "예·적금";
+      return "통장·적금";
     case "INSURANCE":
       return "보험";
     case "BOND_FUND":

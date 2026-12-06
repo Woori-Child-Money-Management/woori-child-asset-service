@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 @Component
@@ -39,6 +40,10 @@ class ProductResponseMapper {
     }
 
     ProductSummary summary(ProductSnapshot product) {
+        return summary(product, Map.of());
+    }
+
+    private ProductSummary summary(ProductSnapshot product, Map<UUID, Map<String, Object>> demoEffective) {
         String saleStatus = product.saleAvailable() == null ? "UNKNOWN"
                 : product.saleAvailable() ? "AVAILABLE" : "UNAVAILABLE";
         List<String> warnings = new ArrayList<>();
@@ -63,11 +68,12 @@ class ProductResponseMapper {
         return new ProductSummary(product.productId(), product.providerName() + ":" + product.productCode(),
                 product.productCode(), product.productName(), product.providerName(), product.assetClass(),
                 "ACTIVE".equals(product.status()), saleStatus, (Long) risk, product.termsAsOf(), product.catalogVersion(),
-                product.options().stream().map(this::option).toList(), List.copyOf(warnings),
+                product.options().stream().map(option -> option(option, demoEffective.get(option.optionId()))).toList(),
+                List.copyOf(warnings),
                 product.sourceVerified(), false);
     }
 
-    ProductDetail detail(ProductSnapshot product) {
+    ProductDetail detail(ProductSnapshot product, Map<UUID, Map<String, Object>> demoEffective) {
         Map<String, Object> terms = new LinkedHashMap<>(product.terms());
         INTERNAL_FUND_FIELDS.forEach(terms::remove);
         terms.put("eligibilityRule", product.eligibilityRule());
@@ -91,11 +97,11 @@ class ProductResponseMapper {
         publicAttributes.put("sourceUrl", provenance(product.sourceAttributes(), "sourceUrl", product.sourceUrl()));
 
         Map<String, Object> publicTerms = Collections.unmodifiableMap(terms);
-        return new ProductDetail(summary(product), publicTerms, provenance, Map.of(), product.sourceUrl(),
+        return new ProductDetail(summary(product, demoEffective), publicTerms, provenance, Map.of(), product.sourceUrl(),
                 publicAttributes, statuses, publicTerms, product.sourceVerified());
     }
 
-    private ProductOption option(ProductSnapshot.Option option) {
+    private ProductOption option(ProductSnapshot.Option option, Map<String, Object> demoEffective) {
         Map<String, Object> rules = new LinkedHashMap<>(option.rules());
         rules.replaceAll((key, value) -> displayValue(value));
         rules.computeIfPresent("preferredRateCondition", (key, value) -> conditionText(value));
@@ -111,7 +117,7 @@ class ProductResponseMapper {
         option.rules().forEach((key, value) -> addOptionMetadata(metadata, option, "rules." + key, value));
 
         return new ProductOption(option.optionCode(), option.paymentType(), option.termMonths(), option.minMonthlyKrw(),
-                option.maxMonthlyKrw(), option.maxTotalKrw(), option.baseAnnualRate(), rules, metadata, null,
+                option.maxMonthlyKrw(), option.maxTotalKrw(), option.baseAnnualRate(), rules, metadata, demoEffective,
                 "ACTIVE".equals(option.status()), option.paymentTermMonths());
     }
 

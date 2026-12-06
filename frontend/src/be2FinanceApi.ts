@@ -77,6 +77,7 @@ export type ServerProductOption = {
   termMonths: number | null;
   paymentTermMonths: number | null;
   minMonthlyKrw: number | null;
+  demoEffective?: { minMonthlyKrw?: number; minMonthlyAssumed?: boolean; maxMonthlyKrw?: number; maxTotalKrw?: number } | null;
   maxMonthlyKrw: number | null;
   maxTotalKrw: number | null;
   baseAnnualRate: number | null;
@@ -114,6 +115,7 @@ export type DraftForecastItem = {
   principalKrw?: number;
   expectedReceiptKrw?: number;
   receiptDate?: string;
+  scenarios?: { pessimistic: number };
 };
 
 export type DraftCandidate = {
@@ -128,6 +130,9 @@ export type DraftCandidate = {
   };
   items: DraftForecastItem[];
 };
+export type DraftCandidateDesign = Pick<DraftCandidate, "candidateId" | "rank"> & {
+  items: (DraftForecastItem & { selected?: boolean })[];
+};
 export type DraftRecommendation = {
   runId: string;
   monthlyBudgetKrw: number;
@@ -140,7 +145,7 @@ export type DraftPreview = {
   items?: DraftForecastItem[];
   expectedAmountKrw: number | null;
   shortfallKrw: number | null;
-  violations: { code: string; message: string }[];
+  violations: { code: string; message: string; productId?: string | null }[];
   warnings: string[];
   expiresAt: string;
 };
@@ -255,7 +260,7 @@ export function financeApi(guardianId: string, familyId: string) {
     recommendDraft: (draft: GoalDraft) => request<DraftRecommendation>(
       `${familyPath}/initial-plans/${encodeURIComponent(draft.compositionRef)}/recommendations`,
       { body: { expectedDraftVersion: draft.draftVersion } }),
-    previewDraft: (draft: GoalDraft, run: DraftRecommendation, candidate: DraftCandidate) => request<DraftPreview>(
+    previewDraft: (draft: GoalDraft, run: DraftRecommendation, candidate: DraftCandidateDesign) => request<DraftPreview>(
       `${familyPath}/initial-plans/${encodeURIComponent(draft.compositionRef)}/simulations`, {
         body: {
           expectedDraftVersion: draft.draftVersion,
@@ -263,8 +268,8 @@ export function financeApi(guardianId: string, familyId: string) {
             runId: run.runId,
             sourceCandidateId: candidate.candidateId,
             monthlyBudgetKrw: run.monthlyBudgetKrw,
-            items: candidate.items.map(({ productId, optionCode, monthlyAmountKrw, paymentMonths }) =>
-              ({ productId, optionCode, monthlyAmountKrw, paymentMonths })),
+            items: candidate.items.map(({ productId, optionCode, monthlyAmountKrw, paymentMonths, selected = true }) =>
+              ({ productId, optionCode, monthlyAmountKrw, paymentMonths, selected })),
           },
         },
       }),
