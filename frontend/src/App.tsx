@@ -770,7 +770,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           <ServerProductCatalog family={serverFamily} />}
         {(surveyScreens as readonly Screen[]).includes(screen) && <SurveyFlow {...props}
           onResultContinue={serverFamily ? () => void saveServerSurvey() : undefined}
-          savingResult={serverFamily ? serverSaving : undefined} />}
+          savingResult={serverFamily ? serverSaving : undefined} respondent={serverFamily ? "내" : undefined} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily}
           followUpDraft={openingFollowUp ? followUpDraft : undefined}
           onFollowUpConfirmed={() => {

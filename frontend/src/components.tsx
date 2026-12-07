@@ -709,14 +709,16 @@ export function SignupProgress({
   step,
   label,
   total = 4,
+  name = "가족 등록",
 }: {
   step: number;
   label: string;
   total?: number;
+  name?: string;
 }) {
   return (
     <div className="signup-progress">
-      <div className="signup-progress-bars" role="img" aria-label={`가족 등록 ${total}단계 중 ${step}단계`}>
+      <div className="signup-progress-bars" role="img" aria-label={`${name} ${total}단계 중 ${step}단계`}>
         {Array.from({ length: total }, (_, i) => (
           <span key={i} className={i < step ? "done" : ""} />
         ))}
