@@ -8,7 +8,7 @@
 ) > .app-bottom-note { display: none; }
 :root :is(.screen-start, .screen-child-count) > .signup-title,
 :root .screen-invite > .signup-title,
-:root .screen-connect > .connect-title,
+:root .screen-connect > :is(.connect-title, .signup-title),
 :root .screen-household-analysis > .analysis-title,
 :root .screen-goal > .goal-title,
 :root :is(.screen-survey-intro, .screen-survey) .survey-title { font-weight: 700; }
