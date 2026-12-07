@@ -147,7 +147,8 @@ class LocalFollowUpDemoTest {
         when(followUp.run(actor, family, request)).thenReturn(new LocalFollowUpDemo.Result(
                 LocalFollowUpDemo.Status.COMPLETED, draftId, months, eventId, null));
         var existing = new LocalAnalysisPeriodController(mock(FinanceAnalysisController.class), period,
-                Instant.parse("2026-12-04T01:00:00Z"), Instant.parse("2027-03-04T01:00:00Z"));
+                Clock.fixed(Instant.parse("2026-12-04T01:00:00Z"), ZoneOffset.UTC),
+                Instant.parse("2027-03-04T01:00:00Z"));
         var mvc = MockMvcBuilders.standaloneSetup(existing, new LocalFollowUpDemoController(followUp)).build();
         String path = "/api/v1/families/" + family + "/demo-finance-analyses";
 
