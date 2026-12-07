@@ -4195,3 +4195,336 @@
 :root .app-shell .asset-list li.is-empty span:last-child {
   background: transparent;
 }
+
+/* R04-W 동의 대기 · R05 분석 결과 · R06 내역 검토 · R07 확정 (서버 연동 가구 재무 분석) */
+:root .app-shell .consent-wait-list {
+  margin: 28px 0 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+}
+:root .app-shell .consent-wait-list li {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+}
+:root .app-shell .consent-wait-list li + li {
+  border-top: 1px solid var(--color-gray-bg);
+}
+:root .app-shell .consent-wait-mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--color-line);
+  border-radius: 50%;
+  color: var(--color-on-primary);
+}
+:root .app-shell .consent-wait-list li.is-done .consent-wait-mark {
+  border: 0;
+  background: var(--color-primary);
+}
+:root .app-shell .consent-wait-list li > span:nth-child(2) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+:root .app-shell .consent-wait-list strong {
+  font-size: var(--text-body);
+}
+:root .app-shell .consent-wait-list small {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .consent-wait-list b {
+  color: var(--color-warning);
+  font-size: 14px;
+}
+:root .app-shell .consent-wait-list li.is-done b {
+  color: var(--color-primary);
+}
+:root .app-shell .screen-household-analysis :is(.analysis-title, .signup-title) {
+  font-weight: 700;
+}
+:root .app-shell .analysis-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 10px 4px 0;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+:root .app-shell .analysis-hero span {
+  font-size: var(--text-hero);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+:root .app-shell .analysis-hero small {
+  font-size: 18px;
+  font-weight: 400;
+}
+:root .app-shell .analysis-hero b {
+  align-self: center;
+  margin-left: 4px;
+  padding: 4px 14px;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  font-size: var(--text-body);
+}
+:root .app-shell .server-summary-card {
+  margin-top: 36px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+:root .app-shell .server-summary-income {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+:root .app-shell .server-summary-income span {
+  color: var(--color-muted);
+  font-size: 15px;
+}
+:root .app-shell .server-summary-income strong {
+  font-size: 22px;
+}
+:root .app-shell .server-summary-bar {
+  display: flex;
+  gap: 3px;
+  height: 16px;
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: var(--radius-button);
+}
+:root .app-shell .server-summary-bar span {
+  flex-basis: 0;
+  background: var(--color-bar-muted);
+}
+:root .app-shell .server-summary-bar span + span {
+  background: var(--color-primary);
+}
+:root .app-shell .server-summary-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+:root .app-shell .server-summary-legend div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .app-shell .server-summary-legend div.is-available {
+  align-items: flex-end;
+}
+:root .app-shell .server-summary-legend span,
+:root .app-shell .server-summary-legend small {
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+:root .app-shell .server-summary-legend b {
+  font-size: 15px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+:root .app-shell .server-summary-legend .is-available b {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+:root .app-shell .server-summary-basis {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-gray-bg);
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .server-summary-basis summary {
+  display: flex;
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
+}
+:root .app-shell .server-summary-basis summary::-webkit-details-marker { display: none; }
+:root .app-shell .server-summary-basis summary::after {
+  content: "+";
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+:root .app-shell .server-summary-basis[open] summary::after {
+  content: "−";
+}
+:root .app-shell .server-summary-basis p {
+  margin: 10px 0 0;
+  line-height: 1.5;
+}
+:root .app-shell .analysis-pending {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: 14px;
+  line-height: 1.5;
+}
+:root .app-shell .analysis-pending > span:first-child {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--color-warning);
+}
+:root .app-shell:has(.server-review-stage),
+:root .app-shell:has(.server-review-stage) :is(.screen-household-analysis, .bottom-bar, .signup-footer, .signup-top, header) {
+  background: var(--color-sky);
+}
+:root .app-shell .review-ask-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 24px 4px 0;
+}
+:root .app-shell .review-ask-head strong {
+  font-size: var(--text-body);
+}
+:root .app-shell .review-ask-head strong[role="status"] {
+  color: var(--color-primary);
+  font-size: 14px;
+}
+:root .app-shell .review-ask-head strong.is-left {
+  color: var(--color-warning);
+}
+:root .app-shell .review-ask {
+  margin-top: 12px;
+  padding: 18px 20px;
+  border-radius: var(--radius-box);
+  background: var(--color-surface);
+}
+:root .app-shell .review-ask-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:root .app-shell .review-ask-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .review-ask-top > span:nth-child(2) {
+  flex: 1;
+}
+:root .app-shell .review-ask-top > span strong,
+:root .app-shell .review-ask-top > span small {
+  display: block;
+}
+:root .app-shell .review-ask-top > span small {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .review-ask-top > strong {
+  font-size: var(--text-section);
+}
+:root .app-shell .review-ask-q {
+  margin: 12px 0 0;
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .app-shell .review-ask-sub {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .review-ask-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+:root .app-shell .review-ask-actions button {
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .app-shell .review-ask-actions button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .app-shell .review-auto {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border-radius: var(--radius-box);
+  background: rgb(255 255 255 / 0.6);
+}
+:root .app-shell .review-auto.is-confirmed {
+  margin-top: 16px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+:root .app-shell .review-auto summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+:root .app-shell .review-auto summary::-webkit-details-marker { display: none; }
+:root .app-shell .review-auto summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 4px;
+  border-right: 1.8px solid var(--color-muted);
+  border-bottom: 1.8px solid var(--color-muted);
+  transform: rotate(45deg);
+}
+:root .app-shell .review-auto[open] summary::after {
+  margin-bottom: -4px;
+  transform: rotate(225deg);
+}
+:root .app-shell .review-auto summary > span {
+  flex: 1;
+}
+:root .app-shell .review-auto summary strong,
+:root .app-shell .review-auto summary small {
+  display: block;
+}
+:root .app-shell .review-auto summary strong {
+  font-size: 15px;
+}
+:root .app-shell .review-auto summary small {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .review-auto ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+:root .app-shell .review-auto li {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 14px;
+}
