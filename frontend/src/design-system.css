@@ -5407,3 +5407,419 @@
 @media (prefers-reduced-motion: reduce) {
   :root .walking-track * { animation: none !important; }
 }
+
+/* ───────── 홈 시안 A (서버 홈 · 2026-12) ───────── */
+:root .home-a-hero {
+  padding-top: 16px;
+  padding-bottom: 56px;
+  gap: 20px;
+}
+:root .app-shell .home-a-hero .home-bell {
+  border: 0;
+}
+:root .app-shell h1.home-a-title {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.35;
+  font-weight: 400;
+  color: var(--color-on-primary);
+}
+:root .app-shell .home-a-title b {
+  font-weight: 700;
+}
+:root .home-a-figure {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+:root .app-shell .home-a-percent {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-on-primary);
+}
+:root .home-a-percent span {
+  font-size: 20px;
+}
+:root .app-shell .home-a-goal {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: right;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-on-primary) 90%, transparent);
+}
+:root .home-a-hero .walking-track {
+  margin-top: -8px;
+}
+:root .home-a-forecast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--color-on-primary) 14%, transparent);
+}
+:root .home-a-forecast svg {
+  flex: none;
+}
+:root .app-shell .home-a-forecast p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-on-primary);
+}
+:root .home-a-sheet {
+  margin-top: -28px;
+  padding: 24px 16px 32px;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--color-gray-bg);
+  gap: 14px;
+}
+:root .home-a-todos-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+:root .app-shell .home-a-todos-head h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .home-a-todos-head h2 span {
+  color: var(--color-primary);
+}
+:root .home-a-todos-head > span {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .app-shell .home-a-todo {
+  width: 100%;
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: left;
+}
+:root .app-shell .home-a-todo.is-ai {
+  background: var(--color-sky);
+}
+:root .home-a-todo-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+:root .home-a-todo.is-ai .home-a-todo-icon {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .home-a-todo-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+:root .home-a-todo-text strong {
+  font-size: 15px;
+}
+:root .home-a-todo-text small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .home-a-todo > svg:last-child {
+  flex: none;
+  color: var(--color-muted);
+}
+:root .app-shell .home-a-empty {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+:root .home-a-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 22px 20px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+:root .home-a-money {
+  margin-top: 6px;
+  gap: 14px;
+}
+:root .home-a-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .home-a-chip {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 400;
+}
+:root .app-shell .home-a-money-number {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .home-a-money-number.is-negative {
+  color: var(--color-error);
+}
+:root .home-a-money-number span {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .home-a-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--color-gray-bg);
+  overflow: hidden;
+}
+:root .home-a-bar span {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+}
+:root .home-a-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+:root .home-a-rows > div {
+  display: flex;
+  justify-content: space-between;
+}
+:root .home-a-rows span {
+  color: var(--color-muted);
+}
+:root .app-shell .home-a-link {
+  min-height: 44px;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .app-shell .home-a-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .home-a-card-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .home-a-services {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+:root .app-shell .home-a-service {
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .home-a-service svg {
+  color: var(--color-primary);
+}
+:root .app-shell .home-a-capsule {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  border: 0;
+  text-align: left;
+}
+:root .home-a-capsule > svg:first-child {
+  flex: none;
+  color: var(--color-primary);
+}
+:root .home-a-capsule > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+:root .home-a-capsule strong {
+  font-size: 15px;
+}
+:root .home-a-capsule small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .home-a-capsule > svg:last-child {
+  flex: none;
+  color: var(--color-muted);
+}
+:root .home-a-news {
+  gap: 14px;
+}
+:root .home-a-news-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:root .home-a-news-item i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 4px;
+  background: var(--color-primary-soft);
+}
+:root .home-a-news-item i.is-new {
+  background: var(--color-primary);
+}
+:root .home-a-news-item > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .home-a-news-item strong {
+  font-size: 14px;
+}
+:root .home-a-news-item small {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+/* 우리WON과 준비하기 안내 · 금융 타임캡슐 */
+:root .won-service-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 12px 0 20px;
+}
+:root .app-shell .won-service-tabs button {
+  min-height: 44px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .app-shell .won-service-tabs button.active {
+  border-color: var(--color-primary);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .won-detail-sub {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .app-shell .won-detail-title {
+  margin: 0 0 20px;
+  font-size: var(--text-page);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+:root .app-shell .won-detail-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+:root .won-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+:root .won-steps li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+:root .won-step-number {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .app-shell .won-detail-description {
+  margin: -8px 0 20px;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+:root .capsule-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .app-shell .capsule-field textarea {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  line-height: 1.6;
+  resize: vertical;
+  box-sizing: border-box;
+}
+:root .capsule-field small {
+  align-self: flex-end;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}

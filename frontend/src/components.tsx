@@ -61,6 +61,19 @@ export function Icon({
         <path d="m2 8 10-5 10 5-10 5L2 8Zm4 3v6c4 3 8 3 12 0v-6M22 8v8" />
       </>
     ),
+    bank: <path d="M3 21h18M5 21V10m4.5 11V10m5 11V10M19 21V10M12 3l9 5H3l9-5Z" />,
+    mail: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="m3 7 9 6 9-6" />
+      </>
+    ),
+    trend: (
+      <>
+        <path d="m4 17 6-6 4 4 6-7" />
+        <path d="M15 8h5v5" />
+      </>
+    ),
     wallet: (
       <>
         <rect x="3" y="5" width="18" height="15" rx="3" />
