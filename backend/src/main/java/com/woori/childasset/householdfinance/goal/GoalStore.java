@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -36,39 +35,44 @@ public interface GoalStore {
         CurrentPlan saveInitial(InitialSave save);
     }
 
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties("approval")
     record Composition(UUID id, int version, Child child, Target goal, LocalDate startDate,
-                       UUID confirmedAnalysisId, Approval approval, InitialPlan.Applied applied) {
+                       UUID confirmedAnalysisId, UUID confirmedSimulationId, InitialPlan.Applied applied) {
         LocalDate targetDate() {
             return startDate.plusMonths(goal.durationMonths());
         }
 
-        Composition withApproval(Approval next, InitialPlan.Applied result) {
+        Composition confirmed(UUID next, InitialPlan.Applied result) {
             return new Composition(id, version, child, goal, startDate, confirmedAnalysisId, next, result);
         }
     }
 
     record CreateReplay(Create request, InitialPlan.Draft result) {}
     record ActiveGoal(UUID goalId, UUID childId, UUID planId) {}
-    record StoredGoal(InitialSave input, UUID planId, Instant deactivatedAt) {
+    record StoredGoal(UUID goalId, UUID childId, String goalName, long targetAmountKrw, LocalDate targetDate,
+                      long monthlyBudgetKrw, UUID planId, Instant deactivatedAt) {
+        public StoredGoal(InitialSave input, UUID planId, Instant deactivatedAt) {
+            this(input.goalId(), input.child().childId(), input.target().goalName(), input.target().targetAmountKrw(),
+                    input.targetDate(), input.target().monthlyBudgetKrw(), planId, deactivatedAt);
+        }
+
+        public StoredGoal deactivated(Instant at) {
+            return new StoredGoal(goalId, childId, goalName, targetAmountKrw, targetDate, monthlyBudgetKrw, planId, at);
+        }
+
         boolean active() {
             return deactivatedAt == null;
         }
     }
-    record Approval(Simulation simulation, Instant expiresAt, UUID leader, Set<UUID> required, Set<UUID> approved) {
-        public Approval {
-            required = Set.copyOf(required);
-            approved = Set.copyOf(approved);
-        }
-    }
-    record ConfirmationReplay(InitialPlan.Confirm request, Approval approval, InitialPlan.Confirmation result) {}
+    record ConfirmationReplay(InitialPlan.Confirm request, InitialPlan.Applied result) {}
     record InitialSave(UUID compositionRef, int draftVersion, UUID confirmedAnalysisId, Child child, UUID goalId,
                        Target target, LocalDate startDate, LocalDate targetDate, UUID createdBy, UUID finalApprover,
-                       Instant confirmedAt, Simulation simulation) {}
+                       Instant confirmedAt, Simulation simulation, UUID requestKey, InitialPlan.Draft draft) {}
 
     @FunctionalInterface
     interface SelectedSimulations {
         // Read the leader's currently selected, confirmable BE3 preview for the exact draft.
-        Optional<Simulation> findSelected(UUID familyId, Composition composition);
+        Optional<Simulation> findSelected(UUID familyId, Composition composition, UUID simulationId);
     }
 
     record Simulation(UUID simulationId, int draftVersion, int baselineRevision) {}

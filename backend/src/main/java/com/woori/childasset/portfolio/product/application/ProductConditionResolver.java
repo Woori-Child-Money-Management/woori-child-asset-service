@@ -85,11 +85,7 @@ public class ProductConditionResolver {
     private void applyApprovedOptionConditions(ProductSnapshot product, ProductSnapshot.Option option,
                                                 Map<String, Object> defaults, Map<String, Condition> fields,
                                                 Map<String, AppliedAssumption> assumptions) {
-        var productOptions = map(policyMap(OPTIONS, "approvedOptionConditions").get(product.productCode()));
-        var configured = map(productOptions.get(option.optionCode()));
-        if (!option.optionId().toString().equals(configured.get("optionId"))) {
-            return;
-        }
+        var configured = policies.approvedOption(product, option);
         if (configured.get("reuse") instanceof List<?> keys) {
             for (Object key : keys) {
                 String field = key.toString();
@@ -108,6 +104,11 @@ public class ProductConditionResolver {
         if (current == null || current.state() == UNKNOWN) {
             assume(fields, assumptions, key, OPTIONS, value);
         }
+    }
+
+    public boolean permitsDemoEligibility(ProductSnapshot product, ProductSnapshot.Option option) {
+        return policies.designated(product.productCode())
+                && Boolean.TRUE.equals(policies.approvedOption(product, option).get("assumeEligibleApplicant"));
     }
 
     public boolean permitsFixture(ProductSnapshot product, ProductSnapshot.RefundQuote quote) {

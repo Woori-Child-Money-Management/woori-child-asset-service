@@ -18,8 +18,8 @@ class FamilyRulesTest {
         assertThat(FamilyPermission.MANAGE_CHILD_GOAL.allows(FamilyRole.INVITED_GUARDIAN)).isFalse();
         assertThat(FamilyPermission.CONFIGURE_INITIAL_PLAN.allows(FamilyRole.INVITED_GUARDIAN)).isFalse();
         assertThat(FamilyPermission.VIEW_FAMILY.allows(FamilyRole.INVITED_GUARDIAN)).isTrue();
-        assertThat(FamilyPermission.APPROVE_PLAN.allows(FamilyRole.INVITED_GUARDIAN)).isTrue();
-        assertThat(FamilyPermission.CONFIRM_ANALYSIS.allows(FamilyRole.INVITED_GUARDIAN)).isTrue();
+        assertThat(FamilyPermission.APPROVE_PLAN.allows(FamilyRole.INVITED_GUARDIAN)).isFalse();
+        assertThat(FamilyPermission.CONFIRM_ANALYSIS.allows(FamilyRole.INVITED_GUARDIAN)).isFalse();
     }
 
     @Test

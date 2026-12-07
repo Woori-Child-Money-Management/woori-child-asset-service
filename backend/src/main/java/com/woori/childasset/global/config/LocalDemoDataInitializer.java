@@ -41,6 +41,7 @@ public class LocalDemoDataInitializer implements ApplicationRunner {
             if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT @demo_setup_ready", Boolean.class))) {
                 throw new IllegalStateException("Local demo catalog, insurance fixtures, or recommendation policy conflict");
             }
+            execute(jdbc, "11-insurance-daily-demo.sql");
             execute(jdbc, "20-f08-local-goal.sql");
         });
     }

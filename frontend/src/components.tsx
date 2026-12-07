@@ -535,19 +535,19 @@ export function TimelineBars({
   end,
   count = 44,
 }: {
-  ratio: number;
+  ratio: number | null;
   start: ReactNode;
   end: ReactNode;
   count?: number;
 }) {
-  const done = Math.round(Math.min(1, Math.max(0, ratio)) * count);
+  const done = Math.round(Math.min(1, Math.max(0, ratio ?? 0)) * count);
   return (
     <div className="timeline-bars">
       <div className="timeline-labels">
         <span>{start}</span>
         <span>{end}</span>
       </div>
-      <div className="timeline-track" role="img" aria-label={`목표의 ${Math.round(ratio * 100)}% 준비`}>
+      <div className="timeline-track" role="img" aria-label={ratio === null ? "실제 적립 현황을 확인할 수 없어요" : `목표의 ${Math.round(ratio * 100)}% 준비`}>
         {Array.from({ length: count }, (_, i) => (
           <span key={i} className={i < done ? "done" : ""} />
         ))}

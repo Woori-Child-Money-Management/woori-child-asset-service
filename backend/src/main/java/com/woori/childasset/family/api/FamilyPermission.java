@@ -5,10 +5,10 @@ public enum FamilyPermission {
     VIEW_FAMILY(true),
     INVITE_GUARDIAN(false),
     START_ANALYSIS(true),
-    CONFIRM_ANALYSIS(true),
+    CONFIRM_ANALYSIS(false),
     MANAGE_CHILD_GOAL(false),
     CONFIGURE_INITIAL_PLAN(false),
-    APPROVE_PLAN(true),
+    APPROVE_PLAN(false),
     REQUEST_REVIEW(true);
 
     private final boolean invitedGuardianAllowed;

@@ -294,3 +294,13 @@ P2 테이블은 후속 구현을 위한 설계이며 현재 필수 구현 범위
 - `아이자금마련_포트폴리오_추천정책_최종정의서_v5.2` (2026-12-01)
 - `../../../../../Downloads/BE3_portfolio_planning_design_v5.2.zip` 내 `docs/feature/portfolio-planning/` F01~F13
 - `WOORI_WON_team_ERD_v5.2.dbml`, `../../../../../Downloads/WOORI_WON_team_ERD_v5.2_changes.md`
+
+
+## DEC-BE4-002 로컬 DB·Ollama 시연 연동과 단독 확정 예외
+
+- 결정일: 2026-12-04. 근거: 시연 담당 사용자가 기존 통합과 develop 화면을 유지하며 BE4를 통합하고, 보호자 한 명 확정 및 Qwen/Ollama 사용을 승인함.
+- 모델은 `qwen3.5:9b-q4_K_M`, 실행환경은 로컬 Ollama로 설정한다. 숫자는 BE3 계산, 설명·도구 선택은 모델이 맡는다.
+- `local`에서 기존 BE1/BE2 공개 권한과 BE3 계산기·저장을 BE4 포트에 연결한다. V8은 월 확정 처리 이력만 추가한다.
+- `BE4_SINGLE_GUARDIAN=true`인 시연은 한 명 확정으로 적용한다. 기본값 false와 기존 공통 공동 확인 명세는 유지하며 운영 정책은 BE1·BE3·BE4 협의 대상이다.
+- 실제 계약·보유 잔액·보험 조정·FCM 수신은 미연동이다. 미실행 PLANNED 계획만 기존 옵션·기간으로 감액 비교한다.
+- R05 제안 경로/DTO와 현재 BE4 구현의 차이는 [로컬 통합 문서](features/plan-review/local-integration.md)에 기록했다. 현재 경로는 호환 유지하며 BE4·FE2가 공개 계약을 확정해야 한다.

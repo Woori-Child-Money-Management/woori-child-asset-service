@@ -51,11 +51,12 @@ public class ReviewWorkflow {
         Event event = store.event(eventId, false);
         connected(access).requireFamily(user, event.familyId(), false);
         checkScope(user, event);
-        if (child == null) return new Detail(event, null, List.of(), null);
-        connected(access).requireChild(user, event.familyId(), child, false);
+        if (child != null) connected(access).requireChild(user, event.familyId(), child, false);
+        var trend = store.availabilityTrend(event);
+        if (child == null) return new Detail(event, null, List.of(), null, null, Map.of(), trend);
         var review = store.latest(eventId, child).orElse(null);
         if (review != null && review.proposalStatus().equals("CANCELLED") && event.status().equals("OPEN"))
-            return new Detail(event, null, List.of(), null);
+            return new Detail(event, null, List.of(), null, null, Map.of(), trend);
         if (review != null
                 && event.status().equals("OPEN")
                 && review.proposalStatus().equals("READY")
@@ -84,7 +85,10 @@ public class ReviewWorkflow {
                 event,
                 review,
                 options,
-                options.isEmpty() ? null : store.approval(eventId, review.reviewId()));
+                options.isEmpty() ? null : store.approval(eventId, review.reviewId()),
+                review == null ? null : review.proposalStatus(),
+                options.isEmpty() ? Map.of() : store.productNames(review),
+                trend);
     }
 
     @Transactional
@@ -165,7 +169,7 @@ public class ReviewWorkflow {
     @Transactional
     public Event keep(UUID user, UUID eventId) {
         Event event = store.event(eventId, true);
-        connected(access).requireFamily(user, event.familyId(), true);
+        connected(access).requirePlanOwner(user, event.familyId());
         checkScope(user, event);
         if (event.status().equals("KEPT")) return event;
         requireOpen(event);

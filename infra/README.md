@@ -1,5 +1,8 @@
 # Infrastructure
 
+Docker 없이 MySQL 8.4를 사용하는 현재 작업 디렉터리의 실제 서버 연동과 재실행 방법은
+[로컬 DB 연동 안내](LOCAL_DEVELOPMENT.md)를 참고한다.
+
 AWS 인프라, 컨테이너 및 배포 환경 관리
 
 ## 로컬 Mock MyData
@@ -21,6 +24,35 @@ AWS 인프라, 컨테이너 및 배포 환경 관리
 조회는 `/mock/v1` 아래에서 `subjectKey`, `institutionCode`, 반복 가능한 `allowedKey`를 받는다. 목록과 상세의 페이지는 `offset`, `totalCount`, `nextCursor`를 반환한다. 기간 조회는 요청한 모든 월의 `coverage`를 반환하며 월 전체가 제공되는 경우만 `AVAILABLE`로 표시한다. 이 형식은 로컬 Mock 검증에 사용한다.
 
 ## Apidog에서 H01 분석 시작 확인
+
+### 일반 백엔드에서 BE1·MySQL과 연결해 실행
+
+IntelliJ에서 `ChildAssetServiceApplication`의 실행 환경에 기존 MySQL 접속 설정과
+`SPRING_PROFILES_ACTIVE=local`, `SERVER_ADDRESS=127.0.0.1`, `BE2_ANALYSIS_ENABLED=true`를 넣는다.
+`MOCK_MYDATA_BASE_URL`의 기본값은 `http://127.0.0.1:8081`이다. 이전 연도의 시연 원천을
+읽을 때는 로컬 실행에 한해 `MOCK_ANALYSIS_INSTANT=2026-04-01T01:00:00Z`를 지정할 수 있다.
+이 값은 조회 대상 월에만 적용된다. 동의 유효기간과 분석 확정 시각은 현재 시각을 사용한다.
+
+F03으로 시연 가족을 만들고 F09로 금융정보 수집·분석에 동의한 뒤, 아래 순서대로 호출한다.
+
+1. `X-Demo-Guardian-Id`에는 F03·F09를 호출한 시연 보호자 ID를 사용한다.
+2. 생성된 가족 ID로 H01을 호출한다. H01·H05에는 각 요청별 UUID `Idempotency-Key`가 필요하다.
+3. H02·H03의 검토안·거래를 확인하고, H05로 현재 버전과 보호자 선택을 전송한다.
+4. H06에서 같은 확정 분석을 조회한다. 일반 서버를 다시 켜도 확정 결과와 H05의 멱등 응답은 MySQL에서 복원된다.
+   작성 중인 검토안은 인스턴스 메모리에 보관하며 30분 뒤 만료된다.
+
+브라우저에서 같은 API를 사용하려면 `frontend` 터미널의 환경 변수에
+`BE2_DEV_API_TARGET=http://127.0.0.1:<백엔드 포트>`,
+`VITE_BE2_DEMO_GUARDIAN_ID=<시연 보호자 UUID>`, `VITE_BE2_DEMO_FAMILY_ID=<시연 가족 UUID>`를 넣는다.
+`npm run dev`로 실행한 뒤 `http://127.0.0.1:5173/?be2=live`를 연다. 기존 프런트의 재무 분석 화면으로
+진입하며, 사전 등록한 BE1 시연 가족의 서버 확정 결과·거래 내역을 조회하고 같은 하단 버튼으로 확정한다.
+
+목표 작성안과 대시보드도 확인하려면 백엔드에 `BE2_GOAL_ENABLED=true`와 `BE2_DASHBOARD_ENABLED=true`를
+추가한다. 자녀 목표 화면의 저장 버튼은 G02~G04로 작성안을 MySQL에 저장·조회한다. 홈과 자녀 상세는
+D01·D02로 확정된 목표와 계획을 읽는다. 작성안은 확정 계획 합산에 포함되지 않는다.
+모임장은 목표 작성안을 저장한 뒤 추천과 미리보기를 실행하고 G05로 한 번에 최초 계획을 확정한다. 투자성향 및 시연 정책·상품 카탈로그가 준비되어 있어야 한다.
+
+### 테스트 대역 실행
 
 1. `runMockMyData`를 `127.0.0.1:8081`에서 실행한다.
 2. IntelliJ에서 `backend` Gradle 실행 설정의 **Tasks and arguments**에 `runLocalBackend`를 입력한다. 기존 서비스 애플리케이션이 `127.0.0.1:8080`에서 뜨며, 로컬 실행에 BE1 권한·공통 DB 대역과 메모리 검토안 저장소를 연결한다. 일반 서비스 실행과 로컬 실행은 같은 백엔드 포트를 사용한다.

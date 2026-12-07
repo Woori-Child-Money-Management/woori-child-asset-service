@@ -14,16 +14,7 @@ public final class InitialPlan {
     public record Create(UUID existingChildId, ChildInput child, Target goal) {}
     public record Edit(Integer expectedDraftVersion, ChildInput child, Target goal) {}
     public record Confirm(UUID simulationId, Integer expectedDraftVersion) {}
-    public sealed interface Confirmation permits Pending, Applied {
-        String approvalStatus();
-    }
-    public record Pending(String approvalStatus, UUID compositionRef, Instant expiresAt) implements Confirmation {
-        Pending(UUID ref, Instant expiresAt) {
-            this("PENDING", ref, expiresAt);
-        }
-    }
-    public record Applied(String approvalStatus, UUID childId, UUID goalId, UUID planId, int revision)
-            implements Confirmation {
+    public record Applied(String approvalStatus, UUID childId, UUID goalId, UUID planId, int revision) {
         Applied(UUID childId, UUID goalId, UUID planId, int revision) {
             this("APPLIED", childId, goalId, planId, revision);
         }

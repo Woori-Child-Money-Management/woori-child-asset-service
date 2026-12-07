@@ -16,7 +16,8 @@ import org.springframework.transaction.TransactionException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {RecommendationController.class, PortfolioAdjustmentController.class, PlanController.class})
+@RestControllerAdvice(assignableTypes = {RecommendationController.class, PortfolioAdjustmentController.class, PlanController.class,
+        com.woori.childasset.householdfinance.goal.InitialDraftRecommendationController.class})
 class RecommendationApiErrors {
     @ExceptionHandler(ContextException.class)
     ResponseEntity<Failure> context(ContextException error) {

@@ -47,9 +47,9 @@ query < "$script_dir/verify-initial.sql" > "$tmp/second.tsv"
 cat "$tmp/first.tsv"
 diff -u "$tmp/first.tsv" "$tmp/second.tsv"
 printf '%s\t%s\n' \
-  business_tables 8 foreign_keys 9 successful_initial_migrations 2 failed_migrations 0 \
-  mock_subjects 2 mock_institutions 2 mock_bank_accounts 2 mock_bank_transactions 42 \
-  mock_cards 1 mock_card_statements 6 mock_card_statement_items 12 mock_month_coverage 18 \
-  available_months 18 > "$tmp/expected.tsv"
+  business_tables 8 foreign_keys 9 successful_migrations_v1_to_v5 5 failed_migrations 0 \
+  mock_subjects 4 mock_institutions 8 mock_bank_accounts 9 mock_bank_transactions 109 \
+  mock_cards 3 mock_card_statements 18 mock_card_statement_items 42 mock_month_coverage 72 \
+  available_months 72 > "$tmp/expected.tsv"
 diff -u "$tmp/expected.tsv" "$tmp/second.tsv"
 echo 'Mock DB migration and repeated-deployment checks passed.'

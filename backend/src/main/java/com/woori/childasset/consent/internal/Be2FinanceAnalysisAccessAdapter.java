@@ -16,6 +16,7 @@ import com.woori.childasset.consent.api.FinanceAccessApi;
 import com.woori.childasset.consent.api.GuardianAccess;
 import com.woori.childasset.consent.api.ShareLevel;
 import com.woori.childasset.family.api.FamilyPermission;
+import com.woori.childasset.family.api.FamilyRole;
 import com.woori.childasset.global.error.BusinessException;
 import com.woori.childasset.global.error.ErrorCode;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService;
@@ -40,12 +41,39 @@ class Be2FinanceAnalysisAccessAdapter implements FinanceAnalysisService.Access, 
     @Override
     public List<Grant> authorizedGrants(UUID actorId, UUID familyId, java.time.LocalDate from, java.time.LocalDate to) {
         // Consents are evaluated at request time and cover any requested completed-month interval.
-        return Be2Grants.allGrants(read(actorId, familyId, FamilyPermission.START_ANALYSIS, false));
+        return Be2Grants.allGrants(requireAnalysisStart(actorId, familyId));
     }
 
     @Override
     public AccessSnapshot requireStart(UUID actorId, UUID familyId) {
-        return snapshot(read(actorId, familyId, FamilyPermission.START_ANALYSIS, false));
+        return snapshot(requireAnalysisStart(actorId, familyId));
+    }
+
+    record AnalysisReadiness(boolean owner, int guardianCount, int readyGuardianCount) {
+        boolean allGuardiansReady() {
+            return guardianCount > 0 && guardianCount == readyGuardianCount;
+        }
+    }
+
+    AnalysisReadiness analysisReadiness(UUID actorId, UUID familyId) {
+        return readiness(finance.getFinanceAccess(actorId, familyId));
+    }
+
+    private FinanceAccess requireAnalysisStart(UUID actorId, UUID familyId) {
+        var access = read(actorId, familyId, FamilyPermission.START_ANALYSIS, false);
+        var readiness = readiness(access);
+        if (!readiness.owner()) {
+            throw new FinanceAnalysisService.AnalysisFailure(FinanceAnalysisService.FailureCode.FORBIDDEN);
+        }
+        if (readiness.guardianCount() > 1 && !readiness.allGuardiansReady()) {
+            throw new FinanceAnalysisService.AnalysisFailure(FinanceAnalysisService.FailureCode.CONSENTS_PENDING);
+        }
+        return access;
+    }
+
+    private static AnalysisReadiness readiness(FinanceAccess access) {
+        int ready = (int) access.guardians().stream().filter(GuardianAccess::collectable).count();
+        return new AnalysisReadiness(access.actorRole() == FamilyRole.OWNER, access.guardians().size(), ready);
     }
 
     @Override

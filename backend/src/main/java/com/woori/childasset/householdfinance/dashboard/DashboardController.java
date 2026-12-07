@@ -4,7 +4,7 @@ import java.security.Principal;
 import java.util.Map;
 import java.util.UUID;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,7 +18,7 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Nex
 import com.woori.childasset.householdfinance.dashboard.DashboardFailure.Code;
 
 @RestController
-@ConditionalOnProperty(name = "household-finance.dashboard.enabled", havingValue = "true")
+@ConditionalOnExpression("${household-finance.dashboard.enabled:false} || ${household-finance.dashboard.jdbc-enabled:false}")
 public class DashboardController {
     public static final String PATH = "/api/v1/families/{familyId}/dashboard";
     public static final String DETAIL_PATH = PATH + "/children/{childId}";

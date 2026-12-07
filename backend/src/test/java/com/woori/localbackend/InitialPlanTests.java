@@ -153,55 +153,40 @@ class InitialPlanTests {
     }
 
     @Test
-    void appliesOnlyAfterTwoDistinctConfirmationsAndReplaysWithoutDuplicates() throws Exception {
+    void ownerImmediatelyConfirmsForTwoGuardiansAndReplaysWithoutDuplicates() throws Exception {
         UUID ref = createDraft();
         UUID simulation = InMemoryGoals.simulationId(ref, 1);
-        confirm(ref, simulation, INVITED, UUID.randomUUID()).andExpect(status().is(422));
-        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.approvalStatus").value("PENDING"));
-        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isOk());
+        confirm(ref, simulation, INVITED, UUID.randomUUID()).andExpect(status().isForbidden());
         assertEquals(1, store.findRegisteredByFamilyId(FAMILY).size());
-        confirm(ref, UUID.randomUUID(), INVITED, UUID.randomUUID()).andExpect(status().is(422));
 
         UUID key = UUID.randomUUID();
-        var first = confirm(ref, simulation, INVITED, key).andExpect(status().isCreated())
+        var first = confirm(ref, simulation, HOST, key).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.approvalStatus").value("APPLIED")).andReturn();
-        var replay = confirm(ref, simulation, INVITED, key).andExpect(status().isCreated()).andReturn();
+        now.set(CLOCK.instant().plus(Duration.ofHours(73)));
+        var replay = confirm(ref, simulation, HOST, key).andExpect(status().isCreated()).andReturn();
         assertEquals(mapper.readTree(first.getResponse().getContentAsString()),
                 mapper.readTree(replay.getResponse().getContentAsString()));
+        confirm(ref, simulation, INVITED, key).andExpect(status().isForbidden());
+        confirm(ref, UUID.randomUUID(), HOST, key).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
         assertEquals(2, store.findRegisteredByFamilyId(FAMILY).size());
         mvc.perform(get(PATH + "/" + ref).principal(HOST::toString)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.budget.householdMonthlyContributionKrw").value(9400));
     }
 
     @Test
-    void expiresAtSeventyTwoHoursAndPermitsLeaderToRestartWithNewKey() throws Exception {
+    void blocksConfirmationAfterAccessLossOrDraftEdit() throws Exception {
         UUID ref = createDraft();
         UUID simulation = InMemoryGoals.simulationId(ref, 1);
-        UUID key = UUID.randomUUID();
-        confirm(ref, simulation, HOST, key).andExpect(status().isOk());
-        now.set(CLOCK.instant().plus(Duration.ofHours(72)));
-        confirm(ref, simulation, INVITED, UUID.randomUUID()).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("APPROVAL_EXPIRED"));
-        confirm(ref, simulation, HOST, key).andExpect(status().isConflict());
-        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isOk());
-        confirm(ref, simulation, INVITED, UUID.randomUUID()).andExpect(status().isCreated());
-    }
-
-    @Test
-    void blocksFinalApplicationAfterAccessLossAndInvalidatesApprovalOnEdit() throws Exception {
-        UUID ref = createDraft();
-        UUID simulation = InMemoryGoals.simulationId(ref, 1);
-        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isOk());
         var original = finance.latestConfirmed(HOST, FAMILY);
         when(finance.latestConfirmed(HOST, FAMILY)).thenReturn(Optional.empty());
-        confirm(ref, simulation, INVITED, UUID.randomUUID()).andExpect(status().isConflict());
+        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isConflict());
         assertEquals(1, store.findRegisteredByFamilyId(FAMILY).size());
         when(finance.latestConfirmed(HOST, FAMILY)).thenReturn(original);
         mvc.perform(patch(PATH + "/" + ref).principal(HOST::toString).contentType("application/json")
                 .content("{\"expectedDraftVersion\":1,\"goal\":{\"durationMonths\":2}}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.approvalStatus").value("NONE"));
-        confirm(ref, simulation, INVITED, UUID.randomUUID()).andExpect(status().isConflict())
+        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("REVISION_CONFLICT"));
     }
 
@@ -223,17 +208,16 @@ class InitialPlanTests {
     void rollsBackAfterInitialWriteAndAllowsRetryWithTheSameKey() throws Exception {
         UUID ref = createDraft();
         UUID simulation = InMemoryGoals.simulationId(ref, 1);
-        confirm(ref, simulation, HOST, UUID.randomUUID()).andExpect(status().isOk());
         UUID key = UUID.randomUUID();
         failSave.set(true);
-        confirm(ref, simulation, INVITED, key).andExpect(status().isServiceUnavailable());
+        confirm(ref, simulation, HOST, key).andExpect(status().isServiceUnavailable());
         assertEquals(1, store.findRegisteredByFamilyId(FAMILY).size());
         mvc.perform(get(PATH + "/" + ref).principal(HOST::toString)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.approvalStatus").value("PENDING"))
+                .andExpect(jsonPath("$.data.approvalStatus").value("NONE"))
                 .andExpect(jsonPath("$.data.budget.householdMonthlyContributionKrw").value(0));
 
         failSave.set(false);
-        confirm(ref, simulation, INVITED, key).andExpect(status().isCreated());
+        confirm(ref, simulation, HOST, key).andExpect(status().isCreated());
         assertEquals(2, store.findRegisteredByFamilyId(FAMILY).size());
     }
 

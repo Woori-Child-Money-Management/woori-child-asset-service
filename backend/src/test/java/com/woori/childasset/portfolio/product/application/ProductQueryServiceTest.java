@@ -6,10 +6,13 @@ import com.woori.childasset.portfolio.product.persistence.entity.InsuranceRefund
 import com.woori.childasset.portfolio.product.persistence.entity.InsuranceTermsEntity;
 import com.woori.childasset.portfolio.product.persistence.entity.ProductEntity;
 import com.woori.childasset.portfolio.product.persistence.entity.ProductOptionEntity;
+import com.woori.childasset.portfolio.product.persistence.entity.DepositSavingsTermsEntity;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDate;
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,8 +32,45 @@ class ProductQueryServiceTest {
 
     private final ProductCatalogRepository repository = mock(ProductCatalogRepository.class);
     private final JsonMapper json = JsonMapper.builder().build();
+    private final MockEnvironment environment = new MockEnvironment();
     private final ProductQueryService service = new ProductQueryService(repository,
-            new CatalogSourceMapper(json), new ProductResponseMapper(json));
+            new CatalogSourceMapper(json), new ProductResponseMapper(json),
+            new ProductConditionResolver(new DemoProductPolicies()), environment, Clock.systemUTC());
+
+    @Test
+    void exposesTheDemoMinimumWithoutChangingTheCatalogMinimum() {
+        var product = mock(ProductEntity.class);
+        when(product.getId()).thenReturn(PRODUCT.toString());
+        when(product.getProductCode()).thenReturn("P010000110");
+        when(product.getAssetClass()).thenReturn("SAVINGS");
+        when(product.getCategory()).thenReturn("SAVINGS");
+        when(product.getCatalogVersion()).thenReturn("V1");
+        when(product.getStatus()).thenReturn("ACTIVE");
+        var savingsOption = option("a026b36e-21b1-595e-9f46-4d1cd5b4c7a6", "ACTIVE");
+        when(savingsOption.getOptionCode()).thenReturn("S02-24");
+        when(savingsOption.getPaymentType()).thenReturn("FLEXIBLE");
+        when(savingsOption.getMinMonthlyKrw()).thenReturn(null);
+        when(savingsOption.getMaxMonthlyKrw()).thenReturn(500_000L);
+        when(savingsOption.getMaxTotalKrw()).thenReturn(12_000_000L);
+        when(repository.findProduct(PRODUCT.toString())).thenReturn(product);
+        when(repository.findOptions(List.of(PRODUCT.toString()))).thenReturn(List.of(savingsOption));
+        var terms = mock(DepositSavingsTermsEntity.class);
+        when(terms.getProductId()).thenReturn(PRODUCT.toString());
+        when(repository.findSavingsTerms(List.of(PRODUCT.toString()))).thenReturn(List.of(terms));
+
+        var catalogOption = service.findDetail(PRODUCT).orElseThrow().summary().options().getFirst();
+        assertThat(catalogOption.demoEffective()).isNull();
+        assertThat(catalogOption.minMonthlyKrw()).isNull();
+
+        environment.setActiveProfiles("local");
+        var demoOption = service.findDetail(PRODUCT).orElseThrow().summary().options().getFirst();
+        assertThat(demoOption.minMonthlyKrw()).isNull();
+        assertThat(demoOption.demoEffective())
+                .containsEntry("minMonthlyKrw", 10_000L)
+                .containsEntry("minMonthlyAssumed", true)
+                .containsEntry("maxMonthlyKrw", 500_000L)
+                .containsEntry("maxTotalKrw", 12_000_000L);
+    }
 
     @Test
     void separatesDisplayDataAndActualRecommendationData() {

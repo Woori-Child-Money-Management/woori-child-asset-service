@@ -498,8 +498,16 @@ class DemoRecommendationCatalogIntegrationTests {
         assertPolicyConflictIsPreserved();
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM recommendation_policy_versions", Integer.class)).isOne();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM insurance_refund_quotes", Integer.class)).isEqualTo(2);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM insurance_refund_values", Integer.class)).isEqualTo(24);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM insurance_refund_quotes WHERE quote_version='DEMO_TEST_V1'", Integer.class))
+                .isEqualTo(2);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM insurance_refund_values v JOIN insurance_refund_quotes q ON q.id=v.quote_id
+                WHERE q.quote_version='DEMO_TEST_V1'
+                """, Integer.class)).isEqualTo(24);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM insurance_refund_values v JOIN insurance_refund_quotes q ON q.id=v.quote_id
+                WHERE q.quote_version='DEMO_DAILY_V1' AND q.as_of = DATE(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+09:00'))
+                """, Integer.class)).isEqualTo(48);
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM products
                 WHERE product_code IN ('LOCAL-I01','LOCAL-I02') AND sale_available IS NULL AND source_verified = false
@@ -572,7 +580,7 @@ class DemoRecommendationCatalogIntegrationTests {
         var withoutInsurance = evaluations.evaluate(wrongDate, allocations.allocate(wrongDate), DEMO, facts);
         assertThat(withoutInsurance.allocations().get(INSURANCE).evaluationKrw()).isZero();
         assertThat(withoutInsurance.exclusions().stream().filter(exclusion -> exclusion.reason().equals("INS_REFUND"))
-                .map(ProductEvaluationResult.Exclusion::productId))
+                .map(ProductEvaluationResult.Exclusion::productId).distinct())
                 .containsExactlyInAnyOrder(products.get("LOCAL-I01").productId(), products.get("LOCAL-I02").productId());
         assertThat(withoutInsurance.candidates()).noneMatch(item -> item.group().assetClass() == INSURANCE);
         assertThat(withoutInsurance.candidates()).filteredOn(item -> item.group().assetClass() == SAVINGS)

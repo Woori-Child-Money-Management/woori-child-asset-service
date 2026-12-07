@@ -3637,6 +3637,13 @@
   white-space: nowrap;
   overflow-wrap: normal;
 }
+:root .app-shell .invite-code-card .invite-status-message {
+  min-width: 0;
+  font-size: var(--text-description);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
 :root .app-shell .invite-code-card .invite-link input:not([type="checkbox"]):not([type="radio"]) {
   width: 100%;
   min-height: 36px;

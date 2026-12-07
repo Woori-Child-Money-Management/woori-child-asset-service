@@ -95,7 +95,7 @@ A01·A02는 공통 카탈로그 조회이므로 가족 연결, 마이데이터 �
 | baseAnnualRate | BigDecimal | 선택 | 허용 | base_annual_rate |
 | rules | Map<String,Object> | 필수 | 불가 | 아래 규칙 필드 |
 | fieldProvenance | Map<String,Object> | 필수 | 불가 | 속성별 상태·출처 |
-| demoEffective | Map<String,Object> | 선택 | 허용 | 승인된 DEMO 조건, 없으면 null |
+| demoEffective | Map<String,Object> | 선택 | 허용 | 로컬 상품 상세 응답의 시연 적용 최소 월 납입액(`minMonthlyKrw`), 최소액 가정 여부(`minMonthlyAssumed`), 월 최대액(`maxMonthlyKrw`), 총 납입 한도(`maxTotalKrw`). 확인된 금액만 전달하며 해당 금액이 모두 없으면 null |
 | active | Boolean | 필수 | 불가 | status == ACTIVE (추가) |
 | paymentTermMonths | Long | 선택 | 허용 | payment_term_months (추가) |
 
