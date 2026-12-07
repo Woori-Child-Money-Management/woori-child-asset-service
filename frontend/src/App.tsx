@@ -79,6 +79,13 @@ const registrationStep: Partial<Record<Screen, number>> = {
   child: 3,
 };
 const registrationScreens = Object.keys(registrationStep) as Screen[];
+// 서버 연동 추천·계획 확정(P05~P08) 단계별 머리 바 제목
+const serverPlanTitles: Record<ServerPlanStage, string> = {
+  portfolio: "추천 · 계획 확정",
+  products: "상품 금액 조정",
+  approval: "계획 확인",
+  complete: "계획 확정",
+};
 // 가입 화면 공통 부품(SignupHeader·SignupProgress·SignupFooter)을 쓰는 화면. 한 화면씩 늘려가요.
 const signupScreens: Screen[] = [
   "start",
@@ -715,7 +722,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
             <Icon name="back" />
           </button>
         )}
-        <strong>{titles[displayScreen]}</strong>
+        <strong>{serverFamily && screen === "portfolio" ? serverPlanTitles[serverPlanStage] : titles[displayScreen]}</strong>
         {!serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
           DEMO
         </button>}
