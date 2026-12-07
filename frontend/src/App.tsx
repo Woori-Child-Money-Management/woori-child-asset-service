@@ -47,8 +47,8 @@ const titles: Record<Screen, string> = {
   "replan-compare": "월 납입 감액 검토",
   "replan-products": "감액 후 상품 구성",
   "replan-complete": "월 납입 조정 완료",
-  splash: "우리 아이 WON해",
-  home: "우리 아이 WON해",
+  splash: "우리아이 첫WON",
+  home: "우리아이 첫WON",
   start: "가족 등록",
   "child-count": "자녀 등록",
   child: "자녀 등록",
@@ -266,8 +266,8 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         } else go("home");
       }
       else if (screen === "start") go("splash");
-      else if (screen === "invite") go("start");
-      else if (screen === "connect") go("invite");
+      else if (screen === "invite") go("splash");
+      else if (screen === "connect") go("start");
       else if (screen === "household-analysis") go(navigation.current.at(-1) === "home" ? "home" : "connect");
       else if (screen === "products") go("home");
       else if (screen === "child-count") go("household-analysis");
@@ -671,43 +671,15 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       <div className="app-shell splash-screen">
         <div className="splash-body">
           <h1 className="splash-title">
-            우리 아이
+            우리아이
             <br />
-            <span>WON해</span>
+            <span>첫WON</span>
           </h1>
           <p className="splash-lead">
             엄마 아빠가 함께 준비하는
             <br />
             우리 아이의 내일
           </p>
-          <ul className="splash-features">
-            <li>
-              <span className="splash-feature-icon">
-                <Icon name="spark" size={20} />
-              </span>
-              <span>
-                <strong>우리 가족에 맞는 계획을 추천해요</strong>
-                <small>
-                  간단한 질문으로 투자 성향을 파악해
-                  <br />
-                  아이별 포트폴리오를 짜드려요
-                </small>
-              </span>
-            </li>
-            <li>
-              <span className="splash-feature-icon">
-                <Icon name="bell" size={20} />
-              </span>
-              <span>
-                <strong>여윳돈이 생기면 먼저 알려드려요</strong>
-                <small>
-                  가계 변화를 살피다가
-                  <br />
-                  더 나은 방법을 제안해요
-                </small>
-              </span>
-            </li>
-          </ul>
         </div>
         <div className="splash-actions">
           {serverFamily && <ReceivedFamilyInvitations family={serverFamily} linkedInvitation={receivedInvitation} />}
