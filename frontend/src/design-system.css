@@ -3821,3 +3821,110 @@
   line-height: 1.6;
   color: var(--color-muted);
 }
+
+/* S02 관계 선택 + 가족 초대 (서버 연동 가입 첫 화면) */
+:root .app-shell .relation-pills {
+  display: flex;
+  gap: 10px;
+  margin-top: 40px;
+}
+:root .app-shell .relation-pills button {
+  flex: 1;
+  height: 56px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 18px;
+  font-weight: 400;
+}
+:root .app-shell .relation-pills button.active {
+  background: var(--color-primary);
+  color: var(--color-surface);
+  font-weight: 700;
+}
+:root .app-shell .family-invite {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-border);
+}
+:root .app-shell .family-invite-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 4px;
+}
+:root .app-shell .family-invite-head strong {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .family-invite-head p,
+:root .app-shell .family-invite-waiting {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-muted);
+}
+:root .app-shell .family-invite .signup-field {
+  margin-top: 16px;
+}
+:root .app-shell .family-invite-waiting {
+  margin-top: 16px;
+  padding: 0 4px;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+:root .app-shell .family-invite-create {
+  width: 100%;
+  height: 52px;
+  margin-top: 10px;
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .app-shell .family-invite-create:disabled {
+  opacity: 0.4;
+}
+:root .app-shell .family-invite-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 20px;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+}
+:root .app-shell .family-invite-card-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+:root .app-shell .family-invite-card-title strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .app-shell .family-invite-card :is(small, p) {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-muted);
+}
+:root .app-shell .family-invite-actions {
+  display: flex;
+  gap: 8px;
+}
+:root .app-shell .family-invite-actions button {
+  flex: 1;
+  height: 48px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 15px;
+  font-weight: 700;
+}

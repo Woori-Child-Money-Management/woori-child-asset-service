@@ -117,20 +117,21 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   const [error, setError] = useState("");
   const [relationshipDraft, setRelationshipDraft] = useState<GuardianRelationship>();
   const [email, setEmail] = useState("");
-  const [invitation, setInvitation] = useState<ServerIssuedInvitation>();
+  const [invitation, setInvitation] = useState<ServerIssuedInvitation & { email: string }>();
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function refresh(initial: boolean) {
-      let waitingForPartner = s.screen === "invite";
+      let waitingForPartner = true;
       try {
         const value = await api.family(controller.signal);
         if (controller.signal.aborted) return;
         setDetail(value);
         if (initial) setError("");
-        waitingForPartner &&= !value.members.some((member) => member.guardianId !== family.guardianId);
+        waitingForPartner = !value.members.some((member) => member.guardianId !== family.guardianId);
       } catch (reason) {
         if (!controller.signal.aborted && initial) setError(message(reason));
       } finally {
@@ -142,14 +143,21 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   }, [api, family.guardianId, retry, s.screen]);
   const me = detail?.members.find((member) => member.guardianId === family.guardianId);
   const partner = detail?.members.find((member) => member.guardianId !== family.guardianId);
-  const relationship = relationshipDraft ?? me?.relationship;
-  async function saveRelationship() {
-    if (!detail || !relationship || busy) return;
-    setBusy(true);
-    setError("");
+  const relationship = relationshipDraft ?? me?.relationship ?? undefined;
+  const waitingInvitation = detail?.pendingInvitation?.status === "PENDING";
+  const link = invitation && invitationLink(invitation, family.familyId);
+  const canContinue = Boolean(detail && relationship && (partner || invitation || waitingInvitation));
+
+  async function saveRelationshipIfChanged() {
+    if (relationship && relationship !== me?.relationship) await api.saveRelationship(relationship);
+  }
+
+  async function next() {
+    if (!canContinue || busy) return;
+    setBusy(true); setError("");
     try {
-      await api.saveRelationship(relationship);
-      go("invite");
+      await saveRelationshipIfChanged();
+      go("connect");
     } catch (reason) {
       setError(message(reason));
     } finally {
@@ -161,80 +169,77 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     if (busy || !email.trim()) return;
     setBusy(true); setError("");
     try {
+      await saveRelationshipIfChanged();
       const issued = await api.invite(email.trim());
-      setInvitation(issued);
+      setInvitation({ ...issued, email: email.trim() });
       setRetry((value) => value + 1);
     }
     catch (reason) { setError(message(reason)); }
     finally { setBusy(false); }
   }
 
+  async function copyLink() {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setError("링크를 복사하지 못했어요. 다시 시도해 주세요.");
+    }
+  }
+
+  async function shareLink() {
+    if (!link) return;
+    if (navigator.share) {
+      try { await navigator.share({ title: "우리아이 첫WON 가족 초대", url: link }); }
+      catch { /* 공유 창을 닫은 경우 */ }
+    } else await copyLink();
+  }
+
   return <>
-    <h1 className="signup-title">{s.screen === "start" ? <>먼저 보호자님을<br /><span>알려주세요</span></>
-      : <>아이의 내일을<br /><span>함께 볼 가족을</span><br />초대해요</>}</h1>
-    <p className="signup-lead">{s.screen === "start"
-      ? detail && detail.myRole !== "OWNER" ? "아이와의 관계를 선택하면 금융기관 연결을 시작할 수 있어요."
-        : "다음 단계에서 배우자를 초대해 함께 준비할 수 있어요."
-      : "초대를 수락하면 같은 계획과 알림을 함께 받아요."}</p>
+    <h1 className="signup-title">보호자님과 아이의<br /><span>관계를 알려주세요</span></h1>
     {!detail && !error && <p role="status">가족 정보를 불러오고 있어요.</p>}
     {error && <Notice warning>{error}</Notice>}
     {!detail && error && <Button variant="secondary" onClick={() => setRetry(retry + 1)}>다시 조회하기</Button>}
-    {detail && s.screen === "start" && <div className="signup-fields">
-      <div className="signup-choice">
-        <span className="signup-field-label">아이와의 관계</span>
-        <div className="goal-chips" role="radiogroup" aria-label="아이와의 관계">
-          {(["MOTHER", "FATHER"] as const).map((option) => (
-            <button key={option} type="button" role="radio" aria-checked={relationship === option}
-              className={relationship === option ? "active" : ""} disabled={busy}
-              onClick={() => setRelationshipDraft(option)}>
-              {option === "MOTHER" ? "엄마" : "아빠"}
-            </button>
-          ))}
-        </div>
-      </div>
+    {detail && <div className="relation-pills" role="radiogroup" aria-label="아이와의 관계">
+      {(["MOTHER", "FATHER"] as const).map((option) => (
+        <button key={option} type="button" role="radio" aria-checked={relationship === option}
+          className={relationship === option ? "active" : ""} disabled={busy}
+          onClick={() => setRelationshipDraft(option)}>
+          {option === "MOTHER" ? "엄마" : "아빠"}
+        </button>
+      ))}
     </div>}
-    {s.screen === "invite" && detail && <>
-      <section className="invite-code-card" aria-label="배우자 초대 정보">
-        <span className="invite-code-label">가족 초대 링크</span>
-        <p className="invite-code-value invite-status-message" role="status">{partner
-          ? detail.myRole === "OWNER"
-            ? "배우자가 초대를 수락했어요. 가족 연결이 완료됐어요."
-            : "초대를 수락했어요. 가족에 참여했어요."
-          : detail.pendingInvitation?.status === "PENDING"
-            ? "초대 수락을 기다리고 있어요" : "아직 초대하지 않았어요"}</p>
-        {!partner && <>
-          <SignupField label="초대할 보호자의 시연 계정 이메일" value={email} type="email"
-            onChange={(event) => setEmail(event.target.value)} placeholder="등록된 시연 계정 이메일" />
-          <div className="invite-code-actions">
-            <button type="button" disabled={busy || !email.trim()} onClick={() => void invite()}>
-              {busy ? "초대 발급 중…" : "초대 링크 발급하기"}
-            </button>
-          </div>
-          {invitation && <>
-            <label className="invite-link">
-              <span>초대 링크</span>
-              <input readOnly value={invitationLink(invitation, family.familyId)}
-                onFocus={(event) => event.currentTarget.select()} />
-            </label>
-            <p className="signup-note">만료 {new Date(invitation.expiresAt).toLocaleString("ko-KR")}</p>
-          </>}
-        </>}
-      </section>
-      {!partner && <button type="button" className="invite-later" onClick={() => go("connect")}>나중에 초대할게요</button>}
-    </>}
-    {s.screen === "invite" && partner && (
-      <p className="small muted">
-        <a href={`/?be2=live&family=${encodeURIComponent(family.familyId)}&guardian=${encodeURIComponent(partner.guardianId)}`}>
-          {partner.displayName} 계정으로 시연하기
-        </a>
-      </p>
-    )}
-    {s.screen === "start" && me?.relationship && <Button variant="text" onClick={() => go("household-analysis")}>저장된 분석부터 이어보기</Button>}
-    {s.screen === "start"
-      ? footer(busy ? "저장 중…" : "다음", () => void saveRelationship(), !detail || !relationship || busy)
-      : footer("다음 · 마이데이터 연결", () => go("connect"), !detail || busy)}
+    {detail && relationship && <section className="family-invite" aria-label="가족 초대">
+      <div className="family-invite-head">
+        <strong>{partner ? "함께 볼 가족이 연결됐어요" : "함께 볼 가족을 초대해 주세요"}</strong>
+        <p>{partner ? `${partner.displayName}님과 같은 계획을 함께 볼 수 있어요.`
+          : invitation || waitingInvitation ? "링크를 보내면 가족이 수락할 때 알려드릴게요."
+            : "가족이 초대를 수락해야 같은 계획을 함께 볼 수 있어요."}</p>
+      </div>
+      {!partner && invitation && <div className="family-invite-card" role="status">
+        <div className="family-invite-card-title">
+          <strong>초대 링크가 만들어졌어요</strong>
+          <small>만료 {new Date(invitation.expiresAt).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}</small>
+        </div>
+        <p>{invitation.email} 에게 보낼 링크예요</p>
+        <div className="family-invite-actions">
+          <button type="button" onClick={() => void copyLink()}>{copied ? "복사했어요" : "링크 복사"}</button>
+          <button type="button" onClick={() => void shareLink()}>공유하기</button>
+        </div>
+      </div>}
+      {!partner && !invitation && <>
+        {waitingInvitation && <p className="family-invite-waiting" role="status">초대 수락을 기다리고 있어요.</p>}
+        <SignupField label="가족의 우리WON 가입 이메일" value={email} type="email" placeholder="example@woori.com"
+          onChange={(event) => setEmail(event.target.value)} />
+        <button type="button" className="family-invite-create" disabled={busy || !email.trim()} onClick={() => void invite()}>
+          {busy ? "초대 링크 만드는 중…" : waitingInvitation ? "초대 링크 다시 만들기" : "초대 링크 만들기"}
+        </button>
+      </>}
+    </section>}
+    {me?.relationship && !invitation && <Button variant="text" onClick={() => go("household-analysis")}>저장된 분석부터 이어보기</Button>}
+    {footer(busy ? "저장 중…" : "다음", () => void next(), !canContinue || busy)}
   </>;
-
 }
 
 function institutionChoiceId(group: string, institution: InstitutionGroup["institutions"][number]) {
