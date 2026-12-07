@@ -8,6 +8,7 @@ import {
   OptionCard,
   Pill,
   ProductRow,
+  MoneyNumber,
 } from "./components";
 import { money } from "./model";
 import type { FlowProps } from "./Registration";
@@ -101,7 +102,7 @@ export default function ReplanFlow({
   if (!hasDecreaseSignal(event))
     return (
       <>
-        <Notice>기준 월보다 5만 원 이상 적은 상태가 3개월 연속 이어진 제안을 확인해 주세요.</Notice>
+        <Notice>기준 월보다 5만원 이상 적은 상태가 3개월 연속 이어진 제안을 확인해 주세요.</Notice>
         <Card className="flow-card">
           <h2>월별 시연 금액</h2>
           <div className="summary-line"><span>기준 월</span><strong>{money(event.baseline)}</strong></div>
@@ -178,11 +179,7 @@ export default function ReplanFlow({
         <div className="flow-card-head">
           <span>월 잉여액 변화</span><Pill tone="sky">3개월 연속 기준보다 감소</Pill>
         </div>
-        <BigNumber
-          size="display"
-          value={`−${(reduction / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}`}
-          unit="만 원 / 월"
-        />
+        <MoneyNumber size="display" krw={-reduction} suffix=" / 월" />
         <div className="surplus-donut">
           {event.baseline > 0 && latest >= 0 ? <DonutChart
             label="기준 월 잉여액 중 줄어든 금액과 현재 남은 금액"
@@ -212,7 +209,7 @@ export default function ReplanFlow({
           ))}
         </div>
         <p className="flow-card-text">
-          세 달 모두 기준 월보다 5만 원 이상 줄어든 시연 상황이에요. 월 가용금액과 자녀 납입 예산은 서로 다른 금액이에요.
+          세 달 모두 기준 월보다 5만원 이상 줄어든 시연 상황이에요. 월 가용금액과 자녀 납입 예산은 서로 다른 금액이에요.
         </p>
       </Card>
       {s.screen === "surplus-proposal" ? (

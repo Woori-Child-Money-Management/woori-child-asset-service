@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AccentTitle, BigNumber, Button, Card, DonutChart, Icon, KeyValueRow, Notice, OptionCard as ReviewActionCard, Pill, ProductRow } from "./components";
+import { AccentTitle, BigNumber, Button, Card, DonutChart, Icon, KeyValueRow, Notice, OptionCard as ReviewActionCard, Pill, ProductRow, MoneyNumber } from "./components";
 import { financeApi, type DashboardSummary, type ServerFamily } from "./be2FinanceApi";
 import { reviewApi, type ReviewDecision, type ReviewEvent, type ReviewOption, type ChangeHistory } from "./be4ReviewApi";
 import { money } from "./model";
@@ -210,7 +210,7 @@ function AvailabilityCard({ event, average }: { event: ReviewEvent; average?: nu
       <Pill tone="sky">3개월 연속 기준보다 {decrease ? "감소" : "증가"}</Pill>
     </div>
     {difference != null && trend && latest ? <>
-      <BigNumber size="display" value={`${difference < 0 ? "−" : "+"}${(Math.abs(difference) / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}`} unit="만 원 / 월" />
+      <MoneyNumber size="display" krw={difference} signed suffix=" / 월" />
       {difference < 0 && latest.availableKrw >= 0 && <div className="surplus-donut">
         <DonutChart label="기준 월 가용액 중 줄어든 금액과 최근 완료월 금액" size={200} thickness={28} parts={[
           { value: -difference, label: "줄어든 금액", color: "var(--color-primary)" },

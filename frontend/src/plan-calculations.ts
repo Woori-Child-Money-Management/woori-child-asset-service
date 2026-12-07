@@ -1,9 +1,9 @@
-import { categories, products, type Portfolio, type State } from "./model";
+import { categories, money as wonAmount, products, type Portfolio, type State } from "./model";
 import { DESIGN_ASSUMPTIONS, DIRECT_POLICY, directCatalog } from "./plan-catalog";
 import { analysisBasis, availableMonthly, canAnalyzeParent, committedMonthly } from "./plan-household";
 import type { CashProjection, DirectProduct, DirectTerms, PlanDesign } from "./plan-types";
 
-export const wonAmount = (value: number) => `${Math.round(value).toLocaleString("ko-KR")}원`;
+export { wonAmount };
 export function defaultDirectTerms(product: DirectProduct, goalMonths: number): DirectTerms {
   return {
     selected: false,

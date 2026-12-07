@@ -258,7 +258,7 @@ export default function Onboarding({
             {own.connected && (
               <div className="own-summary preview-hidden">
                 <span>
-                  나의 모의 월 소득 <b>{me === "A" ? "320" : "280"}만 원</b>
+                  나의 모의 월 소득 <b>{me === "A" ? "320" : "280"}만원</b>
                 </span>
                 <span>
                   나의 모의 월 지출 <b>{money(summarizeFinance([parentFinances[me]]).expenses)}</b>

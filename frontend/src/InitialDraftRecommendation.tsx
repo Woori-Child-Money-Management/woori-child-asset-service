@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AccentTitle, BigNumber, Button, Card, DonutChart, Field, Icon, KeyValueRow, Notice, Pill, ProductRow, Tabs } from "./components";
+import { AccentTitle, Button, Card, DonutChart, Field, Icon, KeyValueRow, Notice, Pill, ProductRow, Tabs, MoneyNumber } from "./components";
 import { financeApi, type AppliedInitialPlan, type DraftCandidate, type DraftPreview, type DraftRecommendation, type GoalDraft, type ServerFamily, type InvestmentProfile, type ServerProductDetail } from "./be2FinanceApi";
 import { ProductRequirements } from "./ProductRequirements";
 import { duration, money } from "./model";
@@ -144,9 +144,8 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
       {error && <Notice warning>{error}</Notice>}
       <Card className="flow-card plan-summary">
         <div className="flow-card-head"><span>{childName ? `${childName}의 ` : ""}{draft.goal.goalName}</span></div>
-        <BigNumber size="display"
-          value={(draft.goal.targetAmountKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}
-          unit={`만 원 · ${duration(draft.goal.durationMonths)}`} />
+        <MoneyNumber size="display" krw={draft.goal.targetAmountKrw}
+          suffix={` · ${duration(draft.goal.durationMonths)}`} />
         <div className="home-rows">
           <KeyValueRow label="설정 월 예산" value={money(run.monthlyBudgetKrw)} />
           <KeyValueRow label="월 총부담" value={money(preview.allocatedKrw)} className="is-total" />

@@ -1,7 +1,6 @@
 import {
   AccentTitle,
   AiBanner,
-  BigNumber,
   Button,
   Card,
   colors,
@@ -10,8 +9,9 @@ import {
   KeyValueRow,
   Pill,
   ProductRow,
+  MoneyNumber,
 } from "./components";
-import {
+import { bigMoneyParts,
   categories,
   duration,
   money,
@@ -71,11 +71,7 @@ export default function DirectPlanSummary({
           </span>
           <Pill tone="sky">{saved ? "모의 저장됨" : "저장 전"}</Pill>
         </div>
-        <BigNumber
-          size="display"
-          value={(goal.amount / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}
-          unit={`만 원 · ${duration(p.months)}`}
-        />
+        <MoneyNumber size="display" krw={goal.amount} suffix={` · ${duration(p.months)}`} />
         <div className="home-rows">
           <KeyValueRow label="설정 월 예산" value={wonAmount(snapshot.budget)} />
           <KeyValueRow label="월 적립·투자" value={money(p.investment)} />
@@ -248,10 +244,7 @@ export function PlanDashboard({
       </h1>
       <section className="dash-card">
         <span className="dash-label">{targetLabel} 예상 수령액</span>
-        <BigNumber
-          value={(p.result / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 0 })}
-          unit="만 원"
-        />
+        <MoneyNumber krw={p.result} />
         <div
           className="dash-progress"
           role="img"
@@ -279,8 +272,8 @@ export function PlanDashboard({
             thickness={16}
             label={parts.map((part) => `${part.label} ${money(part.value)}`).join(", ")}
           >
-            <strong>{(p.monthly / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}</strong>
-            <small>만 원 / 월</small>
+            <strong>{bigMoneyParts(p.monthly).value}</strong>
+            <small>{bigMoneyParts(p.monthly).unit} / 월</small>
           </DonutChart>
           <ul className="dash-legend">
             {parts.map((part) => (

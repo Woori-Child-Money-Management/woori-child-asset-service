@@ -1,9 +1,9 @@
 import ServerHome from "./ServerHome";
 import { ServerPlanHistory } from "./ServerReviewFlow";
 import { useEffect, useMemo, useState } from "react";
-import { AiBanner, BigNumber, Button, Card, DonutChart, Icon, Notice } from "./components";
+import { AiBanner, Button, Card, DonutChart, Icon, Notice, MoneyNumber } from "./components";
 import { financeApi, type DashboardDetail, type DashboardSummary, type ServerFamily, type ServerFamilyDetail, type ServerConsent, type InvestmentProfile } from "./be2FinanceApi";
-import { money, type Child, type WonService } from "./model";
+import { bigMoneyParts, money, type Child, type WonService } from "./model";
 import type { FlowProps } from "./Registration";
 
 export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back, footer, openReview, pendingChildren, selectedChildId, onSelectChild, openService, openCapsule }: {
@@ -79,7 +79,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
         <h1 className="dash-title">{result.displayName}의 <span>{result.goal?.goalName ?? "목표"}</span><br />이렇게 준비해요</h1>
         <section className="dash-card">
           <span className="dash-label">{result.goal?.targetDate} 예상 수령액</span>
-          <BigNumber value={result.forecast?.expectedAmountKrw == null ? "—" : (result.forecast.expectedAmountKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 0 })} unit="만 원" />
+          <MoneyNumber krw={result.forecast?.expectedAmountKrw} />
           {ratio !== null && (
             <div className="dash-progress" role="img" aria-label={`목표 ${money(target)}의 ${ratio}% 전망`}>
               <span style={{ width: `${Math.min(100, ratio)}%` }} />
@@ -99,7 +99,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
           <span className="dash-label">매달 나눠 넣는 금액</span>
           <div className="dash-split">
             <DonutChart size={132} thickness={16} label="상품별 월 납입 비율" parts={result.items.map((item, i) => ({ value: item.monthlyAmountKrw, color: chartColors[i % chartColors.length], label: item.productName }))}>
-              <strong>{result.confirmedMonthlyContributionKrw == null ? "—" : (result.confirmedMonthlyContributionKrw / 10000).toLocaleString("ko-KR")}</strong><small>만 원 / 월</small>
+              <strong>{result.confirmedMonthlyContributionKrw == null ? "—" : bigMoneyParts(result.confirmedMonthlyContributionKrw).value}</strong><small>{result.confirmedMonthlyContributionKrw == null ? "만원" : bigMoneyParts(result.confirmedMonthlyContributionKrw).unit} / 월</small>
             </DonutChart>
             <ul className="dash-legend">{result.items.map((item, i) => <li key={item.productId}>
               <i style={{ background: chartColors[i % chartColors.length] }} aria-hidden="true" /><span>{item.productName}</span><span>{money(item.monthlyAmountKrw)}</span>

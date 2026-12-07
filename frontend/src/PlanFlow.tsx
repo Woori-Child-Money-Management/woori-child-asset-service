@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   AccentTitle,
-  BigNumber,
   Button,
   Card,
   Chart,
@@ -9,6 +8,7 @@ import {
   KeyValueRow,
   Notice,
   Pill,
+  MoneyNumber,
 } from "./components";
 import { categories, duration, money, products, productExample, won } from "./model";
 import { BASIC_ASSUMPTION, portfolioShare } from "./planning";
@@ -86,11 +86,7 @@ export default function PlanFlow({ s, update, go, footer, fail, notify, save, sa
           </span>
           <Pill tone="sky">{s.screen === "dashboard" ? "모의 저장됨" : "아직 저장 전"}</Pill>
         </div>
-        <BigNumber
-          size="display"
-          value={(goal.amount / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}
-          unit={`만 원 · ${duration(p.months)}`}
-        />
+        <MoneyNumber size="display" krw={goal.amount} suffix={` · ${duration(p.months)}`} />
         <div className="home-rows">
           <KeyValueRow label="현재 준비 자금" value={money(goal.current)} />
         </div>
