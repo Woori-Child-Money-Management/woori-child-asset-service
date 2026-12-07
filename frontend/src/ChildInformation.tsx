@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Icon, SignupField } from "./components";
-import { birthOrder, type Child } from "./model";
+import { birthOrder, MAX_CHILDREN, type Child } from "./model";
 import type { FlowProps } from "./Registration";
 
 const validBirth = (birth: string) => {
@@ -130,4 +130,70 @@ export default function ChildInformation({ s, update, go, footer, notify, fail, 
       })}
     </>
   );
+}
+
+const birthDigits = (birth: string) => birth.replace(/\D/g, "").slice(0, 8);
+const birthText = (birth: string) => {
+  const digits = birthDigits(birth);
+  return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6, 8)].filter(Boolean).join(".");
+};
+const isoBirth = (birth: string) => /^\d{4}-\d{2}-\d{2}$/.test(birth) && validBirth(birth);
+
+/** 서버 연동 자녀 등록 (캔버스 S09+S10): 자녀 수를 고르면 아래에 아이 수만큼 이름·생년월일 줄이 나와요. */
+export function ServerChildRegistration({ s, update, footer, fail, onContinue }:
+  FlowProps & { onContinue: (children: Child[]) => void }) {
+  // 자녀 정보 줄이 아직 없으면 처음엔 아무것도 고르지 않은 상태로 보여줘요.
+  const count = s.children.length >= s.childCount ? s.childCount : 0;
+  const children = s.children.slice(0, count);
+  const setCount = (n: number) => {
+    const next = Math.max(1, Math.min(MAX_CHILDREN, n));
+    update({
+      childCount: next,
+      children: Array.from({ length: next },
+        (_, i) => s.children[i] ?? { id: `child-${Date.now()}-${i}`, name: "", birth: "" }),
+    }, true);
+  };
+  const setChild = (index: number, patch: Partial<Child>) =>
+    update({ children: s.children.map((c, i) => (i === index ? { ...c, ...patch } : c)),
+      child: { ...s.child, saved: false } }, true);
+  const complete = count > 0 && children.length === count
+    && children.every((c) => c.name.trim() && isoBirth(c.birth));
+  return <>
+    <h1 className="signup-title">자녀가<br /><span>몇 명이세요?</span></h1>
+    <p className="signup-lead">함께 준비할 아이 수를 알려주세요.</p>
+    <div className="child-count-pills" role="radiogroup" aria-label="자녀 수">
+      {[1, 2, 3, 4].map((n) => {
+        const selected = n === 4 ? count >= 4 : count === n;
+        return <button key={n} type="button" role="radio" aria-checked={selected}
+          className={selected ? "active" : ""} onClick={() => setCount(n === 4 && count >= 4 ? count : n)}>
+          {n === 4 ? "4명 이상" : `${n}명`}
+        </button>;
+      })}
+    </div>
+    {count > 0 && <section className="child-rows" aria-label="아이 정보">
+      <strong>{count === 1 ? "아이에 대해 알려주세요" : "아이들에 대해 알려주세요"}</strong>
+      {children.map((c, i) => <div className="child-row" key={c.id}>
+        <span>{birthOrder(i)} 아이</span>
+        <div>
+          <input aria-label={`${birthOrder(i)} 아이 이름 또는 별명`} placeholder="이름 또는 별명" maxLength={20}
+            value={c.name} onChange={(event) => setChild(i, { name: event.target.value })} />
+          <input aria-label={`${birthOrder(i)} 아이 생년월일 8자리`} placeholder="생년월일 8자리" inputMode="numeric"
+            value={birthText(c.birth)} onChange={(event) => {
+              const digits = birthDigits(event.target.value);
+              setChild(i, { birth: digits.length === 8
+                ? `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}` : digits });
+            }} />
+        </div>
+      </div>)}
+      {count >= 4 && count < MAX_CHILDREN && <button type="button" className="child-add"
+        onClick={() => setCount(count + 1)}>+ 아이 한 명 더 추가</button>}
+    </section>}
+    {footer("다음 · 목표 설정", () => {
+      if (!complete) {
+        fail(count > 1 ? "모든 아이의 이름과 올바른 생년월일을 입력해 주세요." : "이름과 올바른 생년월일을 입력해 주세요.");
+        return;
+      }
+      onContinue(children.map((c) => ({ ...c, name: c.name.trim() })));
+    }, !complete)}
+  </>;
 }

@@ -17,7 +17,6 @@ import { mockApi, type AnalysisMode } from "./services";
 import { financeApi, FinanceApiError, type AnalysisDraft, type ConfirmedAnalysis, type DashboardSummary, type GoalDraft, type RegisteredChild, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
 import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
-import { ChildCount } from "./FamilyRegistration";
 import Home from "./Home";
 import PlanFlow from "./PlanFlow";
 import InitialDraftRecommendation, { type ServerPlanStage } from "./InitialDraftRecommendation";
@@ -29,7 +28,7 @@ import ReplanFlow from "./ReplanFlow";
 import { createDecreaseDraft, decreasePreview, finishReplan, increasePreview, isLegacyIncreaseFixture, mockSurplusEvent } from "./replan";
 import { canAnalyzeParent } from "./plan-household";
 import HouseholdAnalysis from "./HouseholdAnalysis";
-import ChildInformation from "./ChildInformation";
+import ChildInformation, { ServerChildRegistration } from "./ChildInformation";
 import GoalEntry from "./GoalEntry";
 import { ServerDashboard } from "./ServerDashboard";
 import {
@@ -792,7 +791,13 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         {serverFamily && ["start", "invite", "connect"].includes(screen) &&
           <ServerOnboarding {...props} family={serverFamily} joinInvitation={serverJoining} />}
         {!serverFamily && ["start", "assets"].includes(screen) && <Registration {...props} />}
-        {serverFamily && screen === "child-count" && <ChildCount {...props} />}
+        {serverFamily && screen === "child-count" && (
+          <ServerChildRegistration {...props} onContinue={(children) => {
+            setPendingChildren(children);
+            go("home", { children, childCount: children.length });
+            setPromptOpen(true);
+          }} />
+        )}
         {serverFamily && screen === "child" && (
           <ChildInformation {...props} onContinue={(children) => {
             setPendingChildren(children);

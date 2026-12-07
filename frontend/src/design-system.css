@@ -4528,3 +4528,81 @@
   padding: 8px 0;
   font-size: 14px;
 }
+
+/* S09+S10 자녀 수 + 아이 정보 (서버 연동 자녀 등록) */
+:root .app-shell .child-count-pills {
+  display: flex;
+  gap: 8px;
+  margin-top: 36px;
+}
+:root .app-shell .child-count-pills button {
+  flex: 1;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 17px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+:root .app-shell .child-count-pills button:last-child {
+  font-size: 15px;
+}
+:root .app-shell .child-count-pills button.active {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+:root .app-shell .child-rows {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border);
+}
+:root .app-shell .child-rows > strong {
+  display: block;
+  padding: 0 4px;
+  font-size: 17px;
+}
+:root .app-shell .child-row {
+  margin-top: 12px;
+}
+:root .app-shell .child-row > span {
+  display: block;
+  margin: 0 0 6px 4px;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 300;
+}
+:root .app-shell .child-row > div {
+  display: flex;
+  gap: 8px;
+}
+:root .app-shell .child-row input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+:root .app-shell .child-row input + input {
+  flex: 1.2;
+}
+:root .app-shell .child-add {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .app-shell .screen-child-count .signup-title {
+  font-weight: 700;
+}
