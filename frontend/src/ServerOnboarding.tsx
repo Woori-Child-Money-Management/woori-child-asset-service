@@ -18,12 +18,13 @@ function invitationLink(invitation: ServerIssuedInvitation, familyId: string) {
 
 function openJoinedFamily(guardianId: string, familyId: string) {
   const query = new URLSearchParams({ be2: "live", guardian: guardianId, family: familyId, joined: "1" });
-  window.location.assign(`${window.location.pathname}?${query}`);
+  window.location.assign(`${window.location.pathname}?${query}${window.location.hash}`);
 }
 
-export function ReceivedFamilyInvitations({ family, linkedInvitation }: {
+export function ReceivedFamilyInvitations({ family, linkedInvitation, onJoined }: {
   family: ServerFamily;
   linkedInvitation?: { invitationId: string; token: string };
+  onJoined?: () => Promise<void>;
 }) {
   const { guardianId, familyId } = family;
   const api = useMemo(() => financeApi(guardianId, familyId), [guardianId, familyId]);
@@ -55,7 +56,8 @@ export function ReceivedFamilyInvitations({ family, linkedInvitation }: {
     try {
       const joined = linkedInvitation ? await api.acceptInvitation(linkedInvitation.token)
         : await api.acceptReceivedInvitation(invitationId);
-      openJoinedFamily(guardianId, joined.familyId);
+      if (onJoined) await onJoined();
+      else openJoinedFamily(guardianId, joined.familyId);
     } catch (reason) {
       setError(message(reason));
       setBusy(false);

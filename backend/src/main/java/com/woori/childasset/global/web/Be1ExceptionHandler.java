@@ -19,7 +19,7 @@ import com.woori.childasset.global.error.ErrorCode;
  * Error JSON for BE1 controllers only. Other modules keep their own handlers until the team
  * agrees to share one.
  */
-@RestControllerAdvice(basePackages = {"com.woori.childasset.family", "com.woori.childasset.consent"})
+@RestControllerAdvice(basePackages = {"com.woori.childasset.family", "com.woori.childasset.consent", "com.woori.childasset.auth"})
 public class Be1ExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)

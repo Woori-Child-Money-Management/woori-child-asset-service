@@ -1,6 +1,8 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import AuthenticatedApp from "./AuthenticatedApp";
+import { authEnabled } from "./authApi";
 import "./index.css";
 import "./onboarding.css";
 import "./planning-ui.css";
@@ -25,7 +27,7 @@ const liveRequested = import.meta.env.DEV
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {liveRequested
+    {authEnabled ? <AuthenticatedApp /> : liveRequested
       ? guardianId && familyId
         ? <App startAtHome={query.get("be4") === "home"} startAtRegistration={query.get("joined") === "1"}
             receivedInvitation={receivedInvitation}

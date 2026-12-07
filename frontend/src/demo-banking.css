@@ -1,0 +1,331 @@
+.demo-bank {
+  width: 100%;
+  max-width: var(--app-width);
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: var(--page-gutter);
+  color: var(--color-ink);
+  background: #f3f6fb;
+}
+
+.demo-bank h1, .demo-bank h2, .demo-bank p { margin: 0; }
+
+.demo-bank-launch {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  background: #e8effc;
+}
+
+.demo-bank-launch h1 { font-size: 26px; }
+.demo-bank-app {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.demo-bank-app-icon,
+.demo-bank-service-icon {
+  display: grid;
+  place-items: center;
+  background: #203d78;
+  color: white;
+}
+
+.demo-bank-app-icon {
+  width: 76px;
+  height: 76px;
+  border-radius: 26px;
+  box-shadow: 0 8px 24px #203d7838;
+}
+
+.demo-bank-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.demo-bank-header .button { width: auto; min-height: 44px; }
+.demo-bank-icon-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: white;
+  color: #203d78;
+  cursor: pointer;
+}
+
+.demo-bank-menu-icon { display: grid; gap: 4px; }
+.demo-bank-menu-icon i {
+  display: block;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.demo-bank-category {
+  margin-top: 16px;
+  padding: 20px;
+  border-radius: 20px;
+  background: white;
+}
+
+.demo-bank-category h2 { font-size: 20px; }
+.demo-bank-category li { color: var(--color-muted); }
+
+.demo-bank-directory-title {
+  display: grid;
+  gap: 14px;
+  padding-block: 12px;
+}
+
+.demo-bank-directory-title h1 { font-size: 28px; }
+.demo-bank-directory-title .button { width: fit-content; min-height: 44px; }
+.demo-bank-category h2 { margin-bottom: 12px; scroll-margin-top: 16px; }
+.demo-bank-category ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.demo-bank-category li { padding-block: 15px; }
+.demo-bank-category li + li { border-top: 1px solid var(--color-border); }
+.demo-bank-service {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  padding: 14px;
+  border: 0;
+  border-radius: 16px;
+  background: #e8effc;
+  color: #203d78;
+  text-align: left;
+  cursor: pointer;
+}
+
+.demo-bank-service-icon { flex: 0 0 40px; height: 40px; border-radius: 13px; }
+.demo-bank-service strong, .demo-bank-service small { display: block; }
+.demo-bank-service small { margin-top: 4px; color: var(--color-muted); }
+.demo-bank-error { color: var(--color-ink); }
+
+/* The demo uses the service palette across launch, sign-in and navigation. */
+.demo-bank-launch {
+  background: radial-gradient(ellipse at 50% 42%, #d7e9ff 0%, #eef6ff 56%, #fff 100%);
+}
+
+.demo-bank-launch h1 { color: #1b386b; }
+.demo-bank-app-icon {
+  background: linear-gradient(148deg, #2e8df3, #1854b0);
+  outline: 5px solid #fff9;
+}
+
+.demo-bank-home {
+  padding-bottom: 0;
+  background: linear-gradient(165deg, #f3f6fb 24%, #e9f3fc 50%, #fff 76%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo-bank-home-enter { animation: demo-bank-home-fade-in 300ms ease-out both; }
+}
+
+@keyframes demo-bank-home-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.demo-bank-wordmark { display: flex; align-items: center; gap: 8px; color: #1c4476; }
+.demo-bank-winter {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 198px;
+  padding: 28px 20px;
+  border-radius: 30px 12px 30px 12px;
+  background: linear-gradient(132deg, #152d59 28%, #3a638a 75%, #5c85a1);
+  color: white;
+}
+
+.demo-bank-winter-copy { position: relative; z-index: 1; }
+.demo-bank-winter h1 {
+  font-size: clamp(25px, 6.5vw, 36px);
+  line-height: 1.15;
+  word-break: keep-all;
+}
+
+.demo-bank-winter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  color: #def3ff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.demo-bank-winter-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44%;
+  pointer-events: none;
+}
+
+.demo-bank-winter-art svg { position: absolute; top: 19%; left: 18%; color: #e6f8ff; }
+.demo-bank-moon {
+  position: absolute;
+  top: 16%;
+  right: 12%;
+  width: 45%;
+  max-width: 80px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #d9f3f9;
+  box-shadow: 0 0 24px #c6eff69e;
+}
+
+.demo-bank-mountain {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  height: 61%;
+  width: 100%;
+  background: linear-gradient(155deg, #effaff 36%, #81aed1 37%, #9bc4dd);
+  clip-path: polygon(0 100%, 38% 22%, 59% 54%, 85% 9%, 100% 35%, 100% 100%);
+}
+
+.demo-bank-account, .demo-bank-recommended { margin-top: 24px; }
+.demo-bank-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.demo-bank-section-header h2, .demo-bank-recommended h2 { font-size: 20px; }
+.demo-bank-home [tabindex="-1"] { scroll-margin-top: 16px; }
+.demo-bank-balance-toggle {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: #345b89;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.demo-bank-account-card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dbe7f3;
+  border-radius: 18px;
+  box-shadow: 0 6px 20px #234b7510;
+}
+
+.demo-bank-account-card h3 { margin: 0 0 3px; font-size: 16px; }
+.demo-bank-account-card p { color: var(--color-muted); font-size: 13px; }
+.demo-bank-account-card .demo-bank-service-icon { width: 40px; background: #e5f0fc; color: #245c9d; }
+.demo-bank-balance {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-top: 6px;
+  font-size: 26px;
+  line-height: 1.2;
+  color: #182e4d;
+}
+
+.demo-bank-home .demo-bank-home-service { margin-block: 12px 24px; background: #eaeaf9; }
+.demo-bank-home-service > svg { margin-left: auto; flex-shrink: 0; }
+.demo-bank-bottom-nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-inline: calc(-1 * var(--page-gutter));
+  padding: 6px var(--page-gutter) max(6px, env(safe-area-inset-bottom));
+  border-top: 1px solid #dbe7f3;
+  background: #fff;
+}
+
+.demo-bank-bottom-nav button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-height: 44px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #43536a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.demo-bank-bottom-nav button:first-child { background: #ecf4ff; color: #194e90; }
+.demo-bank-bottom-nav button:focus-visible, .demo-bank-winter button:focus-visible { outline: 2px solid currentColor; }
+
+.demo-bank-directory {
+  height: 100dvh;
+  min-height: 0;
+  overflow-y: auto;
+  background: #fff;
+}
+
+.demo-bank-category .demo-bank-action-row { padding: 0; }
+.demo-bank-menu-entry {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 15px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.demo-bank-menu-user { margin-right: auto; }
+.demo-bank-directory-title { padding-block: 20px; }
+.demo-bank-directory-title .button { border-radius: 999px; }
+.demo-bank-category { padding-inline: 16px; border: 1px solid #e2eaf4; }
+.demo-bank-service { background: #e9f3ff; }
+
+.auth-page.demo-bank-login {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-top: var(--page-gutter);
+  background: linear-gradient(#f2f8ff 0%, #fff 205px);
+}
+
+.demo-bank-login > .demo-bank-icon-button { flex: none; width: 44px; margin-bottom: clamp(24px, 7vh, 68px); }
+.demo-bank-login .auth-card { border: 0; padding: 0; gap: 16px; background: transparent; }
+.demo-bank-login .auth-card h1 { text-align: center; }
+.demo-bank-login .auth-form { gap: 14px; }
+.demo-bank-login .auth-form input { min-height: 52px; }
+.demo-bank-login .auth-form > button { margin-top: 6px; }

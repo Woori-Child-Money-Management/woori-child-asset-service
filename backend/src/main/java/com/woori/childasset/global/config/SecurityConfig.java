@@ -6,6 +6,8 @@ import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -15,6 +17,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
@@ -47,9 +51,11 @@ public class SecurityConfig {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment,
+            ObjectProvider<JwtDecoder> decoders,
+            @Qualifier("authBearerFailure") ObjectProvider<AuthenticationEntryPoint> bearerFailures) throws Exception {
         http
-                // Bearer/header APIs do not use cookies; CSRF is revisited with login (F14).
+                // Authentication cookie routes have their own CSRF-protected chain.
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -69,7 +75,7 @@ public class SecurityConfig {
                                 InitialPlanController.ACTIVE_GOAL_PATH, DashboardController.PATH,
                                 DashboardController.DETAIL_PATH, "/api/v1/products", "/api/v1/products/*").authenticated()
                         .requestMatchers(HttpMethod.PATCH, InitialPlanController.DRAFT_PATH).authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/me/investment-profile").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/me/investment-profile").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/me/investment-profile",
                                 "/api/v1/families/*/members/me/relationship").authenticated()
                         .requestMatchers(HttpMethod.DELETE, InitialPlanController.GOAL_PATH).authenticated()
@@ -80,13 +86,18 @@ public class SecurityConfig {
                                 write(request, response, ErrorCode.UNAUTHENTICATED))
                         .accessDeniedHandler((request, response, e) ->
                                 write(request, response, ErrorCode.FORBIDDEN)));
-        if (environment.acceptsProfiles(Profiles.of("local"))) {
+        var bearerFailure = bearerFailures.getIfAvailable();
+        if (bearerFailure != null) {
+            http.oauth2ResourceServer(o -> o.jwt(j -> j.decoder(decoders.getObject()))
+                    .authenticationEntryPoint(bearerFailure));
+            http.exceptionHandling(errors -> errors.authenticationEntryPoint(bearerFailure));
+        } else if (environment.acceptsProfiles(Profiles.of("local"))) {
             http.addFilterBefore(new DemoGuardianHeaderFilter(), AnonymousAuthenticationFilter.class);
         }
         return http.build();
     }
 
-    private static void write(HttpServletRequest request, HttpServletResponse response, ErrorCode code)
+    static void write(HttpServletRequest request, HttpServletResponse response, ErrorCode code)
             throws IOException {
         response.setStatus(code.status().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

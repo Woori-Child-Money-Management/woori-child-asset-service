@@ -1,6 +1,7 @@
 package com.woori.childasset.planreview;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -18,8 +19,9 @@ import java.util.UUID;
 class ReviewSecurity {
     @Bean
     @Order(1)
-    SecurityFilterChain reviewEndpoints(HttpSecurity http, ObjectProvider<JwtDecoder> decoders, org.springframework.core.env.Environment environment)
-            throws Exception {
+    SecurityFilterChain reviewEndpoints(HttpSecurity http, ObjectProvider<JwtDecoder> decoders,
+            org.springframework.core.env.Environment environment,
+            @Qualifier("authBearerFailure") ObjectProvider<AuthenticationEntryPoint> bearerFailures) throws Exception {
         var bearerError = new BearerTokenAuthenticationEntryPoint();
         AuthenticationEntryPoint unauthorized = (request, response, failure) -> {
             bearerError.commence(request, response, failure);
@@ -31,6 +33,8 @@ class ReviewSecurity {
                         """, UUID.randomUUID());
             }
         };
+        var bearerFailure = bearerFailures.getIfAvailable();
+        var entryPoint = bearerFailure == null ? unauthorized : bearerFailure;
         http.securityMatcher(
                         "/review-events/**",
                         "/goals/*/plan-changes",
@@ -40,13 +44,13 @@ class ReviewSecurity {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a.anyRequest().authenticated())
-                .exceptionHandling(e -> e.authenticationEntryPoint(unauthorized));
-        if (environment.acceptsProfiles(org.springframework.core.env.Profiles.of("local"))) {
+                .exceptionHandling(e -> e.authenticationEntryPoint(entryPoint));
+        if (bearerFailure == null && environment.acceptsProfiles(org.springframework.core.env.Profiles.of("local"))) {
             http.addFilterBefore(new com.woori.childasset.global.security.DemoGuardianHeaderFilter(),
                     org.springframework.security.web.authentication.AnonymousAuthenticationFilter.class);
         }
         var decoder = decoders.getIfAvailable();
-        if (decoder != null) http.oauth2ResourceServer(o -> o.jwt(j -> j.decoder(decoder)).authenticationEntryPoint(unauthorized));
+        if (decoder != null) http.oauth2ResourceServer(o -> o.jwt(j -> j.decoder(decoder)).authenticationEntryPoint(entryPoint));
         return http.build();
     }
 }
