@@ -40,6 +40,7 @@ public final class MockMyDataServer implements AutoCloseable {
     public static void main(String[] args) throws IOException {
         var dataSource = new DriverManagerDataSource(requiredEnv("MOCK_DB_URL"),
                 requiredEnv("MOCK_DB_USER"), requiredEnv("MOCK_DB_PASSWORD"));
+        dataSource.setDriverClassName("com.mysql.cj.jdbc.Driver");
         var address = new InetSocketAddress(System.getenv().getOrDefault("MOCK_BIND_ADDRESS", "127.0.0.1"),
                 Integer.parseInt(System.getenv().getOrDefault("MOCK_PORT", "8081")));
         var mock = new MockMyDataServer(address, dataSource);
@@ -78,6 +79,33 @@ public final class MockMyDataServer implements AutoCloseable {
                 send(exchange, 400, Map.of("code", "INVALID_INPUT"));
                 return;
             } catch (RuntimeException exception) {
+
+                int depth = 0;
+
+                for (Throwable cause = exception;
+                     cause != null && depth < 8;
+                     cause = cause.getCause(), depth++) {
+
+                    System.err.println(
+                            "MOCK_API_ERROR: " + cause.getClass().getName()
+                    );
+
+                    if (cause instanceof java.sql.SQLException sqlException) {
+                        System.err.println(
+                                "SQL_STATE=" + sqlException.getSQLState()
+                        );
+                        System.err.println(
+                                "SQL_ERROR_CODE=" + sqlException.getErrorCode()
+                        );
+                    }
+
+                    if (cause.getStackTrace().length > 0) {
+                        System.err.println(
+                                "ERROR_LOCATION=" + cause.getStackTrace()[0]
+                        );
+                    }
+                }
+
                 send(exchange, 503, Map.of("code", "MOCK_UNAVAILABLE"));
                 return;
             }

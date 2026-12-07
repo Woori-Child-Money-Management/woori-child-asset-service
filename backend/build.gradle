@@ -97,3 +97,17 @@ tasks.register('runLocalRecommendation', JavaExec) {
     mainClass = 'com.woori.localbackend.LocalRecommendationApplication'
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
+
+tasks.register('mockBootJar',
+        org.springframework.boot.gradle.tasks.bundling.BootJar) {
+
+    dependsOn tasks.named('classes')
+
+    archiveFileName = 'mock-app.jar'
+
+    mainClass = 'com.woori.mockmydata.MockMyDataServer'
+
+    classpath = sourceSets.main.runtimeClasspath
+
+    targetJavaVersion.set(JavaVersion.VERSION_21)
+}
