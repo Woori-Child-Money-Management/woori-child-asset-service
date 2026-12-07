@@ -1,3 +1,4 @@
+import { demoEnabled, hasConsecutiveDemoPeriods } from "./demo-mode";
 import { createUuid } from "./uuid";
 import { investmentTypes } from "./investment-policy";
 import { ServerPlanHistory } from "./ServerReviewFlow";
@@ -87,6 +88,8 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   }, [api, childId, reviewWaitUntil]);
 
   async function startFollowUp() {
+    if (!demoEnabled || homeFamily?.myRole !== "OWNER" || !result || "items" in result) return;
+    const baselineMonths = result.financeSummary.analysisMonths;
     setStartingFollowUp(true);
     setFollowUpError("");
     try {
@@ -95,6 +98,10 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
       followUpKey.current = null;
       if ("reasonCode" in draft) {
         setFollowUpError("재분석할 자료가 부족해요. 금융정보 연결을 확인해 주세요.");
+        return;
+      }
+      if (!hasConsecutiveDemoPeriods(baselineMonths, draft.analysisMonths)) {
+        setFollowUpError("분석 기간이 이어지지 않아요. 시연 설정을 확인해 주세요.");
         return;
       }
       onFollowUpDraft(draft);
@@ -178,7 +185,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   const event = isOwner ? result.activeReviewEvent : null;
   // The March rehearsal uses February 2027 as its latest completed month.
   const followUpConfirmed = result.financeSummary.analysisMonths.some((month) => month >= "2027-02");
-  const showFollowUp = import.meta.env.DEV && isOwner && Boolean(featured) && !event && !followUpConfirmed;
+  const showFollowUp = demoEnabled && isOwner && Boolean(featured) && !event && !followUpConfirmed;
   const provisionalDecrease = followUpDraft
     && followUpDraft.reviewGroups.every((group) => group.classification !== "INCLUDED" || group.totalKrw !== null)
     && previewTotals(followUpDraft, {}).monthlyAvailableKrw < result.financeSummary.monthlyAvailableKrw;

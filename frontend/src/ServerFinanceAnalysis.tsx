@@ -1,3 +1,4 @@
+import { demoEnabled } from "./demo-mode";
 import { createUuid } from "./uuid";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Icon, Notice } from "./components";
@@ -175,7 +176,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   async function start() {
     if (!canStart) return;
     const key = startKey.current ??= createUuid();
-    const result = await (import.meta.env.DEV ? api.startPeriod(key, "BASELINE") : api.start(key));
+    const result = await (demoEnabled ? api.startPeriod(key, "BASELINE") : api.start(key));
     if (!active.current) return;
     startKey.current = null;
     if ("reasonCode" in result) {

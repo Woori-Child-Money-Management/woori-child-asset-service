@@ -1,3 +1,5 @@
+import { isDemoEnabled, hasConsecutiveDemoPeriods } from "../src/demo-mode";
+import demoScenario from "../../infra/database/demo/be2-institution-selection/scenario.json";
 import { createUuid } from "../src/uuid";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -250,4 +252,42 @@ test("UUID generation rejects missing cryptographic APIs", () => {
   for (const cryptoApi of [undefined, {}]) {
     withUuidCrypto(cryptoApi, () => assert.throws(() => createUuid(), /Cryptographic random number generation is unavailable/));
   }
+});
+
+test("demo controls default off in production and require literal true; DEV remains enabled", () => {
+  for (const value of [undefined, "", "false", "FALSE", "TRUE", "1", " true "]) {
+    assert.equal(isDemoEnabled(false, value), false);
+    assert.equal(isDemoEnabled(true, value), true);
+  }
+  assert.equal(isDemoEnabled(false, "true"), true);
+  assert.equal(isDemoEnabled(true, "true"), true);
+});
+
+test("the seeded baseline and follow-up cover consecutive three-month windows across the year", () => {
+  function completedMonths(instant: string) {
+    const date = new Date(instant);
+    return [-3, -2, -1].map((offset) =>
+      new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1)).toISOString().slice(0, 7));
+  }
+  const baseline = completedMonths(demoScenario.main.mockAnalysisInstant);
+  const followUp = completedMonths(demoScenario.agent.mockAnalysisInstant);
+  assert.deepEqual(baseline, ["2026-09", "2026-10", "2026-11"]);
+  assert.deepEqual(followUp, ["2026-12", "2027-01", "2027-02"]);
+  assert.equal(hasConsecutiveDemoPeriods(baseline, followUp), true);
+  assert.equal(hasConsecutiveDemoPeriods(["2025-10", "2025-11", "2025-12"], ["2026-01", "2026-02", "2026-03"]), true);
+});
+
+test("demo follow-up rejects incomplete, overlapping, duplicated, unordered or non-adjacent months", () => {
+  const baseline = ["2026-09", "2026-10", "2026-11"];
+  const followUp = ["2026-12", "2027-01", "2027-02"];
+  for (const invalid of [[], ["2026-12"], ["2026-12", "2027-01"], baseline,
+    ["2026-11", "2026-12", "2027-01"], ["2027-01", "2027-02", "2027-03"],
+    ["2026-12", "2026-12", "2027-01"], ["2027-01", "2026-12", "2027-02"],
+    ["2026-12", "2027-02", "2027-03"], ["2026-12", "2027-13", "2027-02"],
+    ["2026-12", "2027-1", "2027-02"]]) {
+    assert.equal(hasConsecutiveDemoPeriods(baseline, invalid), false, JSON.stringify(invalid));
+  }
+  assert.equal(hasConsecutiveDemoPeriods([], followUp), false);
+  assert.equal(hasConsecutiveDemoPeriods(["2026-09", "2026-09", "2026-11"], followUp), false);
+  assert.equal(hasConsecutiveDemoPeriods(["2026-09", "2026-10", "invalid"], followUp), false);
 });
