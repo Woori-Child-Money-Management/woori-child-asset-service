@@ -7,3 +7,11 @@ export function manWon(krw: number) {
   if (!man) return `${sign}${rest.toLocaleString("ko-KR")}원`;
   return rest ? `${sign}${man.toLocaleString("ko-KR")}만 ${rest.toLocaleString("ko-KR")}원` : `${sign}${man.toLocaleString("ko-KR")}만원`;
 }
+
+/** 큰 숫자 칸용으로 숫자와 단위를 나눠요: 300000 → ["30", "만원"], 125000 → ["125,000", "원"]. */
+export function manWonParts(krw: number): [string, string] {
+  const value = Math.round(krw);
+  return value % 10000 === 0
+    ? [(value / 10000).toLocaleString("ko-KR"), "만원"]
+    : [value.toLocaleString("ko-KR"), "원"];
+}

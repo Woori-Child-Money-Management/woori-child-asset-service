@@ -1,0 +1,679 @@
+/* ───────── 에이전트 감액 검토 화면 (잉여자금 감소 안내 → 감액 검토 → 상품 구성 → 최종 확인 → 완료) ─────────
+   Claude Design 캔버스 E1~E5 기준. 색·크기는 :root 변수만 써요. */
+
+/* 머리 바: 테두리 없음, 제목 정중앙, 하늘색 바탕 */
+:root .app-shell:has(.agent-flow) > .header {
+  position: relative;
+  background: var(--color-sky);
+}
+:root .app-shell:has(.agent-flow) > .header .icon-button,
+:root .app-shell:has(.agent-flow) > .header .demo-pill {
+  border: 0;
+}
+:root .app-shell:has(.agent-flow) > .header strong {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  flex: none;
+  max-width: calc(100% - 152px);
+  text-align: center;
+  font-size: 15px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root .app-shell:has(.agent-flow) > .header .demo-pill {
+  margin-left: auto;
+}
+:root .app-shell:has(.agent-flow) > .stepper {
+  display: none;
+}
+:root .phone-display:has(.agent-flow) :is(.phone-status, .phone-home),
+:root:has(.agent-flow) .bottom-bar {
+  background: var(--color-sky);
+}
+:root:has(.agent-flow) .bottom-bar {
+  border-top-color: var(--color-line);
+}
+:root .app-shell .main:has(> .agent-flow) {
+  background: var(--color-sky);
+}
+
+/* 본문 */
+:root .app-shell .agent-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 28px;
+}
+:root .app-shell .agent-flow > .accent-title {
+  margin: 0 4px;
+  font-size: var(--text-question);
+  font-weight: 700;
+}
+:root .app-shell .agent-flow .notice,
+:root .app-shell .agent-flow .check-label,
+:root .app-shell .agent-flow > .button {
+  margin: 0;
+}
+:root .app-shell .agent-flow .agent-done-pill {
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+/* 흰 카드 */
+:root .app-shell .agent-flow .agent-card {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: none;
+  padding: 20px;
+  gap: 14px;
+}
+:root .agent-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+:root .agent-card-head > strong {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .agent-card-head > .agent-caption-label {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .agent-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 300;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* 작은 글씨(캡션)는 Light 300 */
+:root .agent-caption,
+:root .agent-note,
+:root .agent-flow .field small,
+:root .agent-flow .field .hint {
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+:root .agent-note {
+  margin: 0 4px;
+  font-size: 12px;
+}
+:root .agent-card .agent-note {
+  margin: 0;
+}
+
+/* 큰 숫자 */
+:root .agent-number-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+:root .agent-number {
+  font-size: var(--text-number);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+}
+:root .agent-number.is-accent {
+  color: var(--color-primary);
+}
+:root .agent-number > span {
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-muted);
+}
+:root .agent-number.is-large {
+  font-size: 44px;
+}
+
+/* 비교 한 줄 */
+:root .agent-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+}
+:root .agent-row-label {
+  color: var(--color-muted);
+}
+:root .agent-row-value {
+  text-align: right;
+  white-space: nowrap;
+}
+:root .agent-row-before {
+  font-size: var(--text-description);
+  color: var(--color-placeholder);
+}
+:root .agent-row b {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .agent-row b.is-accent {
+  color: var(--color-primary);
+}
+:root .agent-divider {
+  border-top: 1px solid var(--color-border);
+}
+
+/* 말풍선 */
+:root .agent-bubble {
+  max-width: 310px;
+  padding: 14px 18px;
+  border-radius: 6px var(--radius-box) var(--radius-box) var(--radius-box);
+  background: var(--color-surface);
+  font-size: var(--text-body);
+  line-height: 1.55;
+  color: var(--color-ink);
+}
+
+/* 막대그래프 */
+:root .agent-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  height: 150px;
+}
+:root .agent-bar {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+:root .agent-bar > strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .agent-bar > i {
+  width: 100%;
+  border-radius: 10px;
+  background: var(--color-primary-mid);
+}
+:root .agent-bar > span {
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+:root .agent-bar.is-base > i {
+  background: var(--color-primary-soft);
+}
+:root .agent-bar.is-current > i {
+  background: var(--color-primary);
+}
+:root .agent-bar.is-current > :is(strong, span) {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+/* 비율 막대 */
+:root .agent-split {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: var(--radius-button);
+  overflow: hidden;
+}
+:root .agent-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+:root .agent-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-muted);
+}
+:root .agent-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* 목표 진행 막대 */
+:root .agent-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+:root .agent-progress-track {
+  height: 10px;
+  border-radius: var(--radius-button);
+  overflow: hidden;
+  background: var(--color-gray-bg);
+}
+:root .agent-progress-track > span {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+}
+:root .agent-progress-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-muted);
+}
+
+/* 상품 목록 */
+:root .agent-product {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--color-border);
+  font-size: 15px;
+  color: var(--color-ink);
+}
+:root .agent-product:last-child {
+  padding-bottom: 0;
+}
+:root .agent-product-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+:root .agent-product-name > span {
+  white-space: nowrap;
+}
+:root .agent-product-name > small {
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-muted);
+}
+:root .agent-product-amount {
+  white-space: nowrap;
+}
+:root .agent-product-amount.is-accent {
+  font-size: var(--text-description);
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+/* 화면 안 선택 버튼 (주 버튼 하나 + 흰 버튼 하나) */
+:root .agent-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+:root .app-shell .agent-choice {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-weight: 400;
+}
+:root .app-shell .agent-choice.is-primary {
+  min-height: 56px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 17px;
+  font-weight: 700;
+}
+:root .app-shell .agent-choice:disabled {
+  background: var(--color-disabled);
+  color: var(--color-placeholder);
+}
+:root .agent-choice-arrow {
+  display: inline-flex;
+}
+
+/* 입력 카드 안의 선택·입력 */
+:root .app-shell .agent-card .direct-select-label,
+:root .app-shell .agent-card .field {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--text-description);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .agent-card .field > span {
+  margin: 0;
+  font-size: var(--text-description);
+  font-weight: 700;
+}
+:root .app-shell .agent-card .direct-select-label > select {
+  margin: 0;
+  min-height: 52px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-input);
+  font-size: 15px;
+  font-weight: 400;
+}
+:root .app-shell .agent-card .input-wrap {
+  border: 2px solid var(--color-primary);
+}
+:root .app-shell .agent-card .input-wrap input {
+  font-size: var(--text-section);
+  font-weight: 700;
+}
+:root .app-shell .agent-card .agent-card-option {
+  margin: 0;
+}
+
+:root .agent-row-label > .agent-row-name {
+  font-size: 15px;
+  color: var(--color-ink);
+}
+
+/* 접는 영역: 금액 직접 고치기, AI 설명 */
+:root .app-shell .agent-flow details.agent-edit {
+  display: block;
+  padding: 18px 20px;
+}
+:root .agent-edit > summary,
+:root .agent-why > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 24px;
+  font-size: 15px;
+  color: var(--color-ink);
+}
+:root .agent-why > summary {
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-primary);
+}
+:root .agent-edit > summary::-webkit-details-marker,
+:root .agent-why > summary::-webkit-details-marker {
+  display: none;
+}
+:root .agent-edit > summary::after,
+:root .agent-why > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin: 0 4px 4px;
+}
+:root :is(.agent-edit, .agent-why)[open] > summary::after {
+  transform: rotate(-135deg);
+  margin-bottom: -4px;
+}
+:root .app-shell .agent-edit[open] > summary {
+  margin-bottom: 14px;
+}
+:root .app-shell .agent-edit .field {
+  margin: 0 0 14px;
+}
+:root .agent-why > p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+/* 계산 중: 점 3개 + 회색 자리표시 */
+:root .agent-dots {
+  display: inline-flex;
+  gap: 5px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+:root .agent-dots > i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  animation: agent-dot 1.2s ease-in-out infinite;
+}
+:root .agent-dots > i:nth-child(2) { animation-delay: 0.2s; }
+:root .agent-dots > i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes agent-dot {
+  0%, 80%, 100% { opacity: 0.3; }
+  40% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .agent-dots > i { animation: none; }
+}
+:root .agent-skeleton .agent-card-head > strong {
+  color: var(--color-placeholder);
+}
+:root .agent-skeleton .agent-row > i {
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--color-gray-bg);
+}
+
+/* 쓸 수 있는 돈 식: 90만원 − 30만원 = 60만원 */
+:root .agent-equation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+:root .agent-equation-op {
+  font-size: 18px;
+  color: var(--color-placeholder);
+}
+:root .agent-equation-cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border-radius: var(--radius-input);
+  background: var(--color-gray-bg);
+}
+:root .agent-equation-cell > b {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+:root .agent-equation-cell > span {
+  font-size: 12px;
+  font-weight: 300;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+:root .agent-equation-cell.is-accent {
+  background: var(--color-sky);
+}
+:root .agent-equation-cell.is-accent > b {
+  font-size: 18px;
+  color: var(--color-primary);
+}
+
+/* 막대그래프 작게 (1번 화면 한 화면에 맞추기) */
+:root .agent-bars.is-compact {
+  height: 92px;
+}
+
+/* 금액 직접 조정 (P01-2 틀) */
+:root .app-shell .agent-flow .agent-stepper {
+  margin-top: 0;
+}
+:root .agent-stepper .server-goal-amount b {
+  font-size: 30px;
+}
+:root .app-shell .agent-flow .agent-stepper .server-goal-amount.is-editing input[inputmode] {
+  font-size: 30px;
+}
+:root .agent-room {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .agent-room .server-goal-bar {
+  background: var(--color-sky);
+}
+:root .agent-room > p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .agent-room .is-over {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+/* 흰 알약 보조 버튼 (화면 안) */
+:root .app-shell .agent-flow .agent-link-button {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-weight: 400;
+}
+:root .agent-link-button svg {
+  color: var(--color-primary);
+}
+:root .app-shell .agent-flow .agent-link-button:disabled {
+  color: var(--color-placeholder);
+}
+
+/* 약관 동의 */
+:root .agent-check {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+:root .agent-check > label {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: var(--text-description);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+:root .agent-check.is-strong > label {
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .agent-check input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+:root .agent-check-box {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-line);
+}
+:root .agent-check input:checked + .agent-check-box {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .agent-check input:focus-visible + .agent-check-box {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+:root .agent-check > details {
+  display: contents;
+}
+:root .agent-check > details > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+:root .agent-check > details > summary::-webkit-details-marker {
+  display: none;
+}
+:root .agent-check > details > summary::after {
+  content: " ›";
+}
+:root .agent-check > details > p {
+  flex-basis: 100%;
+  margin: 0 0 8px 32px;
+  font-size: 12px;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+:root .agent-number.is-display {
+  font-size: var(--text-display);
+}
+:root .agent-card-head > .agent-total {
+  font-size: var(--text-section);
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .app-shell .agent-flow .agent-card.agent-terms {
+  gap: 0;
+  padding-block: 12px;
+}
+
+/* 계산식 칸이 좁을 때 숫자가 넘치지 않게 */
+:root .agent-equation-cell { min-width: 0; padding-inline: 2px; }
+:root .agent-equation-cell > b { font-size: 15px; letter-spacing: -0.02em; }
+:root .agent-equation-cell.is-accent > b { font-size: 16px; }
+/* 원 단위 금액 조정칸: 숫자가 줄바꿈되지 않게 */
+:root .app-shell .agent-stepper .server-goal-amount { flex: 1; min-width: 0; margin-inline: 8px; padding: 0 10px; }
+:root .agent-stepper .server-goal-amount b { font-size: 28px; white-space: nowrap; }

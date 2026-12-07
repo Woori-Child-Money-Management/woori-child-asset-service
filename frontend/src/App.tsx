@@ -49,6 +49,7 @@ const titles: Record<Screen, string> = {
   "surplus-proposal": "잉여자금 감소 안내",
   "replan-compare": "월 납입 감액 검토",
   "replan-products": "감액 후 상품 구성",
+  "replan-adjust": "금액 직접 조정",
   "replan-complete": "월 납입 조정 완료",
   splash: "우리아이 첫WON",
   home: "우리아이 첫WON",
@@ -271,8 +272,9 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       }
       else if (screen === "surplus-proposal") {
         if (serverPlanBusy) return;
-        if (serverReviewStage === "replan-products" || serverReviewStage === "replan-compare") {
-          setServerReviewStage(serverReviewStage === "replan-products" ? "replan-compare" : "surplus-proposal");
+        if (serverReviewStage !== "surplus-proposal") {
+          setServerReviewStage(serverReviewStage === "replan-adjust" ? "replan-products"
+            : serverReviewStage === "replan-products" ? "replan-compare" : "surplus-proposal");
           window.scrollTo(0, 0);
         } else go("home");
       }
@@ -373,7 +375,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           ...(oldDraft && prev.savedPlan ? {
             replanDraft: createDecreaseDraft(prev.savedPlan, event),
             draftPortfolio: null,
-            screen: ["surplus-proposal", "replan-compare", "replan-products", "products", "approval"].includes(prev.screen)
+            screen: ["surplus-proposal", "replan-compare", "replan-products", "replan-adjust", "products", "approval"].includes(prev.screen)
               ? "surplus-proposal" as Screen
               : prev.screen === "replan-complete" ? "home" as Screen : prev.screen,
           } : {}),
@@ -727,7 +729,11 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
             <Icon name="back" />
           </button>
         )}
-        <strong>{serverFamily && screen === "portfolio" ? serverPlanTitles[serverPlanStage] : titles[displayScreen]}</strong>
+        <strong>{serverFamily && screen === "portfolio" ? serverPlanTitles[serverPlanStage]
+          : screen === "approval" && s.savedPlan && s.replanDraft?.mode === "decrease" &&
+            !s.resolvedSurplusEvents?.includes(s.replanDraft.eventId) ? "월 납입 감액 최종 확인"
+          : serverFamily && screen === "surplus-proposal" && serverReviewStage === "replan-products" ? "월 납입 감액 최종 확인"
+          : titles[displayScreen]}</strong>
         {!serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
           DEMO
         </button>}
@@ -802,7 +808,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           <ServerReviewFlow key={serverReviewEvent} family={serverFamily} eventId={serverReviewEvent} footer={footer}
             stage={serverReviewStage} setStage={setServerReviewStage} onBusyChange={setServerPlanBusy} back={() => go("home")} />
         )}
-        {!serverFamily && ["surplus-proposal", "replan-compare", "replan-products", "replan-complete"].includes(
+        {!serverFamily && ["surplus-proposal", "replan-compare", "replan-products", "replan-adjust", "replan-complete"].includes(
           screen,
         ) && <ReplanFlow {...props} save={saveReplan} saving={saving} />}
         {serverFamily && ["start", "invite", "connect"].includes(screen) &&
