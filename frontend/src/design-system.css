@@ -5823,3 +5823,87 @@
   font-weight: 400;
   color: var(--color-muted);
 }
+/* R06 검토 카드 '자세히 보기' 거래내역 */
+:root .app-shell .review-ask-detail {
+  margin-top: 10px;
+}
+:root .app-shell .review-ask-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .app-shell .review-ask-toggle svg {
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+:root .app-shell .review-ask-toggle[aria-expanded="true"] svg {
+  transform: rotate(-90deg);
+}
+:root .app-shell .review-tx {
+  margin-top: 6px;
+  padding: 4px 14px;
+  border-radius: 14px;
+  background: var(--color-sky);
+}
+:root .app-shell .review-tx ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root .app-shell .review-tx li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+:root .app-shell .review-tx li + li {
+  border-top: 1px solid rgb(0 0 0 / 0.06);
+}
+:root .app-shell .review-tx li span {
+  min-width: 0;
+}
+:root .app-shell .review-tx li strong,
+:root .app-shell .review-tx li small {
+  display: block;
+}
+:root .app-shell .review-tx li strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root .app-shell .review-tx li small {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 300;
+}
+:root .app-shell .review-tx li b {
+  flex: none;
+  font-size: 14px;
+}
+:root .app-shell .review-tx-empty {
+  margin: 0;
+  padding: 10px 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .review-tx-more {
+  width: 100%;
+  min-height: 40px;
+  border: 0;
+  border-top: 1px solid rgb(0 0 0 / 0.06);
+  background: none;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
+}

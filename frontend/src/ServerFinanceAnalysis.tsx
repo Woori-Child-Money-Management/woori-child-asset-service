@@ -2,7 +2,7 @@ import { demoEnabled } from "./demo-mode";
 import { createUuid } from "./uuid";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Icon, Notice } from "./components";
-import { money } from "./model";
+import { money, won } from "./model";
 import { manWon } from "./man-won";
 import type { FlowProps } from "./Registration";
 import {
@@ -77,6 +77,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   const [choices, setChoices] = useState<Record<string, Selection["action"]>>({});
   const [transactions, setTransactions] = useState<Record<string, Transactions>>({});
   const [reviewing, setReviewing] = useState(false);
+  const [openDetails, setOpenDetails] = useState<Record<string, boolean>>({});
   const [reviewedGroups, setReviewedGroups] = useState<{ groupId: string; label: string; action: Selection["action"] }[]>([]);
   const [partnerName, setPartnerName] = useState("");
   const [sourceCount, setSourceCount] = useState(0);
@@ -164,6 +165,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     setDraft(value);
     setChoices({});
     setTransactions({});
+    setOpenDetails({});
     setReviewing(false);
     confirmKey.current = null;
   }
@@ -373,6 +375,14 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
               <p className="review-ask-q">{income ? "매달 들어오는 돈으로 계산할까요?" : "매달 나가는 고정지출이 맞나요?"}</p>
               <p className="review-ask-sub">{income ? "한 번만 들어온 돈이면 빼는 게 정확해요." : "맞으면 모을 수 있는 돈에서 빼고 계산해요."}</p>
             </>}
+          {group.totalKrw !== null && <ReviewTransactions group={group} open={Boolean(openDetails[group.groupId])}
+            list={transactions[group.groupId]} busy={busy}
+            onToggle={() => {
+              const opening = !openDetails[group.groupId];
+              setOpenDetails((current) => ({ ...current, [group.groupId]: opening }));
+              if (opening && !transactions[group.groupId]) void execute(() => readTransactions(group, false));
+            }}
+            onMore={() => void execute(() => readTransactions(group, true))} />}
           {canSelect && <div className="review-ask-actions" role="group" aria-label={`${group.label} 반영 여부`}>
             {!excludeOnly && <button type="button" aria-pressed={selected === "INCLUDE"} disabled={busy}
               onClick={() => choose("INCLUDE")}>{income ? "계산에 넣기" : "맞아요"}</button>}
@@ -431,6 +441,41 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
       }), busy)}
     </>
   );
+}
+
+/** R06 검토 카드의 '자세히 보기': 이 항목으로 묶인 실제 거래를 펼쳐 보여줘요. */
+function ReviewTransactions({ group, open, list, busy, onToggle, onMore }: {
+  group: ReviewGroup;
+  open: boolean;
+  list?: Transactions;
+  busy: boolean;
+  onToggle: () => void;
+  onMore: () => void;
+}) {
+  const panelId = `review-tx-${group.groupId}`;
+  return <div className="review-ask-detail">
+    <button type="button" className="review-ask-toggle" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
+      {open ? "접기" : "자세히 보기"}
+      <Icon name="arrow" size={14} />
+    </button>
+    {open && <div id={panelId} className="review-tx">
+      {!list ? <p className="review-tx-empty" role="status">거래내역을 불러오고 있어요.</p>
+        : list.items.length === 0 ? <p className="review-tx-empty">보여드릴 거래가 없어요.</p>
+        : <ul aria-label={`${group.label} 거래내역`}>{list.items.map((item) => (
+          <li key={item.itemId}>
+            <span><strong>{item.label ?? "거래처 정보 없음"}</strong><small>{txDate(item.transactionDate)}</small></span>
+            <b>{item.amountKrw === null ? "금액 비공개" : won(item.amountKrw)}</b>
+          </li>
+        ))}</ul>}
+      {list?.nextCursor && <button type="button" className="review-tx-more" disabled={busy} onClick={onMore}>거래 더 보기</button>}
+    </div>}
+  </div>;
+}
+
+function txDate(date: string | null) {
+  if (!date) return "날짜 정보 없음";
+  const [year, month, day] = date.slice(0, 10).split("-");
+  return year && month && day ? `${year}.${month}.${day}` : date;
 }
 
 function message(error: unknown) {
