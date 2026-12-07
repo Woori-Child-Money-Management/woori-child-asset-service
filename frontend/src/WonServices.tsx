@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Card, Notice } from "./components";
 import type { WonService } from "./model";
 import type { FlowProps } from "./Registration";
@@ -83,90 +82,6 @@ export function WonServiceGuide({ s, update, go, footer }: FlowProps) {
       </Card>
       <Notice>{guide.note}</Notice>
       {footer("홈으로 돌아가기", () => go("home"))}
-    </>
-  );
-}
-
-export function Capsule({ s, update, go, footer, notify }: FlowProps) {
-  const fallbackId = s.savedPlan?.childId ?? s.planOptions.childId ?? "";
-  const [childId, setChildId] = useState(
-    s.children.some((c) => c.id === fallbackId) ? fallbackId : (s.children[0]?.id ?? ""),
-  );
-  const child = s.children.find((c) => c.id === childId);
-  const saved = s.capsuleNotes?.[childId];
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const text = drafts[childId] ?? saved?.text ?? "";
-  const save = () => {
-    const trimmed = text.trim();
-    if (!child) return;
-    update({
-      capsuleNotes: {
-        ...s.capsuleNotes,
-        [child.id]: { text: trimmed.slice(0, 1000), savedAt: new Date().toISOString() },
-      },
-    });
-    setDrafts((prev) => {
-      const next = { ...prev };
-      delete next[child.id];
-      return next;
-    });
-    notify(`${child.name}에게 남기는 마음을 기록했어요.`);
-  };
-  if (!child)
-    return (
-      <>
-        <p className="won-detail-sub">금융 타임캡슐</p>
-        <h1 className="won-detail-title">
-          먼저 아이를
-          <br />
-          등록해 주세요.
-        </h1>
-        {footer("홈으로 돌아가기", () => go("home"))}
-      </>
-    );
-  return (
-    <>
-      {s.children.length > 1 && (
-        <div className="won-service-tabs" role="tablist" aria-label="자녀 선택">
-          {s.children.map((c) => (
-            <button
-              key={c.id}
-              role="tab"
-              aria-selected={c.id === childId}
-              className={c.id === childId ? "active" : ""}
-              onClick={() => setChildId(c.id)}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-      )}
-      <p className="won-detail-sub">돈과 함께, 마음도 차곡차곡</p>
-      <h1 className="won-detail-title">
-        {child.name}에게 남기는
-        <br />
-        오늘의 마음
-      </h1>
-      <p className="won-detail-description">아이의 내일을 준비하며, 짧은 편지를 남겨보세요.</p>
-      <label className="capsule-field">
-        <span>아이에게 전할 말</span>
-        <textarea
-          value={text}
-          maxLength={1000}
-          rows={7}
-          placeholder="네가 하고 싶은 일을 마음껏 선택할 수 있기를 바라며…"
-          onChange={(e) => setDrafts((prev) => ({ ...prev, [childId]: e.target.value }))}
-        />
-        <small>
-          {text.length}/1000
-          {saved?.savedAt &&
-            ` · 마지막 기록 ${new Date(saved.savedAt).toLocaleDateString("ko-KR")}`}
-        </small>
-      </label>
-      <Notice>
-        이 기기에만 모의로 저장돼요. 실제 가족 공유나 예약 발송은 이루어지지 않아요.
-      </Notice>
-      {footer(saved ? "기록 고치기" : "기록 남기기", save, !text.trim() || text.trim() === saved?.text)}
     </>
   );
 }

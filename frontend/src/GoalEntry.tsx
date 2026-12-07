@@ -20,8 +20,7 @@ export default function GoalEntry({
   proceed,
   serverSaving,
   serverBudget,
-  onLater,
-}: FlowProps & { proceed: () => void; serverSaving?: boolean; onLater?: () => void;
+}: FlowProps & { proceed: () => void; serverSaving?: boolean;
   serverBudget?: { committed: number; remaining: number } }) {
   const live = serverSaving !== undefined;
   const goal = s.goal;
@@ -295,7 +294,6 @@ export default function GoalEntry({
         serverSaving ?? false,
         live ? "자녀와 목표를 저장하고 투자 성향을 확인해요."
           : "신규 납입 기준이에요. 서비스 이용 전에 모아둔 자금은 더하지 않아요. 다음 단계에서 우리 가족의 선호도와 투자유형을 확인해요.",
-        onLater ? { label: "다음에 하기", action: onLater } : undefined,
       )}
     </>
   );

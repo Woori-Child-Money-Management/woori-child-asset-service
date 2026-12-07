@@ -88,6 +88,21 @@ public class ProductEvaluationService {
 
     public record AdjustmentForecast(ProductForecastCalculator.Outcome outcome, ProductSnapshot.RefundQuote refundQuote) {}
 
+    public record SavingsPeriodOption(UUID optionId, int months, EffectiveProductConditions conditions) {}
+
+    public java.util.Optional<SavingsPeriodOption> savingsPeriodOption(
+            RecommendationContext context, Mode mode, UUID productId, String optionCode) {
+        return (mode == Mode.DEMO ? catalog.findForDemoReview(productId) : catalog.findForActualRecommendation(productId))
+                .filter(product -> context.catalog().version().equals(product.catalogVersion())
+                        && AssetClass.SAVINGS.name().equals(product.assetClass()))
+                .flatMap(product -> product.options().stream()
+                        .filter(option -> optionCode.equals(option.optionCode()) && "ACTIVE".equals(option.status())
+                                && option.termMonths() != null && option.termMonths() > 0)
+                        .findFirst()
+                        .map(option -> new SavingsPeriodOption(option.optionId(), Math.toIntExact(option.termMonths()),
+                                resolver.resolve(product, option, mode, context.businessDate()))));
+    }
+
     public AdjustmentForecast forecastAdjustment(RecommendationContext context, AllocationResult.RiskAmounts limits,
                                                  Mode mode, VerifiedFacts facts, AdjustmentInput edited) {
         try {

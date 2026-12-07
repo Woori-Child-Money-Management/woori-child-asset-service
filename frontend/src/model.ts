@@ -3,9 +3,12 @@ import type { PairAnswer } from "./investment-policy";
 import type { ChangeRecord, ReplanDraft, SurplusEvent } from "./replan";
 
 export type Screen =
+  | "won-service"
+  | "capsule"
   | "surplus-proposal"
   | "replan-compare"
   | "replan-products"
+  | "replan-adjust"
   | "replan-complete"
   | "splash"
   | "home"
@@ -28,10 +31,7 @@ export type Screen =
   | "recommend"
   | "products"
   | "approval"
-  | "dashboard"
-  | "won-service"
-  | "capsule";
-export type WonService = "account" | "teenteen" | "invest";
+  | "dashboard";
 export type Profile = "안정형" | "균형형" | "성장형";
 export type Category = "예금" | "적금" | "펀드" | "보험";
 export type Parent = "A" | "B";
@@ -152,17 +152,16 @@ export const products: Product[] = [
     assumption: "순수 보장성 · 만기환급금 0원 · 보험료는 목표자산에 포함하지 않음",
   },
 ];
+export type WonService = "account" | "teenteen" | "invest";
+
 export type State = {
+  wonService?: WonService;
   surplusEvent?: SurplusEvent;
   replanDraft?: ReplanDraft;
   seenSurplusEvents?: string[];
   resolvedSurplusEvents?: string[];
   changeHistory?: ChangeRecord[];
   planDesign?: PlanDesign;
-  /** 홈 '우리WON과 준비하기'에서 연 서비스 안내 */
-  wonService?: WonService;
-  /** 금융 타임캡슐: 자녀 id별로 남긴 편지 (모의 저장) */
-  capsuleNotes?: Record<string, { text: string; savedAt: string }>;
   screen: Screen;
   registrationCompleted: boolean;
   planningPromptSeen: boolean;

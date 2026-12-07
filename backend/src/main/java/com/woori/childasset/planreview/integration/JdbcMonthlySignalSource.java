@@ -1,6 +1,7 @@
 package com.woori.childasset.planreview.integration;
 import com.woori.childasset.planreview.notification.*;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -11,9 +12,20 @@ import java.util.*;
 @Profile("local")
 public class JdbcMonthlySignalSource implements MonthlySignalBatch.Source {
     private final JdbcTemplate db; private final ObjectMapper json; private final JdbcReviewAccess access;
-    public JdbcMonthlySignalSource(JdbcTemplate db,ObjectMapper json,JdbcReviewAccess access){this.db=db;this.json=json;this.access=access;}
+    private final Clock signalClock;
+
+    public JdbcMonthlySignalSource(JdbcTemplate db, ObjectMapper json, JdbcReviewAccess access,
+            @Value("${be4.month.demo-as-of:}") String demoAsOf) {
+        this.db = db;
+        this.json = json;
+        this.access = access;
+        var zone = ZoneId.of("Asia/Seoul");
+        this.signalClock = demoAsOf.isBlank() ? Clock.system(zone) : Clock.fixed(Instant.parse(demoAsOf), zone);
+    }
+
     public List<MonthlySignalBatch.Signal> pending(int limit) {
         var signals=new ArrayList<MonthlySignalBatch.Signal>();
+        var currentMonth = YearMonth.now(signalClock);
         var baselines=db.queryForList("SELECT id,family_id,scope_key,analysis_months,monthly_available_krw FROM finance_analyses WHERE is_initial_baseline=TRUE ORDER BY confirmed_at");
         for(var b:baselines) {
             UUID family=UUID.fromString(b.get("family_id").toString());String scope=b.get("scope_key").toString();
@@ -33,7 +45,7 @@ public class JdbcMonthlySignalSource implements MonthlySignalBatch.Source {
             String revision=rows.stream().map(row->row.get("confirmed_at").toString()).max(String::compareTo).orElse("");
             for(var row:rows) {
                 var month=YearMonth.from(((java.sql.Date)row.get("month_start")).toLocalDate());
-                if(!month.isBefore(YearMonth.now(ZoneId.of("Asia/Seoul")))) continue;
+                if(!month.isBefore(currentMonth)) continue;
                 String key=family+":"+scope+":"+month+":"+row.get("confirmed_at")+":"+revision;
                 if(db.queryForObject("SELECT COUNT(*) FROM be4_monthly_signal_receipts WHERE delivery_key=?",Integer.class,key)>0)continue;
                 var baseline=new MonthlyCapacityDetector.Baseline(baselineMonth,((Number)b.get("monthly_available_krw")).longValue());

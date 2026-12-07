@@ -49,11 +49,16 @@
   /* 입력칸 안내 글자 (가입 화면) */
   --color-placeholder: #9AA0A6;
   --color-disabled: #F1F3F5;
-  --color-review-warning: #b54708;
   --color-error: #b42318;
   --color-success: #176447;
+  /* 확인이 필요한 안내(주황)와 막대의 지출 회색 */
+  --color-warning: #B54708;
+  --color-warning-soft: #FFF5ED;
+  --color-bar-muted: #C9CED4;
   --color-surface: #ffffff;
   --color-ink: #34393F;
+  /* 홈 걷는 아이 볼터치 */
+  --color-blush: #FFB3C1;
   --color-on-primary: #ffffff;
   --color-brand-ci: #0067AC;
   /* 글자 크기 */

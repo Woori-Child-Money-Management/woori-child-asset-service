@@ -36,8 +36,9 @@ bash infra/local-dev.sh backend
 bash infra/local-dev.sh frontend
 ```
 
-MySQL이 준비된 다음 나머지 서비스를 실행한다. 백엔드는 시작할 때 서비스 Flyway를 검증한다.
-독립 금융원천 마이그레이션을 재검증하려면 MySQL 실행 중에 다음을 사용한다.
+MySQL이 준비된 다음 나머지 서비스를 실행한다. `mock`은 목업 Flyway를 먼저 실행한 뒤 조회 서버를 시작한다.
+백엔드는 시작할 때 서비스 Flyway를 실행하고, `local` 프로필이면 BE2 시연 가족 시드를 적용한다.
+조회 서버 없이 독립 금융원천 마이그레이션만 적용하려면 MySQL 실행 중에 다음을 사용한다.
 
 ```bash
 bash infra/local-dev.sh migrate-mock

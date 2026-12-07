@@ -37,8 +37,11 @@ public class SecurityConfig {
     static final String[] BE1_PATHS = {
             "/api/v1/families", "/api/v1/families/*", "/api/v1/families/*/invitations",
             "/api/v1/families/*/members/me", "/api/v1/family-invitations/accept",
+            "/api/v1/family-invitations/received", "/api/v1/family-invitations/*/accept",
             "/api/v1/families/*/finance-consents", "/api/v1/families/*/finance-consents/me",
-            "/api/v1/families/*/finance-consents/*/revoke", "/api/v1/finance-connections/me"
+            "/api/v1/families/*/finance-consents/analysis-readiness",
+            "/api/v1/families/*/finance-consents/*/revoke", "/api/v1/finance-connections/me",
+            "/api/v1/finance-connections/institutions", "/api/v1/families/*/finance-connections/me/assets"
     };
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -57,7 +60,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, FinanceAnalysisController.DRAFT_PATH,
                                 FinanceAnalysisController.TRANSACTIONS_PATH,
                                 FinanceAnalysisController.LATEST_CONFIRMED_PATH, ChildController.PATH).authenticated()
-                        .requestMatchers(HttpMethod.POST, FinanceAnalysisController.PATH, "/api/v1/families/*/demo-finance-analyses", "/api/v1/families/*/demo-reset",
+                        .requestMatchers(HttpMethod.POST, FinanceAnalysisController.PATH, "/api/v1/families/*/demo-finance-analyses",
                                 FinanceAnalysisController.TRANSFER_RELEASE_PATH,
                                 FinanceAnalysisController.CONFIRM_PATH, InitialPlanController.PATH, InitialPlanController.CONFIRM_PATH,
                                 InitialDraftRecommendationController.RECOMMENDATIONS,

@@ -123,6 +123,32 @@ class Be1FamilyIntegrationTests {
     }
 
     @Test
+    void receivedInvitationIsVisibleAndAcceptableOnlyToItsInvitee() throws Exception {
+        UUID owner = support.guardian("보호자A");
+        UUID invitee = support.guardian("보호자B");
+        UUID other = support.guardian("보호자C");
+        String family = createFamily(owner);
+        String invitation = invite(owner, family, Be1TestSupport.email(invitee))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String invitationId = JsonPath.read(invitation, "$.data.invitationId");
+        String receivedPath = "/api/v1/family-invitations/received";
+        String acceptPath = "/api/v1/family-invitations/{id}/accept";
+
+        mvc.perform(get(receivedPath).with(as(other)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get(receivedPath).with(as(invitee)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].invitationId").value(invitationId))
+                .andExpect(jsonPath("$.data[0].inviteToken").doesNotExist());
+        mvc.perform(post(acceptPath, invitationId).with(as(other)))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(post(acceptPath, invitationId).with(as(invitee)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.familyId").value(family));
+        mvc.perform(get(receivedPath).with(as(invitee)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
     void inviteAcceptAndCapacityRules() throws Exception {
         UUID a = support.guardian("보호자A");
         UUID b = support.guardian("보호자B");

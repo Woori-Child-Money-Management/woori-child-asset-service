@@ -1,0 +1,27 @@
+:root .home-goal.home-goal-with-follow-up {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-small);
+}
+
+:root .home-goal-with-follow-up h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:root .home-goal-with-follow-up .home-follow-up-button {
+  min-height: 44px;
+  padding-inline: var(--space-small);
+  border: 1px solid color-mix(in srgb, var(--color-on-primary) 60%, transparent);
+  border-radius: var(--radius-button);
+  color: var(--color-on-primary);
+  background: transparent;
+  white-space: nowrap;
+  font-size: var(--text-description);
+  font-weight: 700;
+}
+
+:root .home-goal-with-follow-up .home-follow-up-button:disabled {
+  opacity: 0.75;
+}

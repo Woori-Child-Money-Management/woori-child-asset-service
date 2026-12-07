@@ -483,3 +483,197 @@
   border-radius: 7px;
   background: var(--color-gray-bg);
 }
+
+/* 쓸 수 있는 돈 식: 90만원 − 30만원 = 60만원 */
+:root .agent-equation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+:root .agent-equation-op {
+  font-size: 18px;
+  color: var(--color-placeholder);
+}
+:root .agent-equation-cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border-radius: var(--radius-input);
+  background: var(--color-gray-bg);
+}
+:root .agent-equation-cell > b {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+:root .agent-equation-cell > span {
+  font-size: 12px;
+  font-weight: 300;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+:root .agent-equation-cell.is-accent {
+  background: var(--color-sky);
+}
+:root .agent-equation-cell.is-accent > b {
+  font-size: 18px;
+  color: var(--color-primary);
+}
+
+/* 막대그래프 작게 (1번 화면 한 화면에 맞추기) */
+:root .agent-bars.is-compact {
+  height: 92px;
+}
+
+/* 금액 직접 조정 (P01-2 틀) */
+:root .app-shell .agent-flow .agent-stepper {
+  margin-top: 0;
+}
+:root .agent-stepper .server-goal-amount b {
+  font-size: 30px;
+}
+:root .app-shell .agent-flow .agent-stepper .server-goal-amount.is-editing input[inputmode] {
+  font-size: 30px;
+}
+:root .agent-room {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .agent-room .server-goal-bar {
+  background: var(--color-sky);
+}
+:root .agent-room > p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .agent-room .is-over {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+/* 흰 알약 보조 버튼 (화면 안) */
+:root .app-shell .agent-flow .agent-link-button {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-weight: 400;
+}
+:root .agent-link-button svg {
+  color: var(--color-primary);
+}
+:root .app-shell .agent-flow .agent-link-button:disabled {
+  color: var(--color-placeholder);
+}
+
+/* 약관 동의 */
+:root .agent-check {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+:root .agent-check > label {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: var(--text-description);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+:root .agent-check.is-strong > label {
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .agent-check input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+:root .agent-check-box {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-line);
+}
+:root .agent-check input:checked + .agent-check-box {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .agent-check input:focus-visible + .agent-check-box {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+:root .agent-check > details {
+  display: contents;
+}
+:root .agent-check > details > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+:root .agent-check > details > summary::-webkit-details-marker {
+  display: none;
+}
+:root .agent-check > details > summary::after {
+  content: " ›";
+}
+:root .agent-check > details > p {
+  flex-basis: 100%;
+  margin: 0 0 8px 32px;
+  font-size: 12px;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+:root .agent-number.is-display {
+  font-size: var(--text-display);
+}
+:root .agent-card-head > .agent-total {
+  font-size: var(--text-section);
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .app-shell .agent-flow .agent-card.agent-terms {
+  gap: 0;
+  padding-block: 12px;
+}
+
+/* 계산식 칸이 좁을 때 숫자가 넘치지 않게 */
+:root .agent-equation-cell { min-width: 0; padding-inline: 2px; }
+:root .agent-equation-cell > b { font-size: 15px; letter-spacing: -0.02em; }
+:root .agent-equation-cell.is-accent > b { font-size: 16px; }
+/* 원 단위 금액 조정칸: 숫자가 줄바꿈되지 않게 */
+:root .app-shell .agent-stepper .server-goal-amount { flex: 1; min-width: 0; margin-inline: 8px; padding: 0 10px; }
+:root .agent-stepper .server-goal-amount b { font-size: 28px; white-space: nowrap; }

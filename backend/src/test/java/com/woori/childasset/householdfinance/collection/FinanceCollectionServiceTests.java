@@ -113,7 +113,7 @@ class FinanceCollectionServiceTests {
                         + "&from=2026-01-01&to=2026-03-31&allowedKey=card-id"))
                 .andExpect(queryParam("allowedKey", "card-id"))
                 .andRespond(withSuccess(json.writeValueAsString(new Page<>(
-                        List.of(new CardStatement("st+1", FEB, 100L, null)), null, 0, 1, ALL)), APPLICATION_JSON));
+                        List.of(new CardStatement("st+1", FEB, 100L, null, null)), null, 0, 1, ALL)), APPLICATION_JSON));
         var item = new CardItem("i", null, null, null, LocalDate.parse("2026-01-20"),
                 "KRW", 300L, 100L, 1, 3, null, null);
         expect(statements + "/st%2B1/items?subjectKey=subject&institutionCode=card&limit=50&allowedKey=card-id",

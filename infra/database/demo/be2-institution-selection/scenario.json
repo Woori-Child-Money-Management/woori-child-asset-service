@@ -1,0 +1,83 @@
+{
+  "familyId": "d2be2612-0000-4000-8000-000000000001",
+  "guardians": {
+    "owner": {
+      "guardianId": "d2be2612-0000-4000-8000-000000000011"
+    },
+    "invited": {
+      "guardianId": "d2be2612-0000-4000-8000-000000000012"
+    }
+  },
+  "main": {
+    "mockAnalysisInstant": "2026-12-04T01:00:00Z"
+  },
+  "agent": {
+    "mockAnalysisInstant": "2027-03-04T01:00:00Z"
+  },
+  "providers": [
+    {
+      "owner": "mom",
+      "org": "DEMO_WOORI_BANK",
+      "resource": "DEMO26S-MA",
+      "sector": "BANK",
+      "choose": true
+    },
+    {
+      "owner": "mom",
+      "org": "DEMO_SHINHAN_BANK",
+      "resource": "DEMO26S-MB",
+      "sector": "BANK",
+      "choose": true
+    },
+    {
+      "owner": "mom",
+      "org": "DEMO_KB_BANK",
+      "resource": "DEMO26S-MC",
+      "sector": "BANK",
+      "choose": true
+    },
+    {
+      "owner": "mom",
+      "org": "DEMO_IBK_BANK",
+      "resource": "DEMO26S-MD",
+      "sector": "BANK",
+      "choose": false
+    },
+    {
+      "owner": "dad",
+      "org": "DEMO_WOORI_BANK",
+      "resource": "DEMO26S-DA",
+      "sector": "BANK",
+      "choose": true
+    },
+    {
+      "owner": "dad",
+      "org": "DEMO_SHINHAN_BANK",
+      "resource": "DEMO26S-DB",
+      "sector": "BANK",
+      "choose": true
+    },
+    {
+      "owner": "dad",
+      "org": "DEMO_KB_BANK",
+      "resource": "DEMO26S-DC",
+      "sector": "BANK",
+      "choose": true
+    },
+    {
+      "owner": "mom",
+      "org": "DEMO_WOORI_CARD",
+      "resource": "DEMO26S-MX",
+      "sector": "CARD",
+      "choose": true
+    },
+    {
+      "owner": "dad",
+      "org": "DEMO_SHINHAN_CARD",
+      "resource": "DEMO26S-DX",
+      "sector": "CARD",
+      "choose": true
+    }
+  ],
+  "expectedExcludedInstitution": "DEMO_IBK_BANK"
+}

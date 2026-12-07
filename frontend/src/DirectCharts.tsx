@@ -6,9 +6,11 @@ import { PlanDonut } from "./PlanControls";
 export function BudgetChart({
   amounts,
   budget,
+  splitDeposits = false,
 }: {
   amounts: Record<Category, number>;
   budget: number;
+  splitDeposits?: boolean;
 }) {
   const allocated = amounts.예금 + amounts.적금 + amounts.보험 + amounts.펀드;
   const values = {
@@ -17,11 +19,18 @@ export function BudgetChart({
     펀드: amounts.펀드,
     미사용: Math.max(0, budget - allocated),
   };
+  const rows = [...groups, "미사용" as const].flatMap((group) =>
+    splitDeposits && group === "예·적금"
+      ? [
+          { label: "수시입출금", amount: amounts.예금, color: "var(--color-primary-soft)" },
+          { label: "정기 예·적금", amount: amounts.적금, color: groupColors[group] },
+        ]
+      : [{ label: group, amount: values[group], color: groupColors[group] }]);
   let used = 0;
-  const parts = [...groups, "미사용" as const].map((group) => {
-    const value = Math.min(values[group], Math.max(0, budget - used));
+  const parts = rows.map(({ amount, color }) => {
+    const value = Math.min(amount, Math.max(0, budget - used));
     used += value;
-    return { value, color: groupColors[group] };
+    return { value, color };
   });
   return (
     <Card className="direct-allocation">
@@ -44,12 +53,12 @@ export function BudgetChart({
         </div>
       </div>
       <div className="direct-allocation-legend">
-        {[...groups, "미사용" as const].map((group) => (
-          <div key={group}>
-            <i style={{ background: groupColors[group] }} />
-            <span>{group}</span>
-            <strong>{money(values[group])}</strong>
-            <small>{budget > 0 ? ((values[group] / budget) * 100).toFixed(1) : "0.0"}%</small>
+        {rows.map(({ label, amount, color }) => (
+          <div key={label}>
+            <i style={{ background: color }} />
+            <span>{label}</span>
+            <strong>{money(amount)}</strong>
+            <small>{budget > 0 ? ((amount / budget) * 100).toFixed(1) : "0.0"}%</small>
           </div>
         ))}
       </div>

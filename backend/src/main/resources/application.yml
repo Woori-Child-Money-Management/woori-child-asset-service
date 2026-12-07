@@ -47,3 +47,11 @@ be1:
       ANALYSIS: analysis-2026.12
       FAMILY_SHARE: share-2026.12
     collection-validity: 365d
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  flyway:
+    locations: classpath:db/migration,classpath:db/migration-local

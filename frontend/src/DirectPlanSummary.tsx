@@ -1,7 +1,9 @@
+import { useState } from "react";
 import {
   AccentTitle,
   AgentBubble,
   AgentCaption,
+  AgentCheck,
   AgentCard,
   AgentCompareRow,
   AgentFlow,
@@ -22,7 +24,7 @@ import {
 import {
   categories,
   duration,
-  man,
+  won,
   money,
   type Portfolio,
 } from "./model";
@@ -31,6 +33,9 @@ import { directCatalog } from "./plan-catalog";
 import { currentDesign, designFromPortfolio, wonAmount } from "./plan-calculations";
 import { BudgetChart, ForecastChart } from "./DirectCharts";
 import { decreasePreview } from "./replan";
+import { manWon, manWonParts } from "./man-won";
+import { plansOf } from "./plan-household";
+import { agentTerms } from "./agent-terms";
 
 export default function DirectPlanSummary({
   s,
@@ -41,6 +46,7 @@ export default function DirectPlanSummary({
   saving,
   portfolio: p,
 }: FlowProps & { save: () => void; saving: boolean; portfolio: Portfolio }) {
+  const [agreed, setAgreed] = useState<Record<string, boolean>>({});
   const saved = s.screen === "dashboard",
     snapshot = p.design!;
   const goal = saved ? s.savedPlan!.goal : s.goal,
@@ -71,31 +77,38 @@ export default function DirectPlanSummary({
     const monthlyCut = before.monthly - p.monthly;
     const resultCut = Math.max(0, before.result - p.result);
     const beforeDesign = designFromPortfolio(before);
+    const latest = s.surplusEvent?.months.at(-1)?.amount;
+    const householdMonthly = plansOf(s).reduce((sum, item) => sum + item.portfolio.monthly, 0) || before.monthly;
+    const [resultValue, resultUnit] = manWonParts(p.result);
+    const agreedAll = agentTerms.every((term) => agreed[term.id]);
     return (
       <AgentFlow>
         <AccentTitle lines={["월 납입 부담을 줄인", "계획을 확인해요"]} />
         <AgentBubble>
-          매달 <b>{money(monthlyCut)}</b>을 덜 내는 대신,<br />
-          {duration(p.months)} 뒤 예상 금액은 <b>{money(Math.round(resultCut / 10000) * 10000)}</b> 줄어요.
+          매달 <b>{manWon(monthlyCut)}</b>을 덜 내는 대신,<br />
+          {duration(p.months)} 뒤 예상 금액은 <b>{manWon(Math.round(resultCut / 10000) * 10000)}</b> 줄어요.
         </AgentBubble>
         <AgentCard
           title={`${child.name}의 ${goal.name}`}
-          aside={<span className="agent-caption">목표 {money(goal.amount)} · {duration(p.months)}</span>}
+          aside={<span className="agent-caption">목표 {manWon(goal.amount)} · {duration(p.months)}</span>}
         >
           <AgentNumber
             label={`${duration(p.months)} 뒤 예상 금액`}
-            value={man(p.result).replace("만", "")}
-            unit="만 원"
-            caption={`지금 계획이면 ${money(before.result)}`}
+            value={resultValue}
+            unit={resultUnit}
+            caption={`지금 계획이면 ${manWon(before.result)}`}
           />
           <AgentProgress
             ratio={ratio}
             left={`목표의 ${Math.round(ratio * 10) / 10}%`}
-            right={p.result < goal.amount ? `${money(goal.amount - p.result)} 부족` : "목표 달성"}
+            right={p.result < goal.amount ? `${manWon(goal.amount - p.result)} 부족` : "목표 달성"}
           />
           <div className="agent-divider" />
-          <AgentCompareRow label="월 납입액" before={man(before.monthly)} after={money(p.monthly)} accent />
-          {p.premium > 0 && <AgentCompareRow label="월 보험료" after={money(p.premium)} />}
+          <AgentCompareRow label="매달 넣는 돈" before={manWon(before.monthly)} after={manWon(p.monthly)} accent />
+          {latest !== undefined && (
+            <AgentCompareRow label="쓸 수 있는 돈" before={manWon(latest - householdMonthly)} after={manWon(latest - householdMonthly + monthlyCut)} />
+          )}
+          {p.premium > 0 && <AgentCompareRow label="월 보험료" after={won(p.premium)} />}
         </AgentCard>
         <AgentCard title="상품 구성">
           <div>
@@ -107,18 +120,29 @@ export default function DirectPlanSummary({
                   key={line.productId}
                   name={product?.name ?? line.productId}
                   description={`납입기간 ${duration(line.months)}`}
-                  after={money(line.monthly)}
+                  after={won(line.monthly)}
                   accent={changed}
                 />
               );
             })}
           </div>
         </AgentCard>
+        <AgentCard className="agent-terms">
+          <AgentCheck strong label="약관에 모두 동의해요" checked={agreedAll}
+            onChange={(checked) => setAgreed(Object.fromEntries(agentTerms.map((term) => [term.id, checked])))} />
+          <div className="agent-divider" />
+          {agentTerms.map((term) => (
+            <AgentCheck key={term.id} label={term.label} detail={term.detail} checked={!!agreed[term.id]}
+              onChange={(checked) => setAgreed({ ...agreed, [term.id]: checked })} />
+          ))}
+        </AgentCard>
+        <button type="button" className="agent-link-button" onClick={() => go("replan-compare")}>
+          <Icon name="back" size={16} />제안으로 돌아가기
+        </button>
         <AgentCaption>
           지금 계산 가정에 따른 예시예요. 실제 수령액을 보장하지 않고, 기존에 모은 돈은 합치지 않았어요.
-          실제 가입·거래는 일어나지 않아요.
         </AgentCaption>
-        {footer(saving ? "계획 모의 저장 중…" : "감액 계획 확인하고 저장", () => save(), saving)}
+        {footer(saving ? "저장 중…" : "감액 계획 확인하고 저장", () => save(), saving || !agreedAll)}
       </AgentFlow>
     );
   }
