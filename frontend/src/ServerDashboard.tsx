@@ -1,3 +1,4 @@
+import { createUuid } from "./uuid";
 import { investmentTypes } from "./investment-policy";
 import { ServerPlanHistory } from "./ServerReviewFlow";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -89,7 +90,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
     setStartingFollowUp(true);
     setFollowUpError("");
     try {
-      const key = followUpKey.current ??= crypto.randomUUID();
+      const key = followUpKey.current ??= createUuid();
       const draft = await api.startPeriod(key, "FOLLOW_UP");
       followUpKey.current = null;
       if ("reasonCode" in draft) {

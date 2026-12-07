@@ -1,3 +1,4 @@
+import { createUuid } from "./uuid";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AccentTitle, AgentBubble, AgentCaption, AgentCard, AgentCheck, AgentChoices, AgentCompareRow, AgentEquation, AgentFlow, AgentNumber, AgentProductRow, AgentProgress, AgentTag, AgentTrendBars, AmountStepper, Button, Icon, KeyValueRow, Notice } from "./components";
 import { financeApi, type DashboardSummary, type ServerFamily } from "./be2FinanceApi";
@@ -74,7 +75,7 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
   }
   async function apply() {
     if (!canApply || !option?.canConfirm || Object.keys(edits).length) return;
-    if (applying.current?.id !== option.optionId) applying.current = { id: option.optionId, key: crypto.randomUUID() };
+    if (applying.current?.id !== option.optionId) applying.current = { id: option.optionId, key: createUuid() };
     const result = await api.apply(eventId, option.optionId, applying.current.key);
     setDecision(result);
     if (result.approvalStatus === "APPLIED") showStage("replan-complete");

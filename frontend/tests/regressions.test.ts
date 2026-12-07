@@ -1,3 +1,4 @@
+import { createUuid } from "../src/uuid";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { saveConsentSelection } from "../src/server-consents";
@@ -192,4 +193,61 @@ test("over-capacity needs acknowledgement and applying changes only the selected
   assert.equal(saved.changeHistory![0].kind, "decrease");
   assert.equal(saved.savedPlan!.portfolio.monthly, preview.request!.revisedMonthlyBudgetKrw);
   assert.ok(decreasePreview(saved).error, "resolved event cannot be applied again");
+});
+
+// The HTTP deployment has getRandomValues but no randomUUID. Restore Node's crypto after each case.
+function withUuidCrypto(cryptoApi: unknown, run: () => void) {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+  Object.defineProperty(globalThis, "crypto", { configurable: true, value: cryptoApi });
+  try {
+    run();
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "crypto", descriptor);
+    else Reflect.deleteProperty(globalThis, "crypto");
+  }
+}
+
+test("UUID generation uses native randomUUID when available", () => {
+  const expected = "12345678-1234-4234-9234-123456789abc";
+  let calls = 0;
+  const cryptoApi = {
+    randomUUID() { assert.equal(this, cryptoApi); calls++; return expected; },
+    getRandomValues() { assert.fail("native UUID generation must not use the fallback"); },
+  };
+  withUuidCrypto(cryptoApi, () => assert.equal(createUuid(), expected));
+  assert.equal(calls, 1);
+});
+
+test("HTTP UUID fallback keeps random bytes and sets the v4 version and RFC variant", () => {
+  let calls = 0;
+  const cryptoApi = {
+    getRandomValues(bytes: Uint8Array) {
+      assert.equal(this, cryptoApi);
+      assert.equal(bytes.length, 16);
+      calls++;
+      for (let i = 0; i < bytes.length; i++) bytes[i] = i;
+      return bytes;
+    },
+  };
+  withUuidCrypto(cryptoApi, () => assert.equal(createUuid(), "00010203-0405-4607-8809-0a0b0c0d0e0f"));
+  assert.equal(calls, 1);
+});
+
+test("HTTP UUID fallback draws fresh entropy for every key and masks all variant inputs", () => {
+  const fills = [0x00, 0x3f, 0x40, 0x80, 0xff];
+  let calls = 0;
+  withUuidCrypto({
+    getRandomValues(bytes: Uint8Array) { return bytes.fill(fills[calls++]!); },
+  }, () => {
+    const keys = fills.map(() => createUuid());
+    for (const key of keys) assert.match(key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.equal(new Set(keys).size, fills.length);
+  });
+  assert.equal(calls, fills.length);
+});
+
+test("UUID generation rejects missing cryptographic APIs", () => {
+  for (const cryptoApi of [undefined, {}]) {
+    withUuidCrypto(cryptoApi, () => assert.throws(() => createUuid(), /Cryptographic random number generation is unavailable/));
+  }
 });

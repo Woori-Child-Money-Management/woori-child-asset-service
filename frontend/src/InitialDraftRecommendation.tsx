@@ -1,3 +1,4 @@
+import { createUuid } from "./uuid";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Icon, Notice, SignupProgress } from "./components";
 import { financeApi, type AppliedInitialPlan, type DraftCandidate, type DraftCandidateDesign, type DraftForecastItem, type DraftPreview, type DraftRecommendation, type GoalDraft, type ServerFamily, type InvestmentProfile, type ServerProductDetail } from "./be2FinanceApi";
@@ -98,7 +99,7 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
   async function confirm(result: DraftPreview) {
     if (!result.canConfirm || pending || applied) return;
     if (request.current?.simulationId !== result.simulationId) {
-      request.current = { simulationId: result.simulationId, key: crypto.randomUUID() };
+      request.current = { simulationId: result.simulationId, key: createUuid() };
     }
     onBusyChange(true);
     setPending(true);
