@@ -17,7 +17,6 @@ import { mockApi, type AnalysisMode } from "./services";
 import { financeApi, FinanceApiError, type AnalysisDraft, type ConfirmedAnalysis, type DashboardSummary, type GoalDraft, type RegisteredChild, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
 import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
-import { ChildCount } from "./FamilyRegistration";
 import Home from "./Home";
 import PlanFlow from "./PlanFlow";
 import InitialDraftRecommendation, { type ServerPlanStage } from "./InitialDraftRecommendation";
@@ -29,9 +28,11 @@ import ReplanFlow from "./ReplanFlow";
 import { createDecreaseDraft, decreasePreview, finishReplan, increasePreview, isLegacyIncreaseFixture, mockSurplusEvent } from "./replan";
 import { canAnalyzeParent } from "./plan-household";
 import HouseholdAnalysis from "./HouseholdAnalysis";
-import ChildInformation from "./ChildInformation";
-import GoalEntry from "./GoalEntry";
+import ChildInformation, { ServerChildRegistration } from "./ChildInformation";
+import ServerGoalEntry from "./ServerGoalEntry";
 import { ServerDashboard } from "./ServerDashboard";
+import ServerCapsule from "./ServerCapsule";
+import { WonServiceGuide } from "./WonServices";
 import {
   analysisConfirmed,
   plansOf,
@@ -43,12 +44,15 @@ import { budgetIssue, budgetValue, currentDesign } from "./plan-calculations";
 import SurveyFlow, { surveyScreens } from "./SurveyFlow";
 
 const titles: Record<Screen, string> = {
+  "won-service": "우리WON과 준비하기",
+  capsule: "금융 타임캡슐",
   "surplus-proposal": "잉여자금 감소 안내",
   "replan-compare": "월 납입 감액 검토",
   "replan-products": "감액 후 상품 구성",
+  "replan-adjust": "금액 직접 조정",
   "replan-complete": "월 납입 조정 완료",
-  splash: "우리 아이 WON해",
-  home: "우리 아이 WON해",
+  splash: "우리아이 첫WON",
+  home: "우리아이 첫WON",
   start: "가족 등록",
   "child-count": "자녀 등록",
   child: "자녀 등록",
@@ -80,6 +84,13 @@ const registrationStep: Partial<Record<Screen, number>> = {
   child: 3,
 };
 const registrationScreens = Object.keys(registrationStep) as Screen[];
+// 서버 연동 추천·계획 확정(P05~P08) 단계별 머리 바 제목
+const serverPlanTitles: Record<ServerPlanStage, string> = {
+  portfolio: "추천 · 계획 확정",
+  products: "상품 금액 조정",
+  approval: "계획 확인",
+  complete: "계획 확정",
+};
 // 가입 화면 공통 부품(SignupHeader·SignupProgress·SignupFooter)을 쓰는 화면. 한 화면씩 늘려가요.
 const signupScreens: Screen[] = [
   "start",
@@ -156,6 +167,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const [promptOpen, setPromptOpen] = useState(false);
   const [serverDrafts, setServerDrafts] = useState<Record<string, GoalDraft>>({});
   const [pendingChildren, setPendingChildren] = useState<State["children"]>([]);
+  const [capsuleChild, setCapsuleChild] = useState<string>();
   const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
   const [checkingSavedPlan, setCheckingSavedPlan] = useState(Boolean(serverFamily));
   const [savedPlanCheckError, setSavedPlanCheckError] = useState("");
@@ -212,7 +224,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
-    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal"].includes(requested)) return;
+    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal", "won-service", "capsule"].includes(requested)) return;
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
@@ -260,16 +272,17 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       }
       else if (screen === "surplus-proposal") {
         if (serverPlanBusy) return;
-        if (serverReviewStage === "replan-products" || serverReviewStage === "replan-compare") {
-          setServerReviewStage(serverReviewStage === "replan-products" ? "replan-compare" : "surplus-proposal");
+        if (serverReviewStage !== "surplus-proposal") {
+          setServerReviewStage(serverReviewStage === "replan-adjust" ? "replan-products"
+            : serverReviewStage === "replan-products" ? "replan-compare" : "surplus-proposal");
           window.scrollTo(0, 0);
         } else go("home");
       }
       else if (screen === "start") go("splash");
-      else if (screen === "invite") go("start");
-      else if (screen === "connect") go("invite");
+      else if (screen === "invite") go("splash");
+      else if (screen === "connect") go("start");
       else if (screen === "household-analysis") go(navigation.current.at(-1) === "home" ? "home" : "connect");
-      else if (screen === "products") go("home");
+      else if (screen === "products" || screen === "won-service" || screen === "capsule") go("home");
       else if (screen === "child-count") go("household-analysis");
       else if (screen === "child" && navigation.current.at(-1) === "child-count") go("child-count");
       else if (["dashboard", "goal", "child"].includes(screen)) go("home");
@@ -362,7 +375,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           ...(oldDraft && prev.savedPlan ? {
             replanDraft: createDecreaseDraft(prev.savedPlan, event),
             draftPortfolio: null,
-            screen: ["surplus-proposal", "replan-compare", "replan-products", "products", "approval"].includes(prev.screen)
+            screen: ["surplus-proposal", "replan-compare", "replan-products", "replan-adjust", "products", "approval"].includes(prev.screen)
               ? "surplus-proposal" as Screen
               : prev.screen === "replan-complete" ? "home" as Screen : prev.screen,
           } : {}),
@@ -671,43 +684,15 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       <div className="app-shell splash-screen">
         <div className="splash-body">
           <h1 className="splash-title">
-            우리 아이
+            우리아이
             <br />
-            <span>WON해</span>
+            <span>첫WON</span>
           </h1>
           <p className="splash-lead">
             엄마 아빠가 함께 준비하는
             <br />
             우리 아이의 내일
           </p>
-          <ul className="splash-features">
-            <li>
-              <span className="splash-feature-icon">
-                <Icon name="spark" size={20} />
-              </span>
-              <span>
-                <strong>우리 가족에 맞는 계획을 추천해요</strong>
-                <small>
-                  간단한 질문으로 투자 성향을 파악해
-                  <br />
-                  아이별 포트폴리오를 짜드려요
-                </small>
-              </span>
-            </li>
-            <li>
-              <span className="splash-feature-icon">
-                <Icon name="bell" size={20} />
-              </span>
-              <span>
-                <strong>여윳돈이 생기면 먼저 알려드려요</strong>
-                <small>
-                  가계 변화를 살피다가
-                  <br />
-                  더 나은 방법을 제안해요
-                </small>
-              </span>
-            </li>
-          </ul>
         </div>
         <div className="splash-actions">
           {serverFamily && <ReceivedFamilyInvitations family={serverFamily} linkedInvitation={receivedInvitation} />}
@@ -744,7 +729,11 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
             <Icon name="back" />
           </button>
         )}
-        <strong>{titles[displayScreen]}</strong>
+        <strong>{serverFamily && screen === "portfolio" ? serverPlanTitles[serverPlanStage]
+          : screen === "approval" && s.savedPlan && s.replanDraft?.mode === "decrease" &&
+            !s.resolvedSurplusEvents?.includes(s.replanDraft.eventId) ? "월 납입 감액 최종 확인"
+          : serverFamily && screen === "surplus-proposal" && serverReviewStage === "replan-products" ? "월 납입 감액 최종 확인"
+          : titles[displayScreen]}</strong>
         {!serverFamily && <button className="demo-pill" onClick={() => setDemoOpen(true)} disabled={saving}>
           DEMO
         </button>}
@@ -793,13 +782,18 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
             followUpDraft={followUpDraft} onFollowUpDraft={setFollowUpDraft} reviewWaitUntil={reviewWaitUntil}
             openFollowUp={() => { setOpeningFollowUp(true); go("household-analysis"); }}
             openAnalysis={() => { setOpeningFollowUp(false); go("household-analysis"); }}
+            openService={(key) => go("won-service", { wonService: key })}
+            openCapsule={(id) => { setCapsuleChild(id); go("capsule"); }}
             back={() => go("home")} />
         )}
+        {screen === "won-service" && <WonServiceGuide {...props} />}
+        {serverFamily && screen === "capsule" && <ServerCapsule family={serverFamily} selectedChildId={capsuleChild}
+          footer={footer} notify={notify} back={() => go("home")} />}
         {serverFamily && screen === "products" &&
           <ServerProductCatalog family={serverFamily} />}
         {(surveyScreens as readonly Screen[]).includes(screen) && <SurveyFlow {...props}
           onResultContinue={serverFamily ? () => void saveServerSurvey() : undefined}
-          savingResult={serverFamily ? serverSaving : undefined} />}
+          savingResult={serverFamily ? serverSaving : undefined} respondent={serverFamily ? "내" : undefined} />}
         {screen === "household-analysis" && <HouseholdAnalysis {...props} serverFamily={serverFamily}
           followUpDraft={openingFollowUp ? followUpDraft : undefined}
           onFollowUpConfirmed={() => {
@@ -814,13 +808,19 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           <ServerReviewFlow key={serverReviewEvent} family={serverFamily} eventId={serverReviewEvent} footer={footer}
             stage={serverReviewStage} setStage={setServerReviewStage} onBusyChange={setServerPlanBusy} back={() => go("home")} />
         )}
-        {!serverFamily && ["surplus-proposal", "replan-compare", "replan-products", "replan-complete"].includes(
+        {!serverFamily && ["surplus-proposal", "replan-compare", "replan-products", "replan-adjust", "replan-complete"].includes(
           screen,
         ) && <ReplanFlow {...props} save={saveReplan} saving={saving} />}
         {serverFamily && ["start", "invite", "connect"].includes(screen) &&
           <ServerOnboarding {...props} family={serverFamily} joinInvitation={serverJoining} />}
         {!serverFamily && ["start", "assets"].includes(screen) && <Registration {...props} />}
-        {serverFamily && screen === "child-count" && <ChildCount {...props} />}
+        {serverFamily && screen === "child-count" && (
+          <ServerChildRegistration {...props} onContinue={(children) => {
+            setPendingChildren(children);
+            go("home", { children, childCount: children.length });
+            setPromptOpen(true);
+          }} />
+        )}
         {serverFamily && screen === "child" && (
           <ChildInformation {...props} onContinue={(children) => {
             setPendingChildren(children);
@@ -830,7 +830,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         )}
         {serverFamily && screen === "goal" && (
           <>
-            <GoalEntry {...props} serverSaving={serverSaving} proceed={() => void saveServerGoal()}
+            <ServerGoalEntry key={serverTarget?.id} {...props} serverSaving={serverSaving} proceed={() => void saveServerGoal()}
               serverBudget={serverDraft ? { committed: serverDraft.budget.householdMonthlyContributionKrw,
                 remaining: serverDraft.budget.remainingKrw } : serverDashboard
                   ? { committed: serverDashboard.householdMonthlyContributionKrw, remaining: serverDashboard.remainingKrw }

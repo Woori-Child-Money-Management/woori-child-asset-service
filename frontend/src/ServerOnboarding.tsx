@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, ConsentGroup, ConsentRow, Notice, SignupField } from "./components";
+import { Button, ConsentGroup, ConsentRow, Icon, Notice, SignupField } from "./components";
 import { financeApi, type DiscoveredInstitution, type InstitutionGroup, type ServerConnection, type GuardianRelationship, type ServerFamily, type ServerFamilyDetail, type ServerIssuedInvitation } from "./be2FinanceApi";
 import type { FlowProps } from "./Registration";
 import { saveConsentSelection } from "./server-consents";
@@ -119,20 +119,21 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   const [error, setError] = useState("");
   const [relationshipDraft, setRelationshipDraft] = useState<GuardianRelationship>();
   const [email, setEmail] = useState("");
-  const [invitation, setInvitation] = useState<ServerIssuedInvitation>();
+  const [invitation, setInvitation] = useState<ServerIssuedInvitation & { email: string }>();
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function refresh(initial: boolean) {
-      let waitingForPartner = s.screen === "invite";
+      let waitingForPartner = true;
       try {
         const value = await api.family(controller.signal);
         if (controller.signal.aborted) return;
         setDetail(value);
         if (initial) setError("");
-        waitingForPartner &&= !value.members.some((member) => member.guardianId !== family.guardianId);
+        waitingForPartner = !value.members.some((member) => member.guardianId !== family.guardianId);
       } catch (reason) {
         if (!controller.signal.aborted && initial) setError(message(reason));
       } finally {
@@ -144,14 +145,21 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   }, [api, family.guardianId, retry, s.screen]);
   const me = detail?.members.find((member) => member.guardianId === family.guardianId);
   const partner = detail?.members.find((member) => member.guardianId !== family.guardianId);
-  const relationship = relationshipDraft ?? me?.relationship;
-  async function saveRelationship() {
-    if (!detail || !relationship || busy) return;
-    setBusy(true);
-    setError("");
+  const relationship = relationshipDraft ?? me?.relationship ?? undefined;
+  const waitingInvitation = detail?.pendingInvitation?.status === "PENDING";
+  const link = invitation && invitationLink(invitation, family.familyId);
+  const canContinue = Boolean(detail && relationship && (partner || invitation || waitingInvitation));
+
+  async function saveRelationshipIfChanged() {
+    if (relationship && relationship !== me?.relationship) await api.saveRelationship(relationship);
+  }
+
+  async function next() {
+    if (!canContinue || busy) return;
+    setBusy(true); setError("");
     try {
-      await api.saveRelationship(relationship);
-      go("invite");
+      await saveRelationshipIfChanged();
+      go("connect");
     } catch (reason) {
       setError(message(reason));
     } finally {
@@ -163,84 +171,110 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     if (busy || !email.trim()) return;
     setBusy(true); setError("");
     try {
+      await saveRelationshipIfChanged();
       const issued = await api.invite(email.trim());
-      setInvitation(issued);
+      setInvitation({ ...issued, email: email.trim() });
       setRetry((value) => value + 1);
     }
     catch (reason) { setError(message(reason)); }
     finally { setBusy(false); }
   }
 
+  async function copyLink() {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setError("링크를 복사하지 못했어요. 다시 시도해 주세요.");
+    }
+  }
+
+  async function shareLink() {
+    if (!link) return;
+    if (navigator.share) {
+      try { await navigator.share({ title: "우리아이 첫WON 가족 초대", url: link }); }
+      catch { /* 공유 창을 닫은 경우 */ }
+    } else await copyLink();
+  }
+
   return <>
-    <h1 className="signup-title">{s.screen === "start" ? <>먼저 보호자님을<br /><span>알려주세요</span></>
-      : <>아이의 내일을<br /><span>함께 볼 가족을</span><br />초대해요</>}</h1>
-    <p className="signup-lead">{s.screen === "start"
-      ? detail && detail.myRole !== "OWNER" ? "아이와의 관계를 선택하면 금융기관 연결을 시작할 수 있어요."
-        : "다음 단계에서 배우자를 초대해 함께 준비할 수 있어요."
-      : "초대를 수락하면 같은 계획과 알림을 함께 받아요."}</p>
+    <h1 className="signup-title">보호자님과 아이의<br /><span>관계를 알려주세요</span></h1>
     {!detail && !error && <p role="status">가족 정보를 불러오고 있어요.</p>}
     {error && <Notice warning>{error}</Notice>}
     {!detail && error && <Button variant="secondary" onClick={() => setRetry(retry + 1)}>다시 조회하기</Button>}
-    {detail && s.screen === "start" && <div className="signup-fields">
-      <div className="signup-choice">
-        <span className="signup-field-label">아이와의 관계</span>
-        <div className="goal-chips" role="radiogroup" aria-label="아이와의 관계">
-          {(["MOTHER", "FATHER"] as const).map((option) => (
-            <button key={option} type="button" role="radio" aria-checked={relationship === option}
-              className={relationship === option ? "active" : ""} disabled={busy}
-              onClick={() => setRelationshipDraft(option)}>
-              {option === "MOTHER" ? "엄마" : "아빠"}
-            </button>
-          ))}
-        </div>
-      </div>
+    {detail && <div className="relation-pills" role="radiogroup" aria-label="아이와의 관계">
+      {(["MOTHER", "FATHER"] as const).map((option) => (
+        <button key={option} type="button" role="radio" aria-checked={relationship === option}
+          className={relationship === option ? "active" : ""} disabled={busy}
+          onClick={() => setRelationshipDraft(option)}>
+          {option === "MOTHER" ? "엄마" : "아빠"}
+        </button>
+      ))}
     </div>}
-    {s.screen === "invite" && detail && <>
-      <section className="invite-code-card" aria-label="배우자 초대 정보">
-        <span className="invite-code-label">가족 초대 링크</span>
-        <p className="invite-code-value invite-status-message" role="status">{partner
-          ? detail.myRole === "OWNER"
-            ? "배우자가 초대를 수락했어요. 가족 연결이 완료됐어요."
-            : "초대를 수락했어요. 가족에 참여했어요."
-          : detail.pendingInvitation?.status === "PENDING"
-            ? "초대 수락을 기다리고 있어요" : "아직 초대하지 않았어요"}</p>
-        {!partner && <>
-          <SignupField label="초대할 보호자의 시연 계정 이메일" value={email} type="email"
-            onChange={(event) => setEmail(event.target.value)} placeholder="등록된 시연 계정 이메일" />
-          <div className="invite-code-actions">
-            <button type="button" disabled={busy || !email.trim()} onClick={() => void invite()}>
-              {busy ? "초대 발급 중…" : "초대 링크 발급하기"}
-            </button>
-          </div>
-          {invitation && <>
-            <label className="invite-link">
-              <span>초대 링크</span>
-              <input readOnly value={invitationLink(invitation, family.familyId)}
-                onFocus={(event) => event.currentTarget.select()} />
-            </label>
-            <p className="signup-note">만료 {new Date(invitation.expiresAt).toLocaleString("ko-KR")}</p>
-          </>}
-        </>}
-      </section>
-      {!partner && <button type="button" className="invite-later" onClick={() => go("connect")}>나중에 초대할게요</button>}
-    </>}
-    {s.screen === "invite" && partner && (
-      <p className="small muted">
-        <a href={`/?be2=live&family=${encodeURIComponent(family.familyId)}&guardian=${encodeURIComponent(partner.guardianId)}`}>
-          {partner.displayName} 계정으로 시연하기
-        </a>
-      </p>
-    )}
-    {s.screen === "start" && me?.relationship && <Button variant="text" onClick={() => go("household-analysis")}>저장된 분석부터 이어보기</Button>}
-    {s.screen === "start"
-      ? footer(busy ? "저장 중…" : "다음", () => void saveRelationship(), !detail || !relationship || busy)
-      : footer("다음 · 마이데이터 연결", () => go("connect"), !detail || busy)}
+    {detail && relationship && <section className="family-invite" aria-label="가족 초대">
+      <div className="family-invite-head">
+        <strong>{partner ? "함께 볼 가족이 연결됐어요" : "함께 볼 가족을 초대해 주세요"}</strong>
+        <p>{partner ? `${partner.displayName}님과 같은 계획을 함께 볼 수 있어요.`
+          : invitation || waitingInvitation ? "링크를 보내면 가족이 수락할 때 알려드릴게요."
+            : "가족이 초대를 수락해야 같은 계획을 함께 볼 수 있어요."}</p>
+      </div>
+      {!partner && invitation && <div className="family-invite-card" role="status">
+        <div className="family-invite-card-title">
+          <strong>초대 링크가 만들어졌어요</strong>
+          <small>만료 {new Date(invitation.expiresAt).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}</small>
+        </div>
+        <p>{invitation.email} 에게 보낼 링크예요</p>
+        <div className="family-invite-actions">
+          <button type="button" onClick={() => void copyLink()}>{copied ? "복사했어요" : "링크 복사"}</button>
+          <button type="button" onClick={() => void shareLink()}>공유하기</button>
+        </div>
+      </div>}
+      {!partner && !invitation && <>
+        {waitingInvitation && <p className="family-invite-waiting" role="status">초대 수락을 기다리고 있어요.</p>}
+        <SignupField label="가족의 우리WON 가입 이메일" value={email} type="email" placeholder="example@woori.com"
+          onChange={(event) => setEmail(event.target.value)} />
+        <button type="button" className="family-invite-create" disabled={busy || !email.trim()} onClick={() => void invite()}>
+          {busy ? "초대 링크 만드는 중…" : waitingInvitation ? "초대 링크 다시 만들기" : "초대 링크 만들기"}
+        </button>
+      </>}
+    </section>}
+    {me?.relationship && !invitation && <Button variant="text" onClick={() => go("household-analysis")}>저장된 분석부터 이어보기</Button>}
+    {footer(busy ? "저장 중…" : "다음", () => void next(), !canContinue || busy)}
   </>;
-
 }
 
 function institutionChoiceId(group: string, institution: InstitutionGroup["institutions"][number]) {
   return institution.institutionCode ?? JSON.stringify([group, institution.institutionName]);
+}
+
+const groupLabel = (label: string) => label === "온라인투자연계금융·대부" ? "P2P·대부" : label;
+const maskedAsset = (asset: string) => {
+  const digits = asset.replace(/\D/g, "");
+  return digits.length >= 4 ? `•••• ${digits.slice(-4)}` : asset;
+};
+
+type ConsentDetail = { title: string; rows: [string, string][] };
+
+function ConsentItem({ detail, onDetail, ...row }: Parameters<typeof ConsentRow>[0] & {
+  detail: ConsentDetail; onDetail: (detail: ConsentDetail) => void;
+}) {
+  return <div className="consent-item">
+    <ConsentRow {...row} />
+    <button type="button" className="consent-more" onClick={() => onDetail(detail)}>자세히 보기 ›</button>
+  </div>;
+}
+
+function ConsentSheet({ detail, onClose }: { detail: ConsentDetail; onClose: () => void }) {
+  return <div className="modal-backdrop consent-sheet-backdrop" onClick={onClose}>
+    <section className="consent-sheet" role="dialog" aria-modal="true" aria-label={detail.title}
+      onClick={(event) => event.stopPropagation()}>
+      <span className="consent-sheet-handle" aria-hidden="true" />
+      <strong>{detail.title}</strong>
+      <dl>{detail.rows.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
+      <Button onClick={onClose}>확인</Button>
+    </section>
+  </div>;
 }
 
 function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
@@ -258,9 +292,12 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
   const [consentSaved, setConsentSaved] = useState(false);
   const [discovered, setDiscovered] = useState<DiscoveredInstitution[] | null>(null);
   const [partnerId, setPartnerId] = useState<string>();
+  const [partnerName, setPartnerName] = useState("");
   const [canShareDetailsWithOwner, setCanShareDetailsWithOwner] = useState(false);
   const [selected, setSelected] = useState({ collection: false, analysis: false, share: false });
   const [level, setLevel] = useState<"SUMMARY" | "DETAIL">("SUMMARY");
+  const [openGroups, setOpenGroups] = useState<string[]>([]);
+  const [sheet, setSheet] = useState<ConsentDetail>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -279,6 +316,7 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
         setSelectedIds([]);
         setReviewingConsent(false); setConsentSaved(false); setDiscovered(null);
         setInstitutionGroups(catalog); setConnections(available.items); setPartnerId(partner);
+        setPartnerName(otherGuardian?.displayName ?? "");
         setSelected({ collection: false, analysis: false, share: false });
         setCanShareDetailsWithOwner(invitedByOwner);
         setLevel(invitedByOwner ? "SUMMARY" : sharing?.scope.level ?? "SUMMARY");
@@ -289,7 +327,7 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
 
   function reviewConsent() {
     if (!selectedSources.length) {
-      setError("선택한 기관에 연결할 시연 데이터가 없어요. 다른 기관을 선택해 주세요.");
+      setError("고른 기관에서 불러올 계좌·카드가 없어요. 다른 기관을 골라 주세요.");
       return;
     }
     setError("");
@@ -317,118 +355,168 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
   }
 
   if (loaded && !reviewingConsent) {
+    const allSelected = choices.length > 0 && selectedIds.length === choices.length;
     return <>
-      <section className="institution-picker" aria-labelledby="institution-picker-title">
-        <h1 id="institution-picker-title">연결할 기관을 선택해 주세요</h1>
-        <p id="institution-picker-note">가져올 기관을 선택해 주세요. 시연 데이터가 있는 기관에서만 자산을 조회해요.</p>
-        {error && <Notice warning>{error}</Notice>}
-        <div className="institution-picker-list" aria-describedby="institution-picker-note">
-          <label className="institution-picker-all">
-            <input type="checkbox" disabled={busy || !choices.length}
-              checked={choices.length > 0 && selectedIds.length === choices.length}
-              onChange={(event) => setGroup(choices.map(({ id }) => id), event.target.checked)} />
-            전체 선택
-          </label>
-          {institutionGroups.map(({ label, institutions }) => {
-            const count = institutions.filter((institution) =>
-              selectedIds.includes(institutionChoiceId(label, institution))).length;
-            return <details key={label} className="institution-picker-group">
-              <summary>
-                <strong>{label}</strong>
-                <span>{institutions.length}곳</span>
-                {count > 0 && <small>{count}곳 선택</small>}
-              </summary>
-              <ul>
-                {institutions.map((institution) => {
-                  const id = institutionChoiceId(label, institution);
-                  return <li key={id}>
-                    <label>
-                      <input type="checkbox" disabled={busy} checked={selectedIds.includes(id)}
-                        onChange={(event) => setGroup([id], event.target.checked)} />
-                      {institution.institutionName}
-                    </label>
-                  </li>;
-                })}
-              </ul>
-            </details>;
-          })}
-        </div>
+      <h1 className="signup-title">연결할 기관을<br /><span>골라 주세요</span></h1>
+      <p className="signup-lead" id="institution-picker-note">고른 기관의 계좌·카드만 불러와요.</p>
+      {error && <Notice warning>{error}</Notice>}
+      {selectedChoices.length > 0 && <div className="institution-chips">
+        {selectedChoices.map(({ id, institutionName }) => (
+          <button key={id} type="button" aria-label={`${institutionName} 선택 해제`} onClick={() => setGroup([id], false)}>
+            {institutionName} ✕
+          </button>
+        ))}
+      </div>}
+      <section className="institution-picker" aria-describedby="institution-picker-note">
+        <button type="button" role="checkbox" aria-checked={allSelected} className="institution-picker-all"
+          disabled={busy || !choices.length} onClick={() => setGroup(choices.map(({ id }) => id), !allSelected)}>
+          <span className={`institution-box ${allSelected ? "is-checked" : ""}`} aria-hidden="true">
+            {allSelected && <Icon name="check" size={14} />}
+          </span>
+          전체 선택
+        </button>
+        {institutionGroups.map(({ label, institutions }) => {
+          const count = institutions.filter((institution) =>
+            selectedIds.includes(institutionChoiceId(label, institution))).length;
+          const open = openGroups.includes(label);
+          return <div key={label} className="institution-group">
+            <button type="button" className="institution-group-head" aria-expanded={open}
+              onClick={() => setOpenGroups((current) => open ? current.filter((item) => item !== label) : [...current, label])}>
+              <strong>{groupLabel(label)}</strong>
+              {count > 0 ? <small>{count}곳 선택</small> : <span>{institutions.length}곳</span>}
+              <span className={`institution-chevron ${open ? "is-open" : ""}`} aria-hidden="true" />
+            </button>
+            {open && <div className="institution-grid">
+              {institutions.map((institution) => {
+                const id = institutionChoiceId(label, institution);
+                const checked = selectedIds.includes(id);
+                return <button key={id} type="button" role="checkbox" aria-checked={checked} disabled={busy}
+                  className={checked ? "is-checked" : ""} onClick={() => setGroup([id], !checked)}>
+                  {institution.institutionName}
+                </button>;
+              })}
+            </div>}
+          </div>;
+        })}
       </section>
-      {footer("동의 내용 확인", reviewConsent, !selectedIds.length)}
+      {footer(selectedIds.length ? `${selectedIds.length}곳 선택 · 다음` : "기관을 골라 주세요", reviewConsent, !selectedIds.length)}
     </>;
   }
 
   if (consentSaved) {
+    const assetCount = (discovered ?? []).reduce((sum, { assets }) => sum + assets.length, 0) + defaultSources.length;
     return <>
-      <h1 className="connect-title">연결한 금융기관</h1>
-      {busy && <p role="status">동의한 기관의 보유 계좌·카드를 불러오고 있어요.</p>}
+      {discovered ? <>
+        <h1 className="signup-title">계좌·카드 {assetCount}개를<br /><span>찾았어요</span></h1>
+        <p className="signup-lead">이 내역으로 우리 가족의 소득과 지출을 분석해요.</p>
+      </> : <h1 className="signup-title">계좌·카드를<br /><span>찾고 있어요</span></h1>}
+      {busy && <p role="status">동의한 기관의 계좌·카드를 불러오고 있어요.</p>}
       {error && <Notice warning>{error}</Notice>}
-      {discovered && <section className="analysis-card" aria-label="연결한 계좌·카드">
-        <strong>보유 계좌·카드</strong>
-        <ul>{discovered.map(({ institution, assets }) => (
-          <li key={institution.institutionCode}>
-            <strong>{institution.institutionName}</strong>
-            {assets.length ? <ul>{assets.map((asset, index) => (
-              <li key={index}>{institution.sector === "BANK" ? "계좌" : "카드"} {asset}</li>
-            ))}</ul> : <p>보유 {institution.sector === "BANK" ? "계좌" : "카드"} 없음</p>}
-          </li>
-        ))}</ul>
-      </section>}
+      {discovered && <>
+        <ul className="asset-list" aria-label="연결한 계좌·카드">
+          {discovered.flatMap(({ institution, assets }) => {
+            const kind = institution.sector === "BANK" ? "계좌" : "카드";
+            return assets.length ? assets.map((asset, index) => (
+              <li key={`${institution.institutionCode}-${index}`}>
+                <span className="asset-avatar" aria-hidden="true">{institution.institutionName.slice(0, 1)}</span>
+                <strong>{institution.institutionName}</strong>
+                <span>{kind} {maskedAsset(asset)}</span>
+              </li>
+            )) : [<li key={institution.institutionCode} className="is-empty">
+              <span className="asset-avatar" aria-hidden="true">{institution.institutionName.slice(0, 1)}</span>
+              <strong>{institution.institutionName}</strong>
+              <span>연결된 상품 없음</span>
+            </li>];
+          })}
+          {defaultSources.map((source) => <li key={source.connectionId}>
+            <span className="asset-avatar" aria-hidden="true">{source.institutionName.slice(0, 1)}</span>
+            <strong>{source.institutionName}</strong>
+            <span>{source.sector === "BANK" ? "계좌" : "카드"} · 본인 주거래</span>
+          </li>)}
+        </ul>
+        {defaultSources.length > 0 && <p className="signup-note">본인 우리은행 계좌는 따로 고르지 않아도 함께 분석해요.</p>}
+      </>}
       {discovered
         ? footer("다음 · 가구 재무 분석", () => go("household-analysis"))
         : footer(busy ? "조회 중…" : "다시 조회하기", () => void saveAndDiscover(), busy)}
     </>;
   }
 
+  const institutionNames = selectedChoices.map(({ institutionName }) => institutionName).join(" · ");
+  const ownerName = partnerName || "모임장";
+  const details: Record<"collection" | "analysis" | "share" | "detail", ConsentDetail> = {
+    collection: { title: "내 은행·카드 정보 연결", rows: [
+      ["보내는 곳", institutionNames], ["받는 곳", "우리아이 첫WON"],
+      ["목적", "가구 재무 분석에 필요한 내 금융정보를 불러와요."],
+      ["불러오는 정보", "고른 기관의 계좌 거래내역과 카드 청구내역"],
+      ["동의하지 않으면", "금융정보를 연결할 수 없어요."]] },
+    analysis: { title: "내 금융정보를 가구 재무 분석에 이용", rows: [
+      ["이용하는 곳", "우리아이 첫WON"],
+      ["목적", "거래를 소득과 고정지출 등으로 나눠 매달 자녀를 위해 쓸 수 있는 금액을 계산해요."],
+      ["이용하는 정보", "연결한 계좌 거래내역과 카드 청구내역"],
+      ["동의하지 않으면", "가구 재무 분석을 할 수 없어요."]] },
+    share: { title: `${partnerName}님에게 분석 요약 공유`, rows: [
+      ["받는 사람", `${partnerName}님`], ["보여주는 정보", "월평균 소득 · 고정지출 · 월 가용금액"],
+      ["보이지 않는 정보", "계좌번호 · 거래내역"],
+      ["동의하지 않으면", "선택 항목이라 동의하지 않아도 다음으로 넘어갈 수 있어요."]] },
+    detail: { title: `${ownerName}님(모임장)에게 거래 상세도 공유`, rows: [
+      ["받는 사람", `${ownerName}님(모임장)`],
+      ["보여주는 정보", "거래 날짜·금액, 은행 거래 적요, 카드 가맹점명"],
+      ["목적", "모임장이 가구 분석에 쓰인 거래를 보고 반영 여부를 정해요."],
+      ["함께 동의돼요", "분석 요약 공유도 같이 체크돼요."],
+      ["동의하지 않으면", "선택 항목이라 동의하지 않아도 다음으로 넘어갈 수 있어요."]] },
+  };
+  const allChecked = selected.collection && selected.analysis && (!partnerId || selected.share)
+    && (!canShareDetailsWithOwner || level === "DETAIL");
+
   return <>
-    <h1 className="connect-title"><span className="connect-edited-emphasis">마이데이터 동의</span>와<br />
-      <span>공유 범위<span className="connect-edited-particle">를</span></span><br />확인해 주세요</h1>
-    {!loaded && !error && <p role="status">서버의 연결·동의 상태를 불러오고 있어요.</p>}
+    <h1 className="signup-title"><span>마이데이터 동의</span>와<br />
+      <span>공유 범위<span className="title-ink">를</span></span><br />확인해 주세요</h1>
+    {!loaded && !error && <p role="status">연결·동의 상태를 불러오고 있어요.</p>}
     {error && <Notice warning>{error}</Notice>}
     {!loaded && error && <Button variant="secondary" onClick={() => setRetry(retry + 1)}>다시 조회하기</Button>}
     {reviewingConsent && <>
-      <section className="analysis-card" aria-label="선택한 금융기관">
-        <strong>선택한 금융기관</strong>
-        <p>이용중인 금융상품만 자산연결됩니다.</p>
-        <ul>{selectedChoices.map(({ id, institutionName }) => <li key={id}>{institutionName}</li>)}</ul>
-        {defaultSources.length > 0 && <p>본인 우리은행 계좌도 수집·분석 동의 범위에 포함돼요.</p>}
-        <Button variant="text" disabled={busy} onClick={() => { setReviewingConsent(false); setError(""); }}>선택 변경</Button>
+      <section className="consent-institutions" aria-label="연결할 기관">
+        <div>
+          <strong>연결할 기관 {selectedChoices.length}곳</strong>
+          <button type="button" disabled={busy} onClick={() => { setReviewingConsent(false); setError(""); }}>선택 변경</button>
+        </div>
+        <ul className="institution-chips">{selectedChoices.map(({ id, institutionName }) => <li key={id}>{institutionName}</li>)}</ul>
+        {defaultSources.length > 0 && <p>본인 우리은행 계좌도 함께 분석해요.</p>}
       </section>
       <ConsentGroup>
-        <ConsentRow all title={<span className="connect-edited-consent">전체 동의</span>}
-          checked={selected.collection && selected.analysis && (!partnerId || selected.share)} disabled={busy}
+        <ConsentRow all title="전체 동의" checked={allChecked} disabled={busy}
           onChange={(checked) => {
             setSelected({ collection: checked, analysis: checked, share: checked && Boolean(partnerId) });
-            if (!checked && canShareDetailsWithOwner) setLevel("SUMMARY");
+            setLevel(checked && canShareDetailsWithOwner ? "DETAIL" : "SUMMARY");
           }} />
-        <ConsentRow title="[필수] 은행·카드 금융정보 수집" checked={selected.collection} disabled={busy}
-          description="동의한 은행 거래와 카드 청구내역을 불러와요."
+        <ConsentItem title="[필수] 내 은행·카드 정보 연결" checked={selected.collection} disabled={busy}
+          description="내가 선택한 계좌의 거래내역과 카드 청구내역을 불러와요."
+          detail={details.collection} onDetail={setSheet}
           onChange={(collection) => setSelected({ ...selected, collection })} />
-        <ConsentRow title="[필수] 내 금융정보 분석" checked={selected.analysis} disabled={busy}
-          description="수집한 자료로 월 소득·지출과 자녀자금 적립 여력을 계산해요."
+        <ConsentItem title="[필수] 내 금융정보를 가구 재무 분석에 이용" checked={selected.analysis} disabled={busy}
+          description="거래를 소득과 고정지출 등으로 분류하고, 매달 자녀를 위해 쓸 수 있는 금액을 계산해요."
+          detail={details.analysis} onDetail={setSheet}
           onChange={(analysis) => setSelected({ ...selected, analysis })} />
-        <ConsentRow title="[선택] 가족에게 금융정보 공유" checked={selected.share} disabled={busy || !partnerId}
-          description={partnerId ? "연결된 보호자에게 선택한 범위로 공유해요." : "가족 초대 수락 후 공유할 수 있어요."}
+        {partnerId && <ConsentItem title={`[선택] ${partnerName}님에게 분석 요약 공유`} checked={selected.share}
+          disabled={busy} description="월평균 소득·고정지출·월 가용금액을 보여줘요."
+          detail={details.share} onDetail={setSheet}
           onChange={(share) => {
             setSelected({ ...selected, share });
-            if (!share && canShareDetailsWithOwner) setLevel("SUMMARY");
-          }} />
-        {canShareDetailsWithOwner && <ConsentRow title="[선택] 모임장에게 거래 상세 공유"
+            if (!share) setLevel("SUMMARY");
+          }} />}
+        {partnerId && canShareDetailsWithOwner && <ConsentItem title={`[선택] ${ownerName}님(모임장)에게 거래 상세도 공유`}
           checked={selected.share && level === "DETAIL"} disabled={busy}
-          description="모임장이 가구 분석에 쓰인 거래의 날짜·금액·적요를 보고 반영 여부를 정할 수 있어요."
+          description="거래 날짜·금액, 은행 거래 적요, 카드 가맹점명을 보여줘요."
+          detail={details.detail} onDetail={setSheet}
           onChange={(checked) => {
             setLevel(checked ? "DETAIL" : "SUMMARY");
             if (checked) setSelected({ ...selected, share: true });
           }} />}
       </ConsentGroup>
-      <section className="connect-scope" aria-label="공유 범위">
-        <div><strong>배우자에게 보여요</strong><p>{!selected.share ? "공유 동의 후 표시돼요"
-          : level === "DETAIL" ? <>분석 결과 요약<br />거래 상세</> : <>월 적립 여력<br />분석 결과 요약</>}</p></div>
-        <div><strong className="is-muted">보이지 않아요</strong><p>{selected.share && level === "DETAIL" ? "동의하지 않은 금융정보"
-          : <>계좌 상세<br />거래내역</>}</p></div>
-      </section>
     </>}
-    {footer(busy ? "동의 저장 중…" : "동의하고 연결하기", () => void saveAndDiscover(),
+    {sheet && <ConsentSheet detail={sheet} onClose={() => setSheet(undefined)} />}
+    {footer(busy ? "동의 저장 중…" : "다음", () => void saveAndDiscover(),
       busy || !reviewingConsent || !selected.collection || !selected.analysis)}
   </>;
 }

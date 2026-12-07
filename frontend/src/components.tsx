@@ -1,5 +1,6 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode } from "react";
 import { categories, money, type Category, type Parent, type State } from "./model";
+import { manWon } from "./man-won";
 
 export function Icon({
   name,
@@ -61,6 +62,19 @@ export function Icon({
         <path d="m2 8 10-5 10 5-10 5L2 8Zm4 3v6c4 3 8 3 12 0v-6M22 8v8" />
       </>
     ),
+    bank: <path d="M3 21h18M5 21V10m4.5 11V10m5 11V10M19 21V10M12 3l9 5H3l9-5Z" />,
+    mail: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="m3 7 9 6 9-6" />
+      </>
+    ),
+    trend: (
+      <>
+        <path d="m4 17 6-6 4 4 6-7" />
+        <path d="M15 8h5v5" />
+      </>
+    ),
     wallet: (
       <>
         <rect x="3" y="5" width="18" height="15" rx="3" />
@@ -89,6 +103,13 @@ export function Icon({
       </>
     ),
     heart: <path d="M20 4c-3-3-7-1-8 2-1-3-5-5-8-2-5 5 3 12 8 16 5-4 13-11 8-16Z" />,
+    lock: (
+      <>
+        <rect x="5" y="11" width="14" height="9" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </>
+    ),
+    edit: <path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" />,
   };
   return (
     <svg
@@ -528,6 +549,80 @@ export function ApprovalCard({
 
 /* ───────── 홈 (Figma: Chart/Monthly, Notice/Forecast, Legend/Item, Row/Key-value) ───────── */
 
+/**
+ * 진행 막대 위를 아이가 걸어가는 모션. ratio(0~1) 위치까지 걸어가서 폴짝 뛰고,
+ * 그 뒤에는 흔들흔들 기다려요. 아이를 누르면 다시 폴짝 뛰어요. 정보 표시용이에요.
+ */
+export function WalkingTrack({
+  ratio,
+  label,
+  start,
+  end,
+}: {
+  ratio: number;
+  label: string;
+  start?: ReactNode;
+  end?: ReactNode;
+}) {
+  const [hops, setHops] = useState(0);
+  const percent = Math.round(Math.min(1, Math.max(0, ratio)) * 1000) / 10;
+  return (
+    <div className="walking-track" style={{ "--walk-to": `${percent}%` } as CSSProperties}>
+      <div className="walking-lane">
+        <div className="walking-bar" role="img" aria-label={label}>
+          <span />
+        </div>
+        <span className="walking-goal">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 9l10-5 10 5-10 5z" />
+            <path d="M6 11v5c4 2.5 8 2.5 12 0v-5" />
+            <path d="M22 9v5" />
+          </svg>
+        </span>
+        <div className="walking-kid">
+          <button
+            type="button"
+            aria-label="아이를 누르면 폴짝 뛰어요"
+            onClick={() => setHops((n) => n + 1)}
+          >
+            <svg
+              key={hops}
+              className={`walking-body${hops ? " is-hopping" : ""}`}
+              width="36"
+              height="46"
+              viewBox="0 0 36 46"
+              aria-hidden="true"
+            >
+              <path d="M17 4 q2 -4 5 -1" className="walking-hair" />
+              <ellipse className="walking-leg-a" cx="12.5" cy="42.5" rx="3.4" ry="2.4" />
+              <ellipse className="walking-leg-b" cx="23.5" cy="42.5" rx="3.4" ry="2.4" />
+              <rect x="9" y="25" width="18" height="16" rx="8" />
+              <ellipse cx="8" cy="28.5" rx="2.6" ry="3.8" transform="rotate(-55 8 28.5)" />
+              <g className="walking-arm">
+                <ellipse cx="28" cy="28.5" rx="2.6" ry="3.8" transform="rotate(55 28 28.5)" />
+              </g>
+              <circle cx="18" cy="15" r="12" />
+              <g className="walking-eyes">
+                <circle cx="13.5" cy="16" r="1.7" />
+                <circle cx="22.5" cy="16" r="1.7" />
+              </g>
+              <circle className="walking-cheek" cx="11" cy="20" r="2.4" />
+              <circle className="walking-cheek" cx="25" cy="20" r="2.4" />
+              <path d="M16 20.5 q2 2 4 0" className="walking-mouth" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      {(start || end) && (
+        <div className="timeline-labels">
+          <span>{start}</span>
+          <span>{end}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** 목표까지의 준비 막대. ratio(0~1)만큼 앞쪽 칸을 진하게 칠해요. 정보 표시용이에요. */
 export function TimelineBars({
   ratio,
@@ -709,14 +804,16 @@ export function SignupProgress({
   step,
   label,
   total = 4,
+  name = "가족 등록",
 }: {
   step: number;
   label: string;
   total?: number;
+  name?: string;
 }) {
   return (
     <div className="signup-progress">
-      <div className="signup-progress-bars" role="img" aria-label={`가족 등록 ${total}단계 중 ${step}단계`}>
+      <div className="signup-progress-bars" role="img" aria-label={`${name} ${total}단계 중 ${step}단계`}>
         {Array.from({ length: total }, (_, i) => (
           <span key={i} className={i < step ? "done" : ""} />
         ))}
@@ -806,3 +903,242 @@ export function SignupFooter({
     </div>
   );
 }
+
+/* ───────── 에이전트 감액 검토 화면 공통 조각 ───────── */
+/** 에이전트(월 가용금액 감소 → 감액 검토) 화면의 공통 표시 조각이에요. 로직 없이 모양만 담당해요. */
+
+export function AgentFlow({ children }: { children: ReactNode }) {
+  return <div className="agent-flow">{children}</div>;
+}
+
+/** 큰 숫자 + 작은 단위. accent면 파란색이에요. */
+export function AgentNumber({ value, unit, accent = false, caption, label }: {
+  value: string; unit: string; accent?: boolean; caption?: ReactNode; label?: string;
+}) {
+  return (
+    <div className="agent-number-block">
+      {label && <span className="agent-caption">{label}</span>}
+      <div className={`agent-number${accent ? " is-accent" : ""}`}>
+        {value}<span> {unit}</span>
+      </div>
+      {caption && <span className="agent-caption">{caption}</span>}
+    </div>
+  );
+}
+
+export function AgentCard({ title, aside, children, className = "" }: {
+  title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string;
+}) {
+  return (
+    <Card className={`agent-card ${className}`}>
+      {(title || aside) && (
+        <div className="agent-card-head">
+          {title && <strong>{title}</strong>}
+          {aside}
+        </div>
+      )}
+      {children}
+    </Card>
+  );
+}
+
+export function AgentBubble({ children }: { children: ReactNode }) {
+  return <div className="agent-bubble">{children}</div>;
+}
+
+export function AgentCaption({ children }: { children: ReactNode }) {
+  return <p className="agent-note">{children}</p>;
+}
+
+export function AgentTag({ children }: { children: ReactNode }) {
+  return <span className="agent-tag">{children}</span>;
+}
+
+/** "라벨 ……… 이전 → 이후" 한 줄. before가 없으면 값만 보여줘요. */
+export function AgentCompareRow({ label, before, after, accent = false }: {
+  label: ReactNode; before?: string; after: string; accent?: boolean;
+}) {
+  return (
+    <div className="agent-row">
+      <span className="agent-row-label">{label}</span>
+      <span className="agent-row-value">
+        {before && <span className="agent-row-before">{before} → </span>}
+        <b className={accent ? "is-accent" : ""}>{after}</b>
+      </span>
+    </div>
+  );
+}
+
+/** 막대그래프: 기준 달과 최근 3개월. 마지막 막대를 강조해요. */
+export function AgentTrendBars({ bars, label, compact = false }: {
+  bars: { label: string; amount: number }[]; label: string; compact?: boolean;
+}) {
+  const max = Math.max(1, ...bars.map((bar) => bar.amount));
+  return (
+    <div className={`agent-bars${compact ? " is-compact" : ""}`} role="img" aria-label={label}>
+      {bars.map((bar, index) => {
+        const tone = index === 0 ? "is-base" : index === bars.length - 1 ? "is-current" : "";
+        return (
+          <div className={`agent-bar ${tone}`} key={`${bar.label}-${index}`}>
+            <strong>{manWon(bar.amount)}</strong>
+            <i style={{ height: `${Math.max(4, (Math.max(0, bar.amount) / max) * (compact ? 50 : 100))}px` }} />
+            <span>{bar.label}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 상품군 비율 막대 + 범례 */
+export function AgentSplitBar({ parts }: { parts: { label: string; value: number }[] }) {
+  const sum = parts.reduce((total, part) => total + part.value, 0);
+  if (sum <= 0) return null;
+  const tones = ["var(--color-primary)", "var(--color-primary-mid)", "var(--color-primary-soft)"];
+  const shares = parts.map((part, index) => ({
+    ...part,
+    color: tones[index % tones.length],
+    percent: Math.round((part.value / sum) * 1000) / 10,
+  }));
+  return (
+    <>
+      <div className="agent-split" role="img" aria-label={shares.map((part) => `${part.label} ${part.percent}%`).join(", ")}>
+        {shares.map((part) => <i key={part.label} style={{ width: `${part.percent}%`, background: part.color }} />)}
+      </div>
+      <div className="agent-legend">
+        {shares.map((part) => (
+          <span key={part.label}><i style={{ background: part.color }} />{part.label} {part.percent}%</span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** 목표 대비 진행 막대 */
+export function AgentProgress({ ratio, left, right }: { ratio: number; left: string; right: string }) {
+  return (
+    <div className="agent-progress">
+      <div className="agent-progress-track" role="img" aria-label={left}>
+        <span style={{ width: `${Math.min(100, Math.max(0, ratio))}%` }} />
+      </div>
+      <div className="agent-progress-labels"><span>{left}</span><span>{right}</span></div>
+    </div>
+  );
+}
+
+/** 상품 한 줄 (이름·보조설명 / 금액) */
+export function AgentProductRow({ name, description, tag, before, after, accent = false }: {
+  name: string; description?: string; tag?: string; before?: string; after: string; accent?: boolean;
+}) {
+  return (
+    <div className="agent-product">
+      <span className="agent-product-name">
+        <span>{name}{tag && <AgentTag>{tag}</AgentTag>}</span>
+        {description && <small>{description}</small>}
+      </span>
+      <span className={`agent-product-amount${accent ? " is-accent" : ""}`}>
+        {before && `${before} → `}{after}
+      </span>
+    </div>
+  );
+}
+
+/** 화면 안에서 고르는 두 버튼(주 버튼 1개 + 흰 버튼 1개) */
+export function AgentChoices({ primary, secondary }: {
+  primary: { label: string; onClick: () => void; disabled?: boolean };
+  secondary: { label: string; onClick: () => void; disabled?: boolean };
+}) {
+  return (
+    <div className="agent-choices">
+      <button type="button" className="agent-choice is-primary" onClick={primary.onClick} disabled={primary.disabled}>
+        {primary.label}
+        <span className="agent-choice-arrow" aria-hidden="true"><Icon name="arrow" size={18} /></span>
+      </button>
+      <button type="button" className="agent-choice" onClick={secondary.onClick} disabled={secondary.disabled}>
+        {secondary.label}
+      </button>
+    </div>
+  );
+}
+
+/** "90만원 − 30만원 = 60만원" 식. 마지막 칸(accent)을 파랗게 강조해요. */
+export function AgentEquation({ items }: {
+  items: ({ value: string; label: string; accent?: boolean } | "−" | "=" | "+")[];
+}) {
+  return (
+    <div className="agent-equation">
+      {items.map((item, index) => typeof item === "string"
+        ? <span key={index} className="agent-equation-op" aria-hidden="true">{item}</span>
+        : (
+          <div key={index} className={`agent-equation-cell${item.accent ? " is-accent" : ""}`}>
+            <b>{item.value}</b>
+            <span>{item.label}</span>
+          </div>
+        ))}
+    </div>
+  );
+}
+
+/** 금액 −/+ 조정 (P01-2 목표 설정의 금액 조정 틀). 숫자를 누르면 직접 입력해요. 단위는 원이에요. */
+export function AmountStepper({ head, value, onChange, step = 10000, min = 0, max, result, disabled = false }: {
+  head: ReactNode; value: number; onChange: (krw: number) => void;
+  step?: number; min?: number; max?: number; result?: ReactNode; disabled?: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const clamp = (krw: number) => Math.max(min, max === undefined ? krw : Math.min(max, krw));
+  const finish = () => {
+    setEditing(false);
+    if (/^\d+$/.test(draft)) onChange(clamp(Number(draft)));
+  };
+  return (
+    <section className="server-goal-card agent-stepper">
+      <p className="server-goal-card-head">
+        <span>{head}</span>
+        <span className={editing ? "is-editing" : ""}>
+          {editing ? `입력 중${max !== undefined ? ` · 최대 ${max.toLocaleString("ko-KR")}원` : ""}` : "숫자를 눌러 직접 입력해요"}
+        </span>
+      </p>
+      <div className="server-goal-stepper">
+        <button type="button" aria-label={`${(step / 10000).toLocaleString("ko-KR")}만원 줄이기`}
+          disabled={disabled || editing || value - step < min} onClick={() => onChange(clamp(value - step))}>−</button>
+        {editing ? (
+          <label className="server-goal-amount is-editing">
+            <input autoFocus value={draft} inputMode="numeric" pattern="[0-9]*" enterKeyHint="done"
+              aria-label="금액 직접 입력 (원)" size={Math.max(2, draft.length)}
+              onChange={(e) => { if (/^\d{0,9}$/.test(e.target.value)) setDraft(e.target.value); }}
+              onBlur={finish} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+            <span>원</span>
+          </label>
+        ) : (
+          <button type="button" className="server-goal-amount" aria-label="금액 직접 입력" disabled={disabled}
+            onClick={() => { setDraft(String(value)); setEditing(true); }}>
+            <b>{value.toLocaleString("ko-KR")}</b>
+            <span>원</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z M13.5 6.5l4 4" /></svg>
+          </button>
+        )}
+        <button type="button" aria-label={`${(step / 10000).toLocaleString("ko-KR")}만원 늘리기`}
+          disabled={disabled || editing || (max !== undefined && value + step > max)} onClick={() => onChange(clamp(value + step))}>+</button>
+      </div>
+      {result && <p className="server-goal-result">{result}</p>}
+    </section>
+  );
+}
+
+/** 약관 동의 한 줄 (둥근 체크) */
+export function AgentCheck({ label, checked, onChange, strong = false, detail }: {
+  label: ReactNode; checked: boolean; onChange: (checked: boolean) => void; strong?: boolean; detail?: ReactNode;
+}) {
+  return (
+    <div className={`agent-check${strong ? " is-strong" : ""}`}>
+      <label>
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <span className="agent-check-box" aria-hidden="true"><Icon name="check" size={12} /></span>
+        <span>{label}</span>
+      </label>
+      {detail && <details><summary>보기</summary><p>{detail}</p></details>}
+    </div>
+  );
+}
+

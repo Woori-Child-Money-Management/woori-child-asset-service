@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BigNumber, Button, Notice } from "./components";
+import { Button, Icon, Notice } from "./components";
 import { money } from "./model";
+import { manWon } from "./man-won";
 import type { FlowProps } from "./Registration";
 import {
   financeApi,
@@ -25,10 +26,6 @@ const unavailableMessages = {
   INSUFFICIENT_PERIOD: "최근 완료월 중 분석에 필요한 자료가 부족해요.",
 };
 const classification = { INCLUDED: "자동 포함", EXCLUDED: "제외", REVIEW_REQUIRED: "검토 필요" };
-const reviewCategories = [
-  { code: "INCOME", label: "소득", totalLabel: "고정 소득", totalKey: "monthlyAvgIncomeKrw" },
-  { code: "FIXED_EXPENSE", label: "고정지출", totalLabel: "고정 지출", totalKey: "monthlyAvgFixedExpenseKrw" },
-] as const;
 
 const exclusionReasons: Record<string, string> = {
   CARD_DUPLICATE: "중복",
@@ -77,7 +74,11 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   const [draft, setDraft] = useState<AnalysisDraft | null>(followUpDraft ?? null);
   const [choices, setChoices] = useState<Record<string, Selection["action"]>>({});
   const [transactions, setTransactions] = useState<Record<string, Transactions>>({});
-  const [excludeRemaining, setExcludeRemaining] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewedGroups, setReviewedGroups] = useState<{ groupId: string; label: string; action: Selection["action"] }[]>([]);
+  const [partnerName, setPartnerName] = useState("");
+  const [sourceCount, setSourceCount] = useState(0);
+  const autoStarted = useRef(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const active = useRef(true);
@@ -87,9 +88,13 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   useEffect(() => {
     active.current = true;
     const controller = new AbortController();
-    Promise.all([api.latest(controller.signal), api.analysisReadiness(controller.signal)])
-      .then(([{ analysis }, ready]) => {
+    Promise.all([api.latest(controller.signal), api.analysisReadiness(controller.signal),
+      api.family(controller.signal), api.consents(controller.signal)])
+      .then(([{ analysis }, ready, family, saved]) => {
         if (!controller.signal.aborted) {
+          setPartnerName(family.members.find((member) => member.guardianId !== guardianId)?.displayName ?? "");
+          setSourceCount(saved.items.find((consent) => consent.status === "ACTIVE"
+            && consent.consentType === "MYDATA_CONNECTION")?.scope.sources?.length ?? 0);
           setConfirmed(startFresh && ready.owner ? null : analysis);
           setCanConfirm(ready.owner);
           setReadiness(ready);
@@ -101,7 +106,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
       active.current = false;
       controller.abort();
     };
-  }, [api, startFresh]);
+  }, [api, guardianId, startFresh]);
 
   useEffect(() => {
     if (!readiness?.owner || canStart || draft) return;
@@ -120,6 +125,12 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     timer = setTimeout(checkConsent, 3000);
     return () => { controller.abort(); clearTimeout(timer); };
   }, [api, readiness?.owner, canStart, draft]);
+
+  useEffect(() => {
+    if (autoStarted.current || !readiness?.owner || !canStart || draft || confirmed || busy || error) return;
+    autoStarted.current = true;
+    void execute(start);
+  });
 
   async function execute(operation: () => Promise<void>) {
     setBusy(true);
@@ -151,7 +162,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     setDraft(value);
     setChoices({});
     setTransactions({});
-    setExcludeRemaining(false);
+    setReviewing(false);
     confirmKey.current = null;
   }
 
@@ -195,7 +206,9 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     const body = {
       expectedDraftVersion: draft.draftVersion,
       decisions: Object.entries(choices).sort(([a], [b]) => a.localeCompare(b)).map(([groupId, action]) => ({ groupId, action })),
-      excludeRemainingReviewRequired: excludeRemaining,
+      // 공유되지 않아 고를 수 없는 검토 항목만 남았을 때 제외하고 확정해요.
+      excludeRemainingReviewRequired: draft.reviewGroups.some((group) => group.classification === "REVIEW_REQUIRED"
+        && !choices[group.groupId]),
     };
     const signature = JSON.stringify([draft.analysisId, body]);
     if (confirmKey.current?.signature !== signature) {
@@ -207,6 +220,8 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
       onFollowUpConfirmed();
       return;
     }
+    setReviewedGroups(draft.reviewGroups.filter((group) => group.classification === "REVIEW_REQUIRED" && choices[group.groupId])
+      .map((group) => ({ groupId: group.groupId, label: group.label, action: choices[group.groupId] })));
     setConfirmed(result);
     replaceDraft(null);
   }
@@ -283,83 +298,135 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   const estimate = draft ? previewTotals(draft, choices) : null;
   const summary = estimate ?? confirmed;
   const pendingReview = draft?.reviewGroups.filter((group) => group.classification === "REVIEW_REQUIRED") ?? [];
-  const pendingCount = pendingReview.filter((group) => !choices[group.groupId]).length;
+  const selectable = (group: ReviewGroup) => group.totalKrw !== null
+    && (group.decisionMode === "INCLUDE_OR_EXCLUDE" || group.decisionMode === "EXCLUDE_ONLY");
+  const pendingCount = pendingReview.filter((group) => selectable(group) && !choices[group.groupId]).length;
+  const alertBox = error && <div role="alert"><Notice warning>{error}</Notice></div>;
 
+  // R04-W: 상대 보호자의 동의를 기다리는 화면 (분석 시작 화면 대신)
+  if (!draft && !confirmed && readiness?.owner && !canStart) {
+    const partnerReady = readiness.readyGuardianCount >= readiness.guardianCount && readiness.guardianCount >= 2;
+    const name = partnerName || "가족";
+    return <>
+      <h1 className="signup-title">{readiness.guardianCount < 2 ? "가족의 초대 수락을" : "배우자 동의를"}<br />
+        <span>기다리고 있어요</span></h1>
+      <p className="signup-lead">{name}님이 동의하면 바로 분석 결과를 보여드려요.</p>
+      <ul className="consent-wait-list" aria-label="동의 현황">
+        <li className="is-done">
+          <span className="consent-wait-mark" aria-hidden="true"><Icon name="check" size={14} /></span>
+          <span><strong>나</strong><small>{sourceCount ? `은행·카드 ${sourceCount}곳 연결` : "금융정보 연결"}</small></span>
+          <b>동의 완료</b>
+        </li>
+        <li className={partnerReady ? "is-done" : ""}>
+          <span className="consent-wait-mark" aria-hidden="true">{partnerReady && <Icon name="check" size={14} />}</span>
+          <span><strong>{partnerName || "가족"}</strong><small>배우자</small></span>
+          <b>{partnerReady ? "동의 완료" : "기다리는 중"}</b>
+        </li>
+      </ul>
+      <p className="signup-note">두 사람 모두 동의해야 우리 가족의 소득과 지출을 함께 분석할 수 있어요. 동의가 끝나면 이 화면에서 바로 이어져요.</p>
+      {alertBox}
+      {footer(busy ? "확인 중…" : "동의 상태 다시 확인", () => void execute(refreshReadiness), busy)}
+    </>;
+  }
+
+  // 둘 다 동의했으면 분석 시작 화면 없이 바로 분석해요.
+  if (!draft && !confirmed) {
+    return <>
+      <h1 className="signup-title">우리 가족의 소득과<br /><span>지출을 분석하고 있어요</span></h1>
+      {!error && <p className="signup-lead" role="status">연결한 은행·카드 내역을 정리하고 있어요.</p>}
+      {alertBox}
+      {error && footer(busy ? "분석 중…" : "다시 분석하기", () => void execute(start), busy || !canStart)}
+    </>;
+  }
+
+  // R06: 확인이 필요한 내역 검토
+  if (draft && reviewing) {
+    const autoGroups = draft.reviewGroups.filter((group) => group.classification !== "REVIEW_REQUIRED");
+    return <div className="server-review-stage">
+      <h1 className="signup-title">우리 가족의<br />소득과 지출</h1>
+      <div className="review-ask-head">
+        <strong>확인이 필요해요</strong>
+        <strong role="status" className={pendingCount ? "is-left" : ""}>{pendingCount ? `${pendingCount}건 남았어요` : "다 골랐어요"}</strong>
+      </div>
+      {pendingReview.map((group) => {
+        const income = group.category === "INCOME";
+        const selected = choices[group.groupId];
+        const canSelect = selectable(group);
+        const excludeOnly = group.decisionMode === "EXCLUDE_ONLY";
+        const reason = group.reasonCodes.map((code) => reviewReasons[code]).find(Boolean);
+        function choose(action: Selection["action"]) {
+          setChoices((current) => ({ ...current, [group.groupId]: action }));
+        }
+        return <article key={group.groupId} className="review-ask">
+          <div className="review-ask-top">
+            <span className="review-ask-icon" aria-hidden="true"><Icon name={income ? "spark" : "home"} size={20} /></span>
+            <span><strong>{group.label}</strong><small>{income ? "소득" : "고정지출"} · 거래 {group.itemCount}건</small></span>
+            <strong>{group.totalKrw === null ? "금액 비공개" : manWon(group.totalKrw)}</strong>
+          </div>
+          {!canSelect ? <p className="review-ask-sub">공유되지 않은 금액이라 이번 계산에서는 빼고 확정해요.</p>
+            : excludeOnly ? <>
+              <p className="review-ask-q">빼고 계산할까요?</p>
+              <p className="review-ask-sub">{reason ?? "중복이나 정정 거래로 보여서 빼는 것만 할 수 있어요."}</p>
+            </> : <>
+              <p className="review-ask-q">{income ? "매달 들어오는 돈으로 계산할까요?" : "매달 나가는 고정지출이 맞나요?"}</p>
+              <p className="review-ask-sub">{income ? "한 번만 들어온 돈이면 빼는 게 정확해요." : "맞으면 모을 수 있는 돈에서 빼고 계산해요."}</p>
+            </>}
+          {canSelect && <div className="review-ask-actions" role="group" aria-label={`${group.label} 반영 여부`}>
+            {!excludeOnly && <button type="button" aria-pressed={selected === "INCLUDE"} disabled={busy}
+              onClick={() => choose("INCLUDE")}>{income ? "계산에 넣기" : "맞아요"}</button>}
+            <button type="button" aria-pressed={selected === "EXCLUDE"} disabled={busy}
+              onClick={() => choose("EXCLUDE")}>{excludeOnly || income ? "빼기" : "아니에요"}</button>
+          </div>}
+        </article>;
+      })}
+      {autoGroups.length > 0 && <details className="review-auto">
+        <summary>
+          <span><strong>자동으로 정리한 내역 {autoGroups.length}건</strong>
+            <small>{autoGroups.map(({ label }) => label).join(" · ")}</small></span>
+        </summary>
+        {autoGroups.map(renderReviewGroup)}
+      </details>}
+      {!canConfirm && <Notice>가구 재무 분석은 모임장이 확정할 수 있어요.</Notice>}
+      {alertBox}
+      {footer(busy ? "확정하는 중…" : "이 결과로 확정하기", () => void execute(confirm), busy || !canConfirm || pendingCount > 0)}
+    </div>;
+  }
+
+  // R05 분석 결과(예상) · R07 확정 완료
   return (
     <>
-      <h1 className="analysis-title">{summary ? <>우리 가족이<br />매달 모을 수 있는 돈은</>
-        : readiness?.owner && !canStart ? "보호자의 금융정보 연결을 기다리고 있어요"
-          : "가구 재무 분석"}</h1>
-      {!summary && (
-        <section className="analysis-card" aria-label="가족 연결 현황">
-          {readiness && <>
-            <strong>수집·분석 동의 완료 {readiness.readyGuardianCount}/{readiness.guardianCount}명</strong>
-            <p>{!readiness.owner ? "가구 재무 분석은 모임장이 시작할 수 있어요."
-              : !canStart ? "보호자의 금융기관 연결과 수집·분석 동의를 기다리고 있어요."
-              : "두 보호자의 금융정보 연결이 완료됐어요. 가구 재무 분석을 시작해 주세요."}</p>
-          </>}
-          <Button variant="text" disabled={busy} onClick={() => void execute(refreshReadiness)}>동의 상태 다시 확인</Button>
-        </section>
-      )}
+      <h1 className="analysis-title">우리 가족이<br />매달 모을 수 있는 돈은</h1>
       {summary && <>
-        <BigNumber size="hero"
-          value={(summary.monthlyAvailableKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}
-          unit="만 원 / 월" />
-        <section aria-label={estimate ? "확정 전 월별 예상 집계" : "서버 확정 결과"}
-          aria-live={estimate ? "polite" : undefined}>
+        <p className="analysis-hero">
+          <span>{Math.round(summary.monthlyAvailableKrw / 10000).toLocaleString("ko-KR")}</span>
+          <small>만 원 / 월</small>
+          {estimate && <b>예상</b>}
+        </p>
+        <section aria-label={estimate ? "선택에 따른 예상 결과" : "확정 결과"} aria-live={estimate ? "polite" : undefined}>
           {renderSummary(summary)}
         </section>
       </>}
+      {draft && pendingCount > 0 && <p className="analysis-pending">
+        <span aria-hidden="true" />
+        <span><strong>확인이 필요한 내역이 {pendingCount}건 있어요.</strong><br />골라 주시면 금액을 확정할 수 있어요.</span>
+      </p>}
+      {!draft && confirmed && reviewedGroups.length > 0 && <details className="review-auto is-confirmed">
+        <summary><span><strong>반영한 내역 다시 보기</strong></span></summary>
+        <ul>{reviewedGroups.map((group) => <li key={group.groupId}>
+          <span>{group.label}</span><b>{group.action === "INCLUDE" ? "반영" : "제외"}</b>
+        </li>)}</ul>
+      </details>}
       {!draft && confirmed && onContinue && readiness?.owner && (
         <Button variant="text" disabled={busy || !canStart} onClick={() => void execute(start)}>새 분석 시작하기</Button>
       )}
-      {error && <div role="alert"><Notice warning>{error}</Notice></div>}
-      {!draft && (!confirmed || !onContinue) && footer(busy ? "서버 확인 중…" : "가구 재무 분석하기", () => void execute(start), busy || !canStart)}
+      {alertBox}
+      {draft && footer(pendingReview.length ? `내역 확인하기 (${pendingReview.length}건)` : "내역 확인하기",
+        () => { setReviewing(true); window.scrollTo(0, 0); }, busy)}
+      {!draft && confirmed && !onContinue && footer(busy ? "분석 중…" : "가구 재무 분석하기", () => void execute(start), busy || !canStart)}
       {!draft && confirmed && onContinue && footer("다음", () => void execute(async () => {
         const [{ items }, dashboard] = await Promise.all([api.children(), api.dashboard()]);
         if (active.current) onContinue(confirmed, items, dashboard);
       }), busy)}
-      {draft && estimate && (
-        <>
-          <p className="signup-lead">{draft.analysisMonths.join(" · ")} · 확정 전 집계</p>
-          {draft.reviewGroups.some((group) => group.totalKrw === null && group.classification === "INCLUDED") &&
-            <p>공유된 거래 금액만 미리보기에 표시됩니다.</p>}
-          {reviewCategories.map(({ code, totalLabel, totalKey }) => {
-            const included = draft.reviewGroups.filter((group) => group.category === code
-              && (choices[group.groupId] ?? reviewSelection(group)) === "INCLUDE");
-            return <section key={code} className="analysis-card analysis-breakdown" aria-label={totalLabel}>
-              <h2>{totalLabel} <span>월 {money(estimate[totalKey])}</span></h2>
-              {included.length ? <ul>{included.map((group) => (
-                <li key={group.groupId}>
-                  <span>{group.label} <small>{group.itemCount}건</small></span>
-                  <strong>{group.totalKrw === null ? "금액 비공개" : money(group.totalKrw)}{group.totalKrw !== null && <small>기간 합계</small>}</strong>
-                </li>
-              ))}</ul> : <p>현재 반영된 거래가 없어요.</p>}
-            </section>;
-          })}
-          <div className="section-heading"><h2>검토가 필요한 거래</h2></div>
-          {reviewCategories.map(({ code, label }) => {
-            const items = pendingReview.filter((group) => group.category === code);
-            return <section key={code} aria-label={`${label} 검토 필요`} className="server-review-section">
-              <h3>{label} 검토 필요 · {items.length}개</h3>
-              {items.length ? items.map(renderReviewGroup) : <p>검토할 항목이 없어요.</p>}
-            </section>;
-          })}
-          {pendingCount > 0 && <label className="check-label server-review-confirm">
-            <input type="checkbox" checked={excludeRemaining} disabled={busy}
-              onChange={(event) => setExcludeRemaining(event.target.checked)} /><span>남은 검토 항목을 제외하고 확정할게요</span>
-          </label>}
-          {reviewCategories.map(({ code, label }) => (
-            <details key={code} className="analysis-card server-review-decided">
-              <summary>{label} 분류 내역과 반영 변경</summary>
-              {draft.reviewGroups.filter((group) => group.category === code && group.classification !== "REVIEW_REQUIRED")
-                .map(renderReviewGroup)}
-            </details>
-          ))}
-          {!canConfirm && <Notice>가구 재무 분석은 모임장이 확정할 수 있어요.</Notice>}
-          {footer(busy ? "서버 처리 중…" : "가구 재무 분석 확정하기", () => void execute(confirm), busy || !canConfirm || (pendingCount > 0 && !excludeRemaining))}
-        </>
-      )}
     </>
   );
 }

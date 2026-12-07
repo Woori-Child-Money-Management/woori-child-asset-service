@@ -5,7 +5,8 @@ import { householdAnalysis, parentFinances } from "./plan-household";
 import { wonAmount } from "./plan-calculations";
 import { analysisConfirmed, confirmAnalysis } from "./household-plans";
 import ServerFinanceAnalysis from "./ServerFinanceAnalysis";
-import type { AnalysisDraft, ConfirmedAnalysis, DashboardSummary, RegisteredChild, ServerFamily } from "./be2FinanceApi";
+import { manWon } from "./man-won";
+import type { AnalysisDraft, AnalysisTotals, ConfirmedAnalysis, DashboardSummary, RegisteredChild, ServerFamily } from "./be2FinanceApi";
 
 /** 가구 재무 분석 요약 (design/11-household-analysis.html). 소득 중 지출·여유 막대와 부부 금융자산을 보여줘요. */
 export function AnalysisSummaryCard({
@@ -83,6 +84,31 @@ export function AnalysisSummaryCard({
   );
 }
 
+/** 서버 연동 가구 분석 카드 (캔버스 R05·R07): 월 소득, 고정지출·모을 수 있는 돈 막대와 비율. */
+export function ServerSummaryCard({ totals }: { totals: AnalysisTotals }) {
+  const income = totals.monthlyAvgIncomeKrw;
+  const expense = Math.max(0, totals.monthlyAvgFixedExpenseKrw);
+  const available = Math.max(0, totals.monthlyAvailableKrw);
+  const percent = (value: number) => income > 0 ? `${Math.round((value / income) * 100)}%` : "—";
+  return <section className="server-summary-card">
+    <div className="server-summary-income"><span>월 소득</span><strong>{manWon(income)}</strong></div>
+    <div className="server-summary-bar" role="img"
+      aria-label={`월 소득 중 고정지출 ${manWon(expense)}, 모을 수 있는 돈 ${manWon(available)}`}>
+      <span style={{ flexGrow: expense }} />
+      <span style={{ flexGrow: available }} />
+    </div>
+    <div className="server-summary-legend">
+      <div><span>고정지출</span><b>{manWon(expense)} <small>{percent(expense)}</small></b></div>
+      <div className="is-available"><span>모을 수 있는 돈</span><b>{manWon(available)} <small>{percent(available)}</small></b></div>
+    </div>
+    <details className="server-summary-basis">
+      <summary>집계 기준</summary>
+      <p>{totals.analysisMonths.join(" · ")} 은행 입금은 소득 후보, 은행 출금과 카드 청구 상세는 지출 후보로 분류해요.
+        급여·월세·통신비처럼 두 달 이상 반복된 거래를 자동으로 넣고, 내부이체와 중복 거래는 따로 판정해요.</p>
+    </details>
+  </section>;
+}
+
 /** 03 · 가구 재무 분석 확정 */
 export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily, startFresh, onServerContinue, onServerViewPlan, followUpDraft, onFollowUpConfirmed }:
   FlowProps & { serverFamily?: ServerFamily; startFresh?: boolean;
@@ -91,11 +117,7 @@ export default function HouseholdAnalysis({ s, go, footer, notify, serverFamily,
     onServerViewPlan?: (childId: string) => void }) {
   if (serverFamily) {
     return <ServerFinanceAnalysis {...serverFamily} footer={footer} startFresh={startFresh} onContinue={onServerContinue} onViewPlan={onServerViewPlan} followUpDraft={followUpDraft}
-      onFollowUpConfirmed={onFollowUpConfirmed} renderSummary={(result) => (
-      <AnalysisSummaryCard s={s} badge="" serverMonths={result.analysisMonths}
-        data={{ included: [], assets: 0, income: result.monthlyAvgIncomeKrw,
-          expenses: result.monthlyAvgFixedExpenseKrw, surplus: result.monthlyAvailableKrw }} />
-    )} />;
+      onFollowUpConfirmed={onFollowUpConfirmed} renderSummary={(result) => <ServerSummaryCard totals={result} />} />;
   }
   const live = householdAnalysis(s);
   const confirmed = s.confirmedAnalysis;
