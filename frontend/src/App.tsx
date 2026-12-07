@@ -29,7 +29,7 @@ import { createDecreaseDraft, decreasePreview, finishReplan, increasePreview, is
 import { canAnalyzeParent } from "./plan-household";
 import HouseholdAnalysis from "./HouseholdAnalysis";
 import ChildInformation, { ServerChildRegistration } from "./ChildInformation";
-import GoalEntry from "./GoalEntry";
+import ServerGoalEntry from "./ServerGoalEntry";
 import { ServerDashboard } from "./ServerDashboard";
 import {
   analysisConfirmed,
@@ -807,7 +807,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         )}
         {serverFamily && screen === "goal" && (
           <>
-            <GoalEntry {...props} serverSaving={serverSaving} proceed={() => void saveServerGoal()}
+            <ServerGoalEntry key={serverTarget?.id} {...props} serverSaving={serverSaving} proceed={() => void saveServerGoal()}
               serverBudget={serverDraft ? { committed: serverDraft.budget.householdMonthlyContributionKrw,
                 remaining: serverDraft.budget.remainingKrw } : serverDashboard
                   ? { committed: serverDashboard.householdMonthlyContributionKrw, remaining: serverDashboard.remainingKrw }
