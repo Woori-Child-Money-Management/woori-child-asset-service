@@ -68,6 +68,16 @@ class Be1LocalDemoIntegrationTests {
     }
 
     @Test
+    void demoAnalysisEndpointIsAbsentWhenAnalysisIsDisabled() throws Exception {
+        mvc.perform(post("/api/v1/families/{id}/demo-finance-analyses", UUID.randomUUID())
+                        .header(HEADER, A.toString())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"period\":\"BASELINE\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void seedIsIdempotentAndHasNoPasswords() {
         initializer.run(new DefaultApplicationArguments());
         assertThat(jdbc.queryForObject("""

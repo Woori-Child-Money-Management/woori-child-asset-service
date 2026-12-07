@@ -1,5 +1,6 @@
 package com.woori.childasset.householdfinance.analysis;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.*;
@@ -10,6 +11,7 @@ import java.util.Map;
 
 @RestController
 @Profile("local")
+@ConditionalOnProperty(name = "household-finance.analysis.enabled", havingValue = "true")
 public class LocalAnalysisPeriodController {
     public record Period(String period) {}
     private final FinanceAnalysisController controller; private final LocalAnalysisPeriod period;

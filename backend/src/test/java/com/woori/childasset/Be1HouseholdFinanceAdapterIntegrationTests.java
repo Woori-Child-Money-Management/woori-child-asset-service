@@ -109,13 +109,31 @@ class Be1HouseholdFinanceAdapterIntegrationTests {
     }
 
     @Test
-    void noConsentMeansNoGrants() {
-        assertThat(collectionAccess.authorizedGrants(a, familyId, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 11, 30)))
-                .isEmpty();
-        var snapshot = analysisAccess.requireStart(a, familyId);
+    void missingConsentsBlockCollectionAndStartButLeaveAnEmptyReadSnapshot() {
+        assertThatThrownBy(() -> collectionAccess.authorizedGrants(a, familyId,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 11, 30)))
+                .isInstanceOfSatisfying(AnalysisFailure.class,
+                        e -> assertThat(e.code()).isEqualTo(FailureCode.CONSENTS_PENDING));
+        assertThatThrownBy(() -> analysisAccess.requireStart(a, familyId))
+                .isInstanceOfSatisfying(AnalysisFailure.class,
+                        e -> assertThat(e.code()).isEqualTo(FailureCode.CONSENTS_PENDING));
+        var snapshot = analysisAccess.requireDraftRead(a, familyId);
         assertThat(snapshot.activeGuardianCount()).isEqualTo(2);
         assertThat(snapshot.restrictedCollectionScope()).isFalse();
         assertThat(snapshot.visibleLabelSubjects()).isEmpty();
+    }
+
+    @Test
+    void oneReadyGuardianStillCannotStartWhileAnotherConsentIsPending() throws Exception {
+        consent(a, mydata(BANK));
+        consent(a, analysis());
+        assertThatThrownBy(() -> analysisAccess.requireStart(a, familyId))
+                .isInstanceOfSatisfying(AnalysisFailure.class,
+                        e -> assertThat(e.code()).isEqualTo(FailureCode.CONSENTS_PENDING));
+        assertThatThrownBy(() -> collectionAccess.authorizedGrants(a, familyId,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 11, 30)))
+                .isInstanceOfSatisfying(AnalysisFailure.class,
+                        e -> assertThat(e.code()).isEqualTo(FailureCode.CONSENTS_PENDING));
     }
 
     @Test
@@ -138,7 +156,14 @@ class Be1HouseholdFinanceAdapterIntegrationTests {
         assertThat(analysisAccess.requireDraftRead(a, familyId)).isEqualTo(asA);
 
         // A shares only a summary with B: B sees A's sources in confirmed results but not raw details.
-        var asB = analysisAccess.requireStart(b, familyId);
+        assertThatThrownBy(() -> analysisAccess.requireStart(b, familyId))
+                .isInstanceOfSatisfying(AnalysisFailure.class,
+                        e -> assertThat(e.code()).isEqualTo(FailureCode.FORBIDDEN));
+        assertThatThrownBy(() -> collectionAccess.authorizedGrants(b, familyId,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 11, 30)))
+                .isInstanceOfSatisfying(AnalysisFailure.class,
+                        e -> assertThat(e.code()).isEqualTo(FailureCode.FORBIDDEN));
+        var asB = analysisAccess.requireDraftRead(b, familyId);
         assertThat(asB.version()).isEqualTo(asA.version());
         assertThat(asB.visibleLabelSubjects()).containsExactly("subject-b");
         assertThat(analysisAccess.requireTransactionRead(b, familyId)).containsExactly(B_BANK);
