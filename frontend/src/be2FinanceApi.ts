@@ -1,3 +1,4 @@
+import { accountFetch } from "./authApi";
 export type ReviewGroup = {
   groupId: string;
   label: string;
@@ -248,7 +249,7 @@ export function financeApi(guardianId: string, familyId: string) {
     const headers = new Headers({ "X-Demo-Guardian-Id": guardianId });
     if (params.body) headers.set("Content-Type", "application/json");
     if (params.key) headers.set("Idempotency-Key", params.key);
-    const result = await fetch(path, {
+    const result = await accountFetch(path, {
       method: params.method ?? (params.body ? "POST" : "GET"),
       headers,
       body: params.body ? JSON.stringify(params.body) : undefined,

@@ -2,15 +2,15 @@
 
 **v0.2 제안 · BE1 상세 설계 반영 · 2026-12-03 · 팀 리뷰 전**
 
-범위는 BE1 인증·가족·동의, BE2 재무 분석·자녀·목표·대시보드, BE3 추천·시뮬레이션·계획, BE4 변화 알림·감액 검토·적용 이력이다. BE3 A01~A13의 경로와 DTO명은 BE3 통합 개발 설계서 v1.2.1의 5장(첨부 PDF 17~38쪽) 기준이다. BE4 문서에 명시된 경로도 유지했다. 나머지 경로, 상태 코드, 새 DTO와 필드명은 팀 검토용 제안이다. 이번 BE1 변경은 [BE1 기능 상세 명세](features/family-and-mydata/README.md)에 따른 설계 제안이다. API·DB·모듈 연동의 공통 계약은 팀 리뷰 후 확정하며 구현 완료를 의미하지 않는다.
+범위는 BE1 인증·가족·동의, BE2 재무 분석·자녀·목표·대시보드, BE3 추천·시뮬레이션·계획, BE4 변화 알림·감액 검토·적용 이력이다. BE3 A01~A13의 경로와 DTO명은 BE3 통합 개발 설계서 v1.2.1의 5장(첨부 PDF 17~38쪽) 기준이다. BE4 문서에 명시된 경로도 유지했다. 나머지 경로, 상태 코드, 새 DTO와 필드명은 팀 검토용 제안이다. 이번 BE1 변경은 [BE1 기능 상세 명세](features/family-and-mydata/README.md)에 따른 설계 제안이다. 인증 항목의 구현 상태는 `codex/auth-login` 기준이다. API·DB·모듈 연동의 공통 계약은 팀 리뷰 후 확정한다.
 
 ## 1. 공통 계약
 
 | 항목 | 계약 |
 | --- | --- |
 | 기본 경로 | 우리 서비스 서버의 표기 경로 앞에 `/api/v1`을 붙인다. 기존 헬스 경로는 `GET /api/health`이며 응답은 `200 {"status":"UP"}`이다. 금융모의서버의 마이데이터 조회는 별도 서버 주소의 `/mock/v1` 경로를 사용한다. |
-| 인증 | **현재 구현(2026-12-03, [DEC-BE1-003](decisions.md#dec-be1-003-로그인-보류-기간의-be1-구현-기준)):** 로그인(F01·F02·F12~F14)은 보류했다. `local` 프로필에서만 `X-Demo-Guardian-Id: <보호자 UUID>` 헤더로 요청 보호자를 지정하며, 헤더가 없거나 없는 계정이면 401이다. 아래는 로그인 구현 시 적용할 설계안이다. 헬스·F14(CSRF 초기화)는 공개, F01은 공개 + CSRF 검증, F12/F13은 Refresh Cookie + CSRF 검증(Access Token 불필요). 나머지 보호 API는 `Authorization: Bearer <JWT>`를 사용한다. JWT 서명·필수 클레임·만료와 DB 인증 세션(`sid`, `sub` 일치, 미폐기·미만료)을 검증한다. 요청 보호자는 JWT `sub`에서 구하며 서버가 현재 가족·자녀/목표·기능별 권한·동의·공유 범위를 확인한다. |
-| 토큰·브라우저 | Access Token은 HS256 JWT, 기본 15분, FE 메모리 저장. Refresh Token은 난수형, HttpOnly Cookie, 최초 로그인부터 최대 7일, Rotation 및 서버 폐기. 두 노드는 같은 서명 설정과 공통 MySQL 인증 세션을 사용한다. FE/API 동일 Origin HTTPS 권장. 인증 Cookie 경로의 CSRF 검증 필수, 전역 CSRF 비활성화 금지. |
+| 인증 | **시연용 로그인 구현 완료 (`codex/auth-login`).** 로그인 기능(`auth.enabled=true`)을 켜면 보호된 API는 `Authorization: Bearer <Access Token>`을 사용한다. 서버는 JWT 서명·필수 클레임·만료와 DB 인증 세션(`sid`, `sub` 일치, 미폐기·미만료)을 검증한다. 요청 보호자는 JWT `sub`에서 구하며 가족 소속·기능별 권한·동의·공유 범위를 별도로 확인한다. 로그인 기능이 꺼진 `local` 개발 모드에서만 `X-Demo-Guardian-Id`를 사용한다. |
+| 토큰·브라우저 | Access Token은 HS256 JWT로 최대 15분 유효하며 프런트 메모리에 저장한다. Refresh Token은 난수형이며 `child_asset_refresh` HttpOnly 쿠키에 저장한다. 세션은 최초 로그인부터 최대 7일이고 토큰 갱신으로 연장되지 않는다. F14는 공개이며, F01/F12/F13은 Access Token 없이 CSRF 검증을 거친다. F12는 갱신 쿠키를 사용하며 F13은 쿠키로 해당 세션을 찾아 폐기한다. |
 | JSON | 성공 `{"data": …}`. 오류 `{"code": "…", "message": "…", "details": {}, "traceId": "…"}`. `details`는 선택이며 비밀값과 원천 금융정보를 포함하지 않는다. `204`는 본문이 없다. |
 | 타입 | `*Id`는 UUID 문자열을 기본으로 한다. 원천 식별자는 문자열이다. `*Krw`는 원 단위 정수이며 분석 가용금액·참고 잔여금액은 음수 허용. 날짜 `YYYY-MM-DD`, 월 `YYYY-MM`, 시각 ISO 8601 오프셋 포함. BE3 비율 `0.032`는 3.2%, `achievementRate: 86`은 86%다. |
 | 표기 | `?`는 요청 필드 생략 가능 또는 응답의 명시적 선택 필드다. `nullable`은 JSON `null`을 허용한다. 정상 빈 목록은 `[]`이며 조회 장애는 오류다. |
@@ -26,14 +26,16 @@
 | 422 | `PROFILE_INCOMPLETE`, `PLAN_NOT_CONFIRMABLE`, `BUDGET_EXCEEDED`, `REVIEW_INCOMPLETE`, `DATA_CONFLICT` 형식은 유효하나 해당 작업 수행 불가. A05/A09의 계산 가능한 제약 위반은 `200`의 결과 상태와 `violations`로 전달 |
 | 503 | `UPSTREAM_UNAVAILABLE` 필수 인가·모듈·저장소 조회 장애. 분석 시작에서 Mock 수집 실패를 정상적으로 판정한 경우에는 §3의 `UNAVAILABLE` 결과 사용 |
 
-BE1 추가 오류 코드 제안: `409 ALREADY_IN_FAMILY/FAMILY_FULL`, `422 INVITATION_INVALID/INVITEE_NOT_ELIGIBLE/UNSUPPORTED_SCOPE/POLICY_VERSION_MISMATCH/SOURCE_NOT_AVAILABLE`. 로그인 실패 제한과 429 응답의 세부 계약은 로그인 구현 시 FE·인프라와 협의한다. 수집 동의의 비밀번호 재확인을 제거해 `REAUTHENTICATION_FAILED`는 쓰지 않는다. 인증 필터의 401/403도 공통 오류 JSON을 사용한다.
+BE1 추가 오류 코드 제안: `409 ALREADY_IN_FAMILY/FAMILY_FULL`, `422 INVITATION_INVALID/INVITEE_NOT_ELIGIBLE/UNSUPPORTED_SCOPE/POLICY_VERSION_MISMATCH/SOURCE_NOT_AVAILABLE`. 로그인 실패 제한 및 429 응답은 후속 협의 항목이다. 수집 동의의 비밀번호 재확인을 제거해 `REAUTHENTICATION_FAILED`는 쓰지 않는다. 인증 필터의 401/403도 공통 오류 JSON을 사용한다.
 
 ## 2. BE1 인증·가족·동의
 
+시연용 인증 API F01·F02·F12~F14는 로그인 기능을 활성화한 상태에서 제공한다. 성공 본문은 공통 `data` 래퍼를 사용한다.
+
 | ID | Method / URI | 요청 | 성공 응답과 조건 |
 | --- | --- | --- | --- |
-| F01 (**보류**) | `POST /auth/login` | `email`, `password`, CSRF 헤더 | `200 {accessToken, tokenType, expiresAt, guardianId}` + Refresh Cookie. 시드 계정 BCrypt 검증. 회원가입·실제 SSO 제외 |
-| F02 | `GET /me` | — | `200 {guardianId, displayName, status, families:[{familyId, role, membershipStatus}]}`. `status=ACTIVE` 호환 유지, 활성·LEFT 소속 이력 제공. 정지 계정 관리 제외 |
+| F01 | `POST /auth/login` | JSON `email`, `password`, `X-XSRF-TOKEN` 헤더 | `200` 및 `data: {accessToken, tokenType, expiresAt, guardianId}`와 갱신 쿠키 발급. 시드 계정의 BCrypt 해시를 검증한다. 입력 형식 오류는 `400`, 로그인 정보 불일치는 `401` |
+| F02 | `GET /me` | `Authorization: Bearer <Access Token>` | `200` 및 `data: {guardianId, displayName, status, families: [{familyId, role, membershipStatus}]}`. 활성·`LEFT` 소속 이력을 반환한다. JWT 또는 세션이 유효하지 않으면 `401` |
 | F03 | `POST /families` | 빈 객체 | `201 FamilyDetail`. 생성자를 모임장으로 연결 |
 | F04 | `GET /families/{familyId}` | — | `200 FamilyDetail`. 활성 가족 구성 여부 확인 |
 | 보호자 관계 등록 | `PUT /families/{familyId}/members/me/relationship` | `relationship: MOTHER\|FATHER` | `200 FamilyDetail`. 활성 구성원 본인의 관계만 저장. 이름 입력 없음 |
@@ -44,18 +46,18 @@ BE1 추가 오류 코드 제안: `409 ALREADY_IN_FAMILY/FAMILY_FULL`, `422 INVIT
 | F09 | `POST /families/{familyId}/finance-consents` | `consentType`, `policyVersion`, `scope`, MYDATA_CONNECTION일 때 `renew?` (`password` 없음) | 신규·변경·갱신은 `201 ConsentSummary`, 동일 유효 동의 재요청은 `200 ConsentSummary`. 수집 동의는 동의·연결을 원자적으로 저장 |
 | F10 | `POST /families/{familyId}/finance-consents/{consentId}/revoke` | 빈 객체 | `200 ConsentSummary`. 본인 철회(이미 철회·만료된 경우 현재 상태 반환). 관련 원천·분석 결과 접근 판정에 즉시 반영 |
 | F11 (신규 제안) | `GET /finance-connections/me` | — | `200 {items: FinanceConnectionSummary[]}`. 본인 Mock 연결 가능 기관만 반환 |
-| F12 (신규 제안, **보류**) | `POST /auth/refresh` | Refresh Cookie, CSRF 헤더 | `200 {accessToken, tokenType, expiresAt, guardianId}` + 새 Refresh Cookie. 기존 Refresh 사용 완료, 재사용 시 해당 세션 폐기 및 401 |
-| F13 (신규 제안, **보류**) | `POST /auth/logout` | Refresh Cookie, CSRF 헤더 | `204` + Cookie 만료. 해당 세션 폐기. 이미 만료·폐기·미존재 토큰은 204, 저장소 장애는 503 |
-| F14 (신규 제안, **보류**) | `GET /auth/csrf` | — | `200` CSRF 값 제공. XSRF-TOKEN Cookie / X-XSRF-TOKEN 헤더 사용. 구체 응답 DTO는 FE와 확정 |
+| F12 | `POST /auth/refresh` | `child_asset_refresh` 쿠키, `X-XSRF-TOKEN` 헤더 | `200` 및 F01과 같은 응답 필드, 새 갱신 쿠키 발급. 유효하지 않은 갱신 요청은 `401` 및 갱신 쿠키 만료. 세션이 유효한 상태에서 이미 사용한 미만료 토큰을 다시 보내면 해당 세션도 폐기한다. |
+| F13 | `POST /auth/logout` | `X-XSRF-TOKEN` 헤더, `child_asset_refresh` 쿠키(있으면 전송) | `204` 및 갱신 쿠키 만료. 확인된 세션을 폐기하고 해당 세션의 기존 JWT는 이후 보호 API에서 `401`. 쿠키가 없거나 대상이 없더라도 `204`, 저장소 장애는 `503` |
+| F14 | `GET /auth/csrf` | 공개 요청 | `200` 및 `data: {headerName, token}`. 프런트는 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보낸다. |
 
 - `FamilyDetail` → `familyId`, `myRole`, `members[{guardianId, displayName, role, membershipStatus}]`, `pendingInvitation?`(nullable, OWNER만; 원문 토큰 미포함) 제안. 역할 `OWNER`, `INVITED_GUARDIAN`, 활성 보호자 최대 2명, 사용자당 활성 가족 1개.
 - `ConsentSummary` → `consentId`, `consentType`, `policyVersion`, `scope`, `status`, `grantedAt`, `expiresAt`(nullable), `revokedAt`(nullable). 유형 `MYDATA_CONNECTION`, `ANALYSIS`, `FAMILY_SHARE`; 유효 상태 `ACTIVE`, `EXPIRED`, `REVOKED`.
 - `FinanceConnectionSummary` → `connectionId`, `institutionCode`, `institutionName`, `sector`, `status`, `expiresAt`(nullable), `dataTypes[]`. 상태 `AVAILABLE`, `CONNECTED`, `DISCONNECTED`, 응답 전용 `EXPIRED`. `subjectKey`는 FE에 노출하지 않는다.
 - 수집 동의 `scope={"sources":[{"institutionCode":"MOCK_BANK","sector":"BANK","dataTypes":["BANK_TRANSACTION"]}]}` 예시. 은행은 계좌 목록·입출금, 카드는 목록·청구서·청구 상세(`MOCK_CARD`, `CARD`, `CARD_STATEMENT`). 별도 대출·보험·증권·연금 API는 현재 없음. MVP 기관·업권·자료 유형 단위 동의; 개별 계좌·카드 제한 미지원 요청은 거부하고 전체로 확대하지 않는다.
 - 분석 동의 `scope={}`. 공유 동의 `scope={"level":"SUMMARY","recipientGuardianId":"uuid"}` 또는 `DETAIL`. 수신자는 현재 같은 가족의 상대 보호자. 상대 교체·탈퇴·재합류 시 기존 공유권 자동 승계 금지. 수집·분석·공유는 독립 판정.
-- MYDATA_CONNECTION은 실제 기관 인증 없이 화면의 모의 전송요구 확인으로 처리한다(로그인 보류로 비밀번호 재확인 제거). 수집 동의 기본 만료 1년(프로젝트 정책), 분석·공유는 철회 전까지. 유효 범위의 월별 조회마다 다시 확인하지 않는다. JWT·Refresh Token·초대 토큰 원문은 정해진 발급 응답 또는 Cookie 외에는 노출하지 않으며 로그·DB·동의 증적에 저장하지 않는다.
+- MYDATA_CONNECTION은 화면의 모의 전송요구 확인으로 처리하며, 수집 동의 단계에서 보호자 비밀번호를 재확인하지 않는다. 수집 동의 기본 만료 1년(프로젝트 정책), 분석·공유는 철회 전까지. 유효 범위의 월별 조회마다 다시 확인하지 않는다. JWT·Refresh Token·초대 토큰 원문은 정해진 발급 응답 또는 Cookie 외에는 노출하지 않으며 로그·DB·동의 증적에 저장하지 않는다.
 - BE1 내부 공개 계약은 §7 및 [finance-access-api.md](features/family-and-mydata/finance-access-api.md)를 따른다. 수집 전에 현재 권한 판정, 확정에는 가족 잠금과 현재 권한·버전 재검증. 권한 조회 장애는 동의 없음과 구별한다.
-- 상세: [auth.md](features/family-and-mydata/auth.md), [family.md](features/family-and-mydata/family.md), [consent.md](features/family-and-mydata/consent.md). F11~F14, F05/F09 추가 필드 및 상태코드는 공통 계약 검토 대상이다. 인증 응답은 `Cache-Control: no-store`. Access Token 클레임 `sub`, `iss`, `aud`, `sid`, `iat`, `exp`. 로그아웃 이후 해당 세션의 기존 JWT도 다음 요청에서 거부한다.
+- 상세: [auth.md](features/family-and-mydata/auth.md), [family.md](features/family-and-mydata/family.md), [consent.md](features/family-and-mydata/consent.md). F11, F05/F09 추가 필드 및 상태코드는 공통 계약 검토 대상이다. F01/F12/F13의 CSRF 검증 실패는 `403 FORBIDDEN`이다. 인증 응답은 `Cache-Control: no-store`. Access Token 클레임 `sub`, `iss`, `aud`, `sid`, `iat`, `exp`. 로그아웃 이후 해당 세션의 기존 JWT도 다음 요청에서 거부한다.
 
 ## 3. BE2 재무 분석
 
@@ -262,7 +264,7 @@ BE1은 DB-05 연결 및 동의·권한을 관리하고, BE2는 독립 Mock HTTP 
 | A06/A07 권한과 소유 경계 | PDF는 소유 협의 상태다. 최신 공통 요구사항과 BE2는 BE3 확정/조회 계약을 재사용한다. A06을 FE에 노출할지와 무관하게 G05의 모임장 확인과 R06의 모임장 확정을 우회할 수 없도록 호출 권한과 트랜잭션 경계를 확정한다. | BE2·BE3·BE4 |
 | A07 전망·버전 필드 | PDF `PlanDetail.expectedAmountKrw`는 필수, `shortfallKrw`는 선택이다. 공통 요구사항과 대시보드는 부족액 필수 키와 계산 불가 `null`을 요구한다. 통합 계약에서 nullable 범위, `revision`과 BE4 `revisionNo` 매핑, 확정 월 납입 합계와 상품 설명·우대조건 필드를 확인한다. | BE2·BE3·FE2 |
 | 예산과 감액 제약 | G02·G04·A03의 설정 예산 상한은 최신 월 가용금액에서 대상 목표 외의 확정 월 납입액을 차감한 금액이다. A05는 원본 추천의 설정 예산으로 배분을 검증한다. 최종 확정의 계약 의무액 집계와 A09 전액 중단 허용은 후속 합의다. | BE2·BE3·BE4 |
-| 인증·FE 계약 | F12~F14 및 F01/F05/F09 추가 필드, CSRF 응답·Cookie 속성, 동일 Origin HTTPS, FE 단일 갱신·다중 탭 경합, 오류·실패 제한, 로그아웃과 계정 전환의 캐시 정리. | BE1·FE·인프라 |
+| 인증·FE 계약 | F05/F09 추가 필드, 배포 환경의 동일 Origin HTTPS 설정, 프런트 다중 탭 갱신 경합, 로그인 실패 제한과 429 응답 정책. | BE1·FE·인프라 |
 | 동의·수집 계약 | BE1은 DB-05 연결·동의·권한 제공, BE2는 DB-07~13 수집 실행·품질·원천 저장과 Mock HTTP 호출을 맡는 설계 기준. `subjectKey` 시드 매핑, DTO·기관 단위 scope, Mock 서버 인증/운영·수집 시작/재시도, FK/Flyway 및 원천 보존 정책을 협의한다. | BE1·BE2·DB·인프라 |
 | 확정 권한·경합 | 공유 수신자·합산 결과 열람, 초대 보호자의 분석 확정 권한, accessVersion 저장 위치(검토 상태·승인 회차) 및 가족 행 잠금·확정 직전 세션 재검증, 로그아웃-확정의 엄격한 직렬화 필요 여부. | BE1·BE2·BE4 |
 | BE4 R04 기존 명세 정합성 | 최신 결정 기록 DEC-BE4-001에는 `childId`와 `revisedMonthlyBudgetKrw`를 함께 전달한다고 되어 있으나 §6 R04 원본 표에는 `childId`만 기재되어 있다. 이번 BE1 변경에서는 BE4 표를 그대로 유지하며, BE4·FE2가 후속 반영한다. | BE4·FE2 |

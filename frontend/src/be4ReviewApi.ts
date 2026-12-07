@@ -1,3 +1,4 @@
+import { accountFetch } from "./authApi";
 import type { ServerFamily } from "./be2FinanceApi";
 export type ReviewComparison = {
   targetDate: string; beforeMonthlyKrw: number; afterMonthlyKrw: number; remainingCutKrw: number;
@@ -19,7 +20,7 @@ export type ChangeHistory = { items: { changeId: string; appliedAt: string; base
   comparison: { current: { monthlyKrw: number; expectedKrw: number }; proposed: { monthlyKrw: number; expectedKrw: number } } }[]; nextCursor: string | null };
 export function reviewApi(family: ServerFamily) {
   async function request<T>(path: string, body?: object, key?: string, signal?: AbortSignal): Promise<T> {
-    const response = await fetch(`/api/v1${path}`, { method: body ? "POST" : "GET", signal,
+    const response = await accountFetch(`/api/v1${path}`, { method: body ? "POST" : "GET", signal,
       headers: { "X-Demo-Guardian-Id": family.guardianId, ...(body ? { "Content-Type": "application/json" } : {}), ...(key ? { "Idempotency-Key": key } : {}) },
       body: body ? JSON.stringify(body) : undefined });
     const payload = await response.json().catch(() => ({}));
