@@ -3,6 +3,8 @@ import type { PairAnswer } from "./investment-policy";
 import type { ChangeRecord, ReplanDraft, SurplusEvent } from "./replan";
 
 export type Screen =
+  | "won-service"
+  | "capsule"
   | "surplus-proposal"
   | "replan-compare"
   | "replan-products"
@@ -149,7 +151,10 @@ export const products: Product[] = [
     assumption: "순수 보장성 · 만기환급금 0원 · 보험료는 목표자산에 포함하지 않음",
   },
 ];
+export type WonService = "account" | "teenteen" | "invest";
+
 export type State = {
+  wonService?: WonService;
   surplusEvent?: SurplusEvent;
   replanDraft?: ReplanDraft;
   seenSurplusEvents?: string[];

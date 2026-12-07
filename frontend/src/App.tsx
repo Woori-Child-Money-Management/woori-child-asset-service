@@ -31,6 +31,8 @@ import HouseholdAnalysis from "./HouseholdAnalysis";
 import ChildInformation, { ServerChildRegistration } from "./ChildInformation";
 import ServerGoalEntry from "./ServerGoalEntry";
 import { ServerDashboard } from "./ServerDashboard";
+import ServerCapsule from "./ServerCapsule";
+import { WonServiceGuide } from "./WonServices";
 import {
   analysisConfirmed,
   plansOf,
@@ -42,6 +44,8 @@ import { budgetIssue, budgetValue, currentDesign } from "./plan-calculations";
 import SurveyFlow, { surveyScreens } from "./SurveyFlow";
 
 const titles: Record<Screen, string> = {
+  "won-service": "우리WON과 준비하기",
+  capsule: "금융 타임캡슐",
   "surplus-proposal": "잉여자금 감소 안내",
   "replan-compare": "월 납입 감액 검토",
   "replan-products": "감액 후 상품 구성",
@@ -162,6 +166,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const [promptOpen, setPromptOpen] = useState(false);
   const [serverDrafts, setServerDrafts] = useState<Record<string, GoalDraft>>({});
   const [pendingChildren, setPendingChildren] = useState<State["children"]>([]);
+  const [capsuleChild, setCapsuleChild] = useState<string>();
   const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
   const [checkingSavedPlan, setCheckingSavedPlan] = useState(Boolean(serverFamily));
   const [savedPlanCheckError, setSavedPlanCheckError] = useState("");
@@ -218,7 +223,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
-    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal"].includes(requested)) return;
+    if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal", "won-service", "capsule"].includes(requested)) return;
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
     const wanted: Screen = requested === "recommend" || requested === "analysis" ? "goal" : requested;
@@ -275,7 +280,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       else if (screen === "invite") go("splash");
       else if (screen === "connect") go("start");
       else if (screen === "household-analysis") go(navigation.current.at(-1) === "home" ? "home" : "connect");
-      else if (screen === "products") go("home");
+      else if (screen === "products" || screen === "won-service" || screen === "capsule") go("home");
       else if (screen === "child-count") go("household-analysis");
       else if (screen === "child" && navigation.current.at(-1) === "child-count") go("child-count");
       else if (["dashboard", "goal", "child"].includes(screen)) go("home");
@@ -771,8 +776,13 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
             followUpDraft={followUpDraft} onFollowUpDraft={setFollowUpDraft} reviewWaitUntil={reviewWaitUntil}
             openFollowUp={() => { setOpeningFollowUp(true); go("household-analysis"); }}
             openAnalysis={() => { setOpeningFollowUp(false); go("household-analysis"); }}
+            openService={(key) => go("won-service", { wonService: key })}
+            openCapsule={(id) => { setCapsuleChild(id); go("capsule"); }}
             back={() => go("home")} />
         )}
+        {screen === "won-service" && <WonServiceGuide {...props} />}
+        {serverFamily && screen === "capsule" && <ServerCapsule family={serverFamily} selectedChildId={capsuleChild}
+          footer={footer} notify={notify} back={() => go("home")} />}
         {serverFamily && screen === "products" &&
           <ServerProductCatalog family={serverFamily} />}
         {(surveyScreens as readonly Screen[]).includes(screen) && <SurveyFlow {...props}
