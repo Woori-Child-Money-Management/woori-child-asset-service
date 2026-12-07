@@ -1,3 +1,4 @@
+import { createUuid } from "./uuid";
 import ServerReviewFlow, { type ServerReviewStage } from "./ServerReviewFlow";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -604,7 +605,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         }
       }
       const signature = JSON.stringify(input);
-      if (serverRequest.current?.signature !== signature) serverRequest.current = { signature, key: crypto.randomUUID() };
+      if (serverRequest.current?.signature !== signature) serverRequest.current = { signature, key: createUuid() };
       const saved = existing ? await api.editGoal(existing, goal)
         : await api.createGoal(input, serverRequest.current.key);
       const reloaded = await api.readGoal(saved.compositionRef);

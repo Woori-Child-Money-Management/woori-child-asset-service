@@ -1,3 +1,4 @@
+import { createUuid } from "./uuid";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Icon, Notice } from "./components";
 import { money } from "./model";
@@ -173,7 +174,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
 
   async function start() {
     if (!canStart) return;
-    const key = startKey.current ??= crypto.randomUUID();
+    const key = startKey.current ??= createUuid();
     const result = await (import.meta.env.DEV ? api.startPeriod(key, "BASELINE") : api.start(key));
     if (!active.current) return;
     startKey.current = null;
@@ -212,7 +213,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
     };
     const signature = JSON.stringify([draft.analysisId, body]);
     if (confirmKey.current?.signature !== signature) {
-      confirmKey.current = { signature, key: crypto.randomUUID() };
+      confirmKey.current = { signature, key: createUuid() };
     }
     const result = await api.confirm(draft.analysisId, confirmKey.current.key, body);
     if (!active.current) return;
