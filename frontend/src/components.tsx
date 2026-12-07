@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode } from "react";
 import { categories, money, type Category, type Parent, type State } from "./model";
 
 export function Icon({
@@ -534,6 +534,80 @@ export function ApprovalCard({
 }
 
 /* ───────── 홈 (Figma: Chart/Monthly, Notice/Forecast, Legend/Item, Row/Key-value) ───────── */
+
+/**
+ * 진행 막대 위를 아이가 걸어가는 모션. ratio(0~1) 위치까지 걸어가서 폴짝 뛰고,
+ * 그 뒤에는 흔들흔들 기다려요. 아이를 누르면 다시 폴짝 뛰어요. 정보 표시용이에요.
+ */
+export function WalkingTrack({
+  ratio,
+  label,
+  start,
+  end,
+}: {
+  ratio: number;
+  label: string;
+  start?: ReactNode;
+  end?: ReactNode;
+}) {
+  const [hops, setHops] = useState(0);
+  const percent = Math.round(Math.min(1, Math.max(0, ratio)) * 1000) / 10;
+  return (
+    <div className="walking-track" style={{ "--walk-to": `${percent}%` } as CSSProperties}>
+      <div className="walking-lane">
+        <div className="walking-bar" role="img" aria-label={label}>
+          <span />
+        </div>
+        <span className="walking-goal">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 9l10-5 10 5-10 5z" />
+            <path d="M6 11v5c4 2.5 8 2.5 12 0v-5" />
+            <path d="M22 9v5" />
+          </svg>
+        </span>
+        <div className="walking-kid">
+          <button
+            type="button"
+            aria-label="아이를 누르면 폴짝 뛰어요"
+            onClick={() => setHops((n) => n + 1)}
+          >
+            <svg
+              key={hops}
+              className={`walking-body${hops ? " is-hopping" : ""}`}
+              width="36"
+              height="46"
+              viewBox="0 0 36 46"
+              aria-hidden="true"
+            >
+              <path d="M17 4 q2 -4 5 -1" className="walking-hair" />
+              <ellipse className="walking-leg-a" cx="12.5" cy="42.5" rx="3.4" ry="2.4" />
+              <ellipse className="walking-leg-b" cx="23.5" cy="42.5" rx="3.4" ry="2.4" />
+              <rect x="9" y="25" width="18" height="16" rx="8" />
+              <ellipse cx="8" cy="28.5" rx="2.6" ry="3.8" transform="rotate(-55 8 28.5)" />
+              <g className="walking-arm">
+                <ellipse cx="28" cy="28.5" rx="2.6" ry="3.8" transform="rotate(55 28 28.5)" />
+              </g>
+              <circle cx="18" cy="15" r="12" />
+              <g className="walking-eyes">
+                <circle cx="13.5" cy="16" r="1.7" />
+                <circle cx="22.5" cy="16" r="1.7" />
+              </g>
+              <circle className="walking-cheek" cx="11" cy="20" r="2.4" />
+              <circle className="walking-cheek" cx="25" cy="20" r="2.4" />
+              <path d="M16 20.5 q2 2 4 0" className="walking-mouth" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      {(start || end) && (
+        <div className="timeline-labels">
+          <span>{start}</span>
+          <span>{end}</span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** 목표까지의 준비 막대. ratio(0~1)만큼 앞쪽 칸을 진하게 칠해요. 정보 표시용이에요. */
 export function TimelineBars({

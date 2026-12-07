@@ -5273,3 +5273,137 @@
 :root .app-shell:has(.main.screen-complete .server-plan-complete) .header { background: var(--color-sky); color: var(--color-ink); }
 :root .app-shell:has(.main.screen-complete .server-plan-complete) .header :is(strong, .icon-button) { color: var(--color-ink); }
 :root .main.screen-complete:has(.server-plan-complete) { background: var(--color-sky); }
+
+/* ───────── 홈 걷는 아이 (진행 막대 모션) ───────── */
+@keyframes walking-walk {
+  from { left: -4px; }
+  to { left: calc(var(--walk-to) - 18px); }
+}
+@keyframes walking-fill {
+  from { width: 0; }
+  to { width: var(--walk-to); }
+}
+@keyframes walking-waddle {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+@keyframes walking-step-a {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes walking-step-b {
+  0%, 100% { transform: translateY(-2.5px); }
+  50% { transform: translateY(0); }
+}
+@keyframes walking-hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(0) scale(1.12, 0.86); }
+  45% { transform: translateY(-26px) scale(0.94, 1.08); }
+  70% { transform: translateY(0) scale(1.1, 0.9); }
+  85% { transform: translateY(-4px) scale(1, 1); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes walking-idle {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+@keyframes walking-wave {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-55deg); }
+  70% { transform: rotate(-25deg); }
+}
+@keyframes walking-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+:root .walking-track {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .walking-lane {
+  position: relative;
+  height: 76px;
+}
+:root .walking-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--color-on-primary) 25%, transparent);
+  overflow: hidden;
+}
+:root .walking-bar span {
+  display: block;
+  height: 100%;
+  width: var(--walk-to);
+  border-radius: inherit;
+  background: var(--color-on-primary);
+  animation: walking-fill 1.6s cubic-bezier(0.3, 0.1, 0.4, 1) both;
+}
+:root .walking-goal {
+  position: absolute;
+  right: -2px;
+  bottom: 14px;
+  color: color-mix(in srgb, var(--color-on-primary) 80%, transparent);
+}
+:root .walking-kid {
+  position: absolute;
+  bottom: 12px;
+  left: calc(var(--walk-to) - 18px);
+  animation: walking-walk 1.6s cubic-bezier(0.3, 0.1, 0.4, 1) both;
+}
+:root .app-shell .walking-kid button {
+  width: 44px;
+  min-height: 46px;
+  margin-left: -4px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  display: block;
+}
+:root .app-shell .walking-kid .walking-body {
+  width: 36px;
+  height: 46px;
+}
+:root .walking-body {
+  display: block;
+  overflow: visible;
+  fill: var(--color-on-primary);
+  transform-origin: 18px 44px;
+  animation:
+    walking-waddle 0.32s ease-in-out 5,
+    walking-hop 0.7s ease-out 1.7s 1,
+    walking-idle 1.8s ease-in-out 2.5s infinite;
+}
+:root .walking-body.is-hopping {
+  animation:
+    walking-hop 0.7s ease-out,
+    walking-idle 1.8s ease-in-out 0.8s infinite;
+}
+:root .walking-leg-a { animation: walking-step-a 0.32s ease-in-out 5; }
+:root .walking-leg-b { animation: walking-step-b 0.32s ease-in-out 5; }
+:root .walking-arm {
+  transform-origin: 25px 29px;
+  animation: walking-wave 0.9s ease-in-out 2.5s 2;
+}
+:root .walking-eyes {
+  fill: var(--color-primary-strong);
+  transform-origin: 18px 16px;
+  animation: walking-blink 3.5s 2s infinite;
+}
+:root .walking-cheek { fill: var(--color-blush); }
+:root .walking-hair,
+:root .walking-mouth {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+:root .walking-hair { stroke: var(--color-on-primary); stroke-width: 2; }
+:root .walking-mouth { stroke: var(--color-primary-strong); stroke-width: 1.5; }
+@media (prefers-reduced-motion: reduce) {
+  :root .walking-track * { animation: none !important; }
+}
