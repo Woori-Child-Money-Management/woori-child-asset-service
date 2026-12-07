@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
-import { categories, money, type Category, type Parent, type State } from "./model";
+import { bigMoneyParts, categories, money, type Category, type Parent, type State } from "./model";
 
 export function Icon({
   name,
@@ -163,7 +163,7 @@ export function AmountField({
       min="0"
       step="0.1"
       inputMode="decimal"
-      suffix="만 원"
+      suffix="만원"
       value={value === 0 ? "" : value / 10000}
       placeholder="0"
       onChange={(e) => onChange(Math.round(Number(e.target.value) * 10000))}
@@ -444,7 +444,7 @@ export function Pill({
   return <span className={`pill pill-${tone}`}>{children}</span>;
 }
 
-/** 큰 숫자 + 작은 단위 ("40" + "만 원 / 월"). */
+/** 큰 숫자 + 작은 단위 ("75" + "만원 / 월"). */
 export function BigNumber({
   value,
   unit,
@@ -460,6 +460,23 @@ export function BigNumber({
       {unit && <small>{unit}</small>}
     </p>
   );
+}
+
+/** 금액용 큰 숫자: 원 금액을 받아 "75" + "만원 / 월"처럼 보여줘요. */
+export function MoneyNumber({
+  krw,
+  suffix = "",
+  size,
+  signed = false,
+}: {
+  krw: number | null | undefined;
+  suffix?: string;
+  size?: "hero" | "display" | "number";
+  signed?: boolean;
+}) {
+  if (krw == null || Number.isNaN(krw)) return <BigNumber size={size} value="—" unit={`만원${suffix}`} />;
+  const { value, unit } = bigMoneyParts(krw);
+  return <BigNumber size={size} value={signed && krw > 0 ? `+${value}` : value} unit={`${unit}${suffix}`} />;
 }
 
 export function ProductCard({

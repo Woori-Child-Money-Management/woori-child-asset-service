@@ -8,8 +8,9 @@ import {
   KeyValueRow,
   Pill,
   RatioBar,
+  MoneyNumber,
 } from "./components";
-import { childNames, money } from "./model";
+import { bigMoney, childNames, money } from "./model";
 import { createDecreaseDraft, currentSurplusEvent, hasDecreaseSignal } from "./replan";
 import type { FlowProps } from "./Registration";
 import { diagnose, investmentTypes } from "./investment-policy";
@@ -158,14 +159,14 @@ export default function Home({ s, update, go, footer }: FlowProps) {
               <h1 className="home-goal-title">
                 {targetDate(plan.savedAt, plan.goal.months)}까지
                 <br />
-                {money(plan.goal.amount)} 모으는 중이에요
+                {bigMoney(plan.goal.amount)} 모으는 중이에요
               </h1>
             </div>
             <div className="home-progress">
               <BigNumber size="display" value={(ratio * 100).toFixed(1)} unit="% 준비" />
               <p>
-                {money(plan.goal.current)}
-                <br />/ 목표 {money(plan.goal.amount)}
+                {bigMoney(plan.goal.current)}
+                <br />/ 목표 {bigMoney(plan.goal.amount)}
               </p>
             </div>
             <div
@@ -183,7 +184,7 @@ export default function Home({ s, update, go, footer }: FlowProps) {
               title={
                 <>
                   이대로면 {targetDate(plan.savedAt, plan.goal.months)}에{" "}
-                  <b>{money(plan.portfolio.result)}</b> 예상
+                  <b>{bigMoney(plan.portfolio.result)}</b> 예상
                 </>
               }
               description={
@@ -227,12 +228,7 @@ export default function Home({ s, update, go, footer }: FlowProps) {
             <div
               className={`home-family-number${confirmed.surplus - totalMonthly < 0 ? " home-negative" : ""}`}
             >
-              <BigNumber
-                value={((confirmed.surplus - totalMonthly) / 10000).toLocaleString("ko-KR", {
-                  maximumFractionDigits: 2,
-                })}
-                unit="만 원 남은 여유 / 월"
-              />
+              <MoneyNumber krw={confirmed.surplus - totalMonthly} suffix=" 남은 여유 / 월" />
             </div>
             <RatioBar
               label="월 가용금액 중 자녀 계획 비율"

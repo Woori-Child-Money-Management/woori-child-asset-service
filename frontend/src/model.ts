@@ -115,7 +115,7 @@ export const products: Product[] = [
     months: 36,
     limit: 500000,
     rate: 3.2,
-    condition: "만 19세 미만 자녀의 보호자 · 월 50만 원 이하",
+    condition: "만 19세 미만 자녀의 보호자 · 월 50만원 이하",
     assumption: "연 3.2% 단리 · 세전 · 매월 말 납입 가정",
   },
   {
@@ -126,7 +126,7 @@ export const products: Product[] = [
     months: 12,
     limit: 300000,
     rate: 2.8,
-    condition: "보호자 명의 · 월 30만 원 이하",
+    condition: "보호자 명의 · 월 30만원 이하",
     assumption: "연 2.8% 단리 · 세전 · 매월 말 납입 가정",
   },
   {
@@ -273,9 +273,35 @@ export const initialState: State = {
 };
 export const CAPACITY = 120000;
 export const categories: Category[] = ["예금", "적금", "펀드", "보험"];
-export const money = (n: number) =>
-  `${new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 }).format(n / 10000)}만 원`;
-export const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
+/**
+ * 금액 표기 규칙
+ * - 기본: 원 단위 정수 + 세 자리마다 쉼표 (49,000원 · 1,234,000원 · -5,000원 · 0원)
+ * - 소수점 만 원(16.67만 원)은 쓰지 않아요.
+ * - 큰 숫자 칸(홈·분석 요약 등)은 bigMoney / bigMoneyParts로 만원 단위 (75만원 · 1억 2,000만원 · 107만 5,000원)
+ */
+const comma = (n: number) => Math.round(n).toLocaleString("ko-KR");
+export const money = (n: number) => `${n < 0 ? "-" : ""}${comma(Math.abs(n))}원`;
+export const won = money;
+/** 큰 숫자 칸용: 값과 단위를 나눠서 돌려줘요. 예) 750000 → { value: "75", unit: "만원" } */
+export function bigMoneyParts(n: number): { value: string; unit: string } {
+  const sign = n < 0 ? "-" : "";
+  const abs = Math.abs(n);
+  if (abs < 10000) return { value: `${sign}${comma(abs)}`, unit: "원" };
+  const whole = Math.round(abs);
+  const below = whole % 10000; // 만원 아래 자리는 버리지 않고 "107만 5,000원"처럼 붙여요.
+  const man = Math.floor(whole / 10000);
+  const eok = Math.floor(man / 10000);
+  const rest = man % 10000;
+  const head = [eok ? `${eok}억` : "", rest ? `${comma(rest)}만` : ""].filter(Boolean).join(" ");
+  if (below) return { value: `${sign}${head} ${comma(below)}`, unit: "원" };
+  if (!rest) return { value: `${sign}${head}`, unit: "원" };
+  return { value: `${sign}${head.slice(0, -1)}`, unit: "만원" };
+}
+/** 큰 숫자 한 줄 표기: 750000 → "75만원", 120000000 → "1억 2,000만원", 1075000 → "107만 5,000원" */
+export const bigMoney = (n: number) => {
+  const { value, unit } = bigMoneyParts(n);
+  return `${value}${unit}`;
+};
 export const duration = (months: number) =>
   `${Math.floor(months / 12) ? `${Math.floor(months / 12)}년` : ""}${months % 12 ? ` ${months % 12}개월` : ""}`.trim();
 export const total = (s: State) => Object.values(s.amounts).reduce((a, b) => a + b, 0);

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { HomeNews, HomeTodos } from './Home';
-import { AiBanner, BigNumber, Button, Card, Tabs, ForecastNotice, Icon, KeyValueRow, Pill, RatioBar } from './components';
+import { AiBanner, BigNumber, Button, Card, Tabs, ForecastNotice, Icon, KeyValueRow, Pill, RatioBar, MoneyNumber } from './components';
 import { investmentTypes } from './investment-policy';
 import { wonServices } from './WonServices';
 import type { DashboardSummary, InvestmentProfile } from './be2FinanceApi';
-import { money, type Child, type WonService } from './model';
+import { bigMoney, money, type Child, type WonService } from './model';
 import type { FlowProps } from './Registration';
 import { selectedServerHomeChild, serverHomeChildren } from './server-home';
 
@@ -53,7 +53,7 @@ export default function ServerHome({ summary, pendingChildren, selectedChildId, 
       {goal && plan?.planId ? <div role="tabpanel" aria-label={`${selected?.name}의 준비 계획`}>
         <div className="home-goal">
           <p className="home-goal-eyebrow">{selected?.name}의 빛나는 미래를 위해,</p>
-          <h1 className="home-goal-title">{targetDate}까지<br />{money(goal.targetAmountKrw)}을 목표로 준비해요</h1>
+          <h1 className="home-goal-title">{targetDate}까지<br />{bigMoney(goal.targetAmountKrw)}을 목표로 준비해요</h1>
         </div>
         <div className="home-progress">
           <BigNumber size="display" value={ratio == null ? '—' : (ratio * 100).toFixed(1)} unit="% 예상 준비율" />
@@ -63,8 +63,8 @@ export default function ServerHome({ summary, pendingChildren, selectedChildId, 
           <span style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%` }} />
         </div>}
         <div className="home-goal-ends"><span>현재 계획 기준 전망</span><span>{targetDate} · 목표</span></div>
-        {expected != null && <ForecastNotice title={<>이대로면 {targetDate}에 <b>{money(expected)}</b> 예상</>}
-          description={expected >= goal.targetAmountKrw ? '목표 달성 전망이에요' : `${money(Math.max(0, goal.targetAmountKrw - expected))} 추가 준비가 필요해요`} />}
+        {expected != null && <ForecastNotice title={<>이대로면 {targetDate}에 <b>{bigMoney(expected)}</b> 예상</>}
+          description={expected >= goal.targetAmountKrw ? '목표 달성 전망이에요' : `${bigMoney(Math.max(0, goal.targetAmountKrw - expected))} 추가 준비가 필요해요`} />}
         <p className="server-home-estimate-note">실제 잔액·납입 실적이 아닌, 서버에서 계산한 전망이에요.</p>
       </div> : <div className="home-welcome">
         <span className="eyebrow">WON FAMILY · 우리 가족의 자산</span>
@@ -87,7 +87,7 @@ export default function ServerHome({ summary, pendingChildren, selectedChildId, 
           {investmentType && <Pill tone="sky">보호자 성향 · {investmentType.name}</Pill>}
         </div>
         <div className={`home-family-number${summary.overBudget ? ' home-negative' : ''}`}>
-          <BigNumber value={(summary.remainingKrw / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 2 })} unit="만 원 남은 여유 / 월" />
+          <MoneyNumber krw={summary.remainingKrw} suffix=" 남은 여유 / 월" />
         </div>
         <RatioBar label="월 가용금액 중 자녀 계획 비율" parts={[
           { value: summary.householdMonthlyContributionKrw, color: 'var(--color-primary)', label: '자녀 계획' },
