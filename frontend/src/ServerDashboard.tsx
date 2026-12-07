@@ -2,7 +2,7 @@ import { HomeNews } from "./Home";
 import { investmentTypes } from "./investment-policy";
 import { ServerPlanHistory } from "./ServerReviewFlow";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AiBanner, BigNumber, Button, Card, DonutChart, ForecastNotice, Icon, KeyValueRow, Notice, Pill, RatioBar, LegendItem, Tabs, TimelineBars } from "./components";
+import { AiBanner, BigNumber, Button, Card, DonutChart, ForecastNotice, Icon, KeyValueRow, Notice, Pill, RatioBar, LegendItem, Tabs, WalkingTrack } from "./components";
 import { financeApi, previewTotals, type AnalysisDraft, type DashboardChild, type DashboardDetail, type DashboardSummary, type ServerFamily, type GuardianRelationship, type RegisteredChild, type ServerFamilyDetail, type ServerConsent, type InvestmentProfile } from "./be2FinanceApi";
 import { money, type Child } from "./model";
 import type { FlowProps } from "./Registration";
@@ -232,7 +232,13 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
             </div>
           </div>
           <div className="home-goal"><h1>{featured.displayName}의<br /><span className="home-goal-date">{koreanMonth(featured.goal.targetDate)}</span></h1></div>
-          <TimelineBars ratio={null} start="계획 시작" end={featured.goal.goalName} />
+          <WalkingTrack
+            ratio={featured.forecast?.expectedAmountKrw != null && featured.goal.targetAmountKrw > 0
+              ? featured.forecast.expectedAmountKrw / featured.goal.targetAmountKrw : 0}
+            label={featured.forecast?.expectedAmountKrw != null && featured.goal.targetAmountKrw > 0
+              ? `목표 ${money(featured.goal.targetAmountKrw)}의 ${Math.round((featured.forecast.expectedAmountKrw / featured.goal.targetAmountKrw) * 100)}% 예상 달성`
+              : "예상 달성률을 계산하고 있어요"}
+            start="계획 시작" end={featured.goal.goalName} />
           <div className="home-progress">
             <span>적립 현황 미집계</span>
             <p>목표 {money(featured.goal.targetAmountKrw)}</p>
