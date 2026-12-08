@@ -109,3 +109,13 @@ output "ai_security_group_id" {
   description = "AI server security group ID"
   value       = aws_security_group.ai.id
 }
+
+output "deployment_artifacts_bucket" {
+  description = "S3 bucket for application deployment artifacts"
+  value       = aws_s3_bucket.deployment_artifacts.id
+}
+
+output "deployment_artifacts_bucket_arn" {
+  description = "ARN of application deployment artifacts bucket"
+  value       = aws_s3_bucket.deployment_artifacts.arn
+}

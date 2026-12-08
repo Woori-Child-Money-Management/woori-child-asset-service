@@ -85,3 +85,29 @@ resource "aws_iam_role_policy" "app_jwt_secret" {
     ]
   })
 }
+
+# Read-only access to application deployment artifacts
+resource "aws_iam_role_policy" "app_artifacts_read" {
+  name = "${local.name_prefix}-app-artifacts-read"
+  role = aws_iam_role.app.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Sid    = "ReadDeploymentArtifacts"
+        Effect = "Allow"
+
+        Action = [
+          "s3:GetObject",
+          "s3:GetObjectVersion"
+        ]
+
+        Resource = [
+          "${aws_s3_bucket.deployment_artifacts.arn}/releases/*"
+        ]
+      }
+    ]
+  })
+}
