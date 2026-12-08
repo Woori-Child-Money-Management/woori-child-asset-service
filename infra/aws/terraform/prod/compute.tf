@@ -38,9 +38,18 @@ resource "aws_launch_template" "app" {
     cpu_credits = "standard"
   }
 
-  user_data = filebase64(
-    "${path.module}/templates/app-user-data.sh"
-  )
+  user_data = base64encode(templatefile(
+    "${path.module}/templates/app-user-data.sh",
+    {
+      aws_region          = var.aws_region
+      artifact_bucket     = aws_s3_bucket.deployment_artifacts.id
+      release_sha         = var.app_release_sha
+      image_tag           = var.app_image_tag
+      artifact_version_id = var.app_artifact_version_id
+      artifact_sha256     = var.app_artifact_sha256
+      ecr_registry        = "${var.aws_account_id}.dkr.ecr.${var.aws_region}.amazonaws.com"
+    }
+  ))
 
   tag_specifications {
     resource_type = "instance"
@@ -78,7 +87,7 @@ resource "aws_autoscaling_group" "app" {
 
   launch_template {
     id      = aws_launch_template.app.id
-    version = tostring(aws_launch_template.app.latest_version)
+    version = tostring(var.app_launch_template_version)
   }
 
   health_check_type         = "EC2"
@@ -94,8 +103,12 @@ resource "aws_autoscaling_group" "app" {
 
   depends_on = [
     aws_route.app_nat,
-    aws_iam_role_policy_attachment.ssm,
-    aws_iam_role_policy.ecr_pull,
-    aws_iam_role_policy.app_db_secret
+    aws_vpc_endpoint.s3,
+    aws_iam_role_policy_attachment.app_ssm,
+    aws_iam_role_policy.app_ecr_pull,
+    aws_iam_role_policy.app_db_secret,
+    aws_iam_role_policy.app_jwt_secret,
+    aws_iam_role_policy.app_artifacts_read,
+    aws_s3_bucket_policy.deployment_artifacts
   ]
 }
