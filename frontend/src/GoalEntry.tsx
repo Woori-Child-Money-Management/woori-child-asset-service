@@ -75,10 +75,10 @@ export default function GoalEntry({
         </section>
       )}
       <section className="goal-section">
-        <p className="goal-question integrated-goal-purpose-question">무엇을 준비할까요?</p>
-        <div className="goal-chips integrated-goal-purpose-options" role="radiogroup" aria-label="자금 마련 목적">
-          {["교육자금", "성장자금", "독립자금", "직접 입력"].map((name) => {
-            const custom = !["교육자금", "성장자금", "독립자금"].includes(goal.name);
+        <p className="goal-question integrated-goal-purpose-question">어떤 기간으로 모을까요?</p>
+        <div className="goal-chips integrated-goal-purpose-options" role="radiogroup" aria-label="저축 기간">
+          {["단기 저축", "장기 저축", "직접 입력"].map((name) => {
+            const custom = !["단기 저축", "장기 저축"].includes(goal.name);
             const active = name === "직접 입력" ? custom : goal.name === name;
             return (
               <button
@@ -96,10 +96,10 @@ export default function GoalEntry({
             );
           })}
         </div>
-        {!["교육자금", "성장자금", "독립자금"].includes(goal.name) && (
+        {!["단기 저축", "장기 저축"].includes(goal.name) && (
           <Field
-            label="목적 직접 입력"
-            placeholder="예: 아이의 첫 유학"
+            label="계획 이름 직접 입력"
+            placeholder="예: 매달 꾸준히 모으기"
             maxLength={40}
             value={goal.name}
             onChange={(e) => update({ goal: { ...goal, name: e.target.value } }, true)}

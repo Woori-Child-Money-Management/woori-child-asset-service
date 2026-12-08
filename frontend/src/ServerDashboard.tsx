@@ -334,4 +334,4 @@ function koreanMonth(date: string) {
   return year && month ? `${year}년 ${Number(month)}월` : date;
 }
 
-const chartColors = ["var(--color-primary)", "var(--color-primary-mid)", "var(--color-primary-strong)", "var(--color-primary-soft)", "var(--color-level-below)"];
+const chartColors = ["var(--color-chart-1)", "var(--color-chart-2)", "var(--color-chart-3)", "var(--color-chart-4)", "var(--color-chart-5)"];

@@ -11,8 +11,9 @@ import "./design-system.css";
 import "./imported-design.css";
 import "./phone-layout.css";
 import "./agent-flow.css";
+import "./won-theme.css";
 
-document.title = "우리 아이 WON해";
+document.title = "우리 아이 첫 WON";
 
 const guardianId = import.meta.env.VITE_BE2_DEMO_GUARDIAN_ID;
 const familyId = import.meta.env.VITE_BE2_DEMO_FAMILY_ID;
