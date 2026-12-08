@@ -15,6 +15,8 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import com.woori.childasset.householdfinance.analysis.AnalysisDraft.Category;
+import com.woori.childasset.householdfinance.analysis.AnalysisDraft.Classification;
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.DecisionMode;
 import com.woori.childasset.householdfinance.analysis.AnalysisDraft.ScopeSummary;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmation.ConfirmedAnalysis;
@@ -76,14 +78,42 @@ public final class FinanceAnalysisService {
                     .orElse(unavailable);
         }
         var draft = (Draft) outcome;
-        return new Draft(draft.analysis().restrictLabels(current.visibleLabelSubjects()));
+        return visibleDraft(actorId, familyId, draft.analysis(), current);
     }
 
-    public AnalysisDraft readDraft(UUID actorId, UUID familyId, UUID analysisId) {
+    public Draft readDraft(UUID actorId, UUID familyId, UUID analysisId) {
         var current = access.requireDraftRead(actorId, familyId);
         var draft = findDraft(familyId, analysisId, current.version());
+        return visibleDraft(actorId, familyId, draft, current);
+    }
+
+    private Draft visibleDraft(UUID actorId, UUID familyId, AnalysisDraft draft, AccessSnapshot current) {
+        var shared = confirmedReadScope(actorId, familyId);
+        var includedGroups = draft.reviewGroups().stream()
+                .filter(group -> group.classification() == Classification.INCLUDED)
+                .map(AnalysisDraft.ReviewGroup::groupId).collect(Collectors.toSet());
+        var includedSources = draft.memberships().stream()
+                .filter(group -> includedGroups.contains(group.groupId()))
+                .flatMap(group -> group.items().stream()).map(AnalysisDraft.ReviewItem::source)
+                .collect(Collectors.toSet());
+        long income = 0;
+        long fixedExpense = 0;
+        for (var entry : draft.entries()) {
+            if (entry.amount() == null || !includedSources.contains(entry.source())
+                    || shared.stream().noneMatch(grant -> covers(grant, entry.source()))) {
+                continue;
+            }
+            if (entry.category() == Category.INCOME) {
+                income = Math.addExact(income, entry.amount());
+            } else {
+                fixedExpense = Math.addExact(fixedExpense, entry.amount());
+            }
+        }
+        boolean summaryOnly = shared.stream()
+                .anyMatch(grant -> !current.visibleLabelSubjects().contains(grant.subjectKey()));
         requireSameDraftAccess(actorId, familyId, current);
-        return draft.restrictLabels(current.visibleLabelSubjects());
+        return new Draft(draft.restrictLabels(current.visibleLabelSubjects()),
+                new DraftPreview(income, fixedExpense, summaryOnly));
     }
 
     public Optional<ConfirmedAnalysis> readConfirmed(UUID actorId, UUID familyId, UUID analysisId) {
@@ -206,7 +236,7 @@ public final class FinanceAnalysisService {
         return page;
     }
 
-    public AnalysisDraft releaseTransfer(UUID actorId, UUID familyId, UUID analysisId, UUID transferId,
+    public Draft releaseTransfer(UUID actorId, UUID familyId, UUID analysisId, UUID transferId,
                                          int expectedVersion) {
         var current = access.requireTransferRelease(actorId, familyId);
         var allowed = Set.copyOf(access.requireTransactionRead(actorId, familyId));
@@ -241,7 +271,7 @@ public final class FinanceAnalysisService {
                     draft.availabilityCode(), draft.analysisMonths(), draft.scopeSummary(), review.groups(),
                     List.copyOf(warnings), draft.collection(), review.memberships(), entries);
         });
-        return updated.restrictLabels(current.visibleLabelSubjects());
+        return visibleDraft(actorId, familyId, updated, current);
     }
 
     private TransactionClassifier.Review classify(List<Entry> entries) {
@@ -347,7 +377,12 @@ public final class FinanceAnalysisService {
     public record ReviewTransactionPage(List<ReviewTransaction> items, UUID nextCursor) {}
 
     public sealed interface Outcome permits Draft, Unavailable {}
-    public record Draft(AnalysisDraft analysis) implements Outcome {}
+    public record DraftPreview(long autoIncomeTotalKrw, long autoFixedExpenseTotalKrw, boolean summaryOnly) {}
+    public record Draft(AnalysisDraft analysis, DraftPreview preview) implements Outcome {
+        public Draft(AnalysisDraft analysis) {
+            this(analysis, null);
+        }
+    }
     public record Unavailable(Reason reasonCode, List<YearMonth> analysisMonths,
                               UUID latestAccessibleAnalysisId, NextAction nextAction) implements Outcome {}
     public enum NextAction { START_ANALYSIS, REQUEST_CONSENT, RETRY_ANALYSIS, USE_LATEST_CONFIRMED }

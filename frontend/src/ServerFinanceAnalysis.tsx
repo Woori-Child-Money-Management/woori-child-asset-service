@@ -355,6 +355,9 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
         <strong>확인이 필요해요</strong>
         <strong role="status" className={pendingCount ? "is-left" : ""}>{pendingCount ? `${pendingCount}건 남았어요` : "다 골랐어요"}</strong>
       </div>
+      {draft.preview.summaryOnly && <p className="review-ask-sub">
+        내 거래의 검토 항목만 선택할 수 있어요. 상대 보호자의 거래는 자동 분류 결과가 반영돼요.
+      </p>}
       {pendingReview.map((group) => {
         const income = group.category === "INCOME";
         const selected = choices[group.groupId];

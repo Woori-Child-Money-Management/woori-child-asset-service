@@ -77,7 +77,7 @@ INSERT INTO mock_bank_transactions (account_id,source_row_key,transaction_number
   (@DC, 'DC-2026-10-016', 'DC-2026-10-016', '2026-10-08', '2026-10-08 09:00:00', 'OUT', '02', '자동이체', 'KRW', 600000, 5200000, '푸른숲 돌봄센터 10월 수강료'),
   (@MA, 'MA-2026-10-017', 'MA-2026-10-017', '2026-10-10', '2026-10-10 09:00:00', 'OUT', '02', '자동이체', 'KRW', 300000, 8333320, '안심라이프 10월 보험료'),
   (@MA, 'MA-2026-10-018', 'MA-2026-10-018', '2026-10-13', '2026-10-13 10:10:00', 'OUT', '02', '계좌이체', 'KRW', 120000, 8213320, '국민 이서윤 비상금'),
-  (@MC, 'MC-2026-10-019', 'MC-2026-10-019', '2026-10-13', '2026-10-13 10:10:38', 'IN', '03', '계좌이체', 'KRW', 120000, 2120000, '우리 이서윤'),
+  (@MC, 'MC-2026-10-019', 'MC-2026-10-019', '2026-10-13', '2026-10-13 10:10:01', 'IN', '03', '계좌이체', 'KRW', 120000, 2120000, '우리 이서윤'),
   (@DA, 'DA-2026-10-020', 'DA-2026-10-020', '2026-10-15', '2026-10-15 09:00:00', 'OUT', '02', '자동이체', 'KRW', 150000, 5140500, '동네텔 10월 통신비'),
   (@DC, 'DC-2026-10-021', 'DC-2026-10-021', '2026-10-18', '2026-10-18 09:00:00', 'OUT', '02', '자동이체', 'KRW', 100000, 5100000, '한국전력 10월 전기요금'),
   (@MA, 'MA-2026-10-022', 'MA-2026-10-022', '2026-10-20', '2026-10-20 09:00:00', 'OUT', '02', '자동이체', 'KRW', 88060, 8125260, '우리카드 카드대금'),
@@ -126,7 +126,9 @@ INSERT INTO mock_bank_transactions (account_id,source_row_key,transaction_number
   (@MA, 'MA-2027-02-067', 'MA-2027-02-067', '2027-02-20', '2027-02-20 09:00:00', 'OUT', '02', '자동이체', 'KRW', 113840, 16525980, '우리카드 카드대금'),
   (@DA, 'DA-2027-02-068', 'DA-2027-02-068', '2027-02-20', '2027-02-20 09:00:00', 'OUT', '02', '자동이체', 'KRW', 273000, 13677600, '신한카드 카드대금'),
   (@MB, 'MB-2027-02-069', 'MB-2027-02-069', '2027-02-25', '2027-02-25 09:00:00', 'OUT', '02', '자동이체', 'KRW', 250000, 3880000, '그린빌 2월 관리비')
-AS seeded ON DUPLICATE KEY UPDATE amount_krw=seeded.amount_krw, balance_after_krw=seeded.balance_after_krw, memo=seeded.memo;
+AS seeded ON DUPLICATE KEY UPDATE amount_krw=seeded.amount_krw, balance_after_krw=seeded.balance_after_krw,
+  memo=seeded.memo, transaction_at=IF(seeded.source_row_key='MC-2026-10-019', seeded.transaction_at,
+      mock_bank_transactions.transaction_at);
 
 INSERT INTO mock_card_statements (card_id,statement_key,billing_month,billed_total_krw,paid_out_date) VALUES
   (@MX, 'BE2-S-MX-2026-09', '2026-09-01', 66680, '2026-09-22'),

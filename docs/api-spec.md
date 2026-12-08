@@ -76,7 +76,9 @@ BE1 추가 오류 코드 제안: `409 ALREADY_IN_FAMILY/FAMILY_FULL`, `422 INVIT
 
 | DTO | 필드와 제약 |
 | --- | --- |
-| `AnalysisDraft` | `analysisId`, `familyId`, `status=DRAFT`, `availabilityCode=NORMAL/LIMITED`, `analysisMonths[]`, `scopeSummary`, `draftVersion`, `reviewGroups[]`, `warnings[]`. `scopeSummary`는 참여 보호자 수와 일부 범위 안내를 반환하고 사용 권한 밖 원천 식별자는 숨긴다. `analysisId`는 확정 전 임시 검토를 식별한다. |
+| `AnalysisDraft` | `analysisId`, `familyId`, `status=DRAFT`, `availabilityCode=NORMAL/LIMITED`, `analysisMonths[]`, `scopeSummary`, `draftVersion`, `reviewGroups[]`, `warnings[]`, `preview`. `scopeSummary`는 참여 보호자 수와 일부 범위 안내를 반환하고 사용 권한 밖 원천 식별자는 숨긴다. `analysisId`는 확정 전 임시 검토를 식별한다. |
+
+`preview.autoIncomeTotalKrw`와 `preview.autoFixedExpenseTotalKrw`는 현재 요청자가 요약을 볼 수 있는 범위에서 자동 포함된 금액의 분석 기간 합계다. 화면은 직접 선택할 수 있는 항목의 증감액을 반영한 뒤 분석 개월 수로 나눠 예상금액을 표시한다. `preview.summaryOnly`는 현재 요청자에게 상세 없이 요약만 공유한 수집 범위가 있는지 나타낸다. 이 경우에도 해당 거래의 건별·그룹별 금액과 상세에는 기존 상세 공유 권한을 적용한다.
 | `AnalysisUnavailable` | `availabilityCode=UNAVAILABLE`, `reasonCode=NO_CONSENT/INSUFFICIENT_PERIOD/FETCH_FAILED/INCOMPLETE_DATA`, `analysisMonths[]`, `latestAccessibleAnalysisId`(nullable), `nextAction`. 실패한 신규 수집의 분석 확정 ID는 발급하지 않는다. |
 | `ReviewGroup` | `groupId`, `category=INCOME/FIXED_EXPENSE`, `label`, `classification=INCLUDED/EXCLUDED/REVIEW_REQUIRED`, `decisionMode=INCLUDE_OR_EXCLUDE/EXCLUDE_ONLY/LOCKED/RELEASE_TRANSFER`, `reasonCodes[]`, `itemCount`, `totalKrw`, `transferId?`. |
 | `ReviewTransaction` | `itemId`, `sourceType=BANK/CARD`, `attributionMonth`, `transactionDate`(nullable), `label`(nullable), `amountKrw`(nullable), `reasonCodes[]`. 상세 권한 범위에서만 반환. |

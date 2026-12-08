@@ -18,6 +18,11 @@ export type AnalysisDraft = {
   analysisMonths: string[];
   reviewGroups: ReviewGroup[];
   warnings: string[];
+  preview: {
+    autoIncomeTotalKrw: number;
+    autoFixedExpenseTotalKrw: number;
+    summaryOnly: boolean;
+  };
 };
 
 export type ConfirmedAnalysis = {
@@ -44,9 +49,15 @@ export function reviewSelection(group: ReviewGroup): Selection["action"] | undef
 
 export function previewTotals(draft: AnalysisDraft, choices: Record<string, Selection["action"]>): AnalysisTotals {
   const monthlyAverage = (category: ReviewGroup["category"]) => {
-    const total = draft.reviewGroups.reduce((sum, group) =>
-      group.category === category && (choices[group.groupId] ?? reviewSelection(group)) === "INCLUDE"
-        ? sum + (group.totalKrw ?? 0) : sum, 0);
+    const baseline = category === "INCOME" ? draft.preview.autoIncomeTotalKrw : draft.preview.autoFixedExpenseTotalKrw;
+    const total = draft.reviewGroups.reduce((sum, group) => {
+      const choice = choices[group.groupId];
+      if (group.category !== category || group.totalKrw === null || !choice || choice === reviewSelection(group)) {
+        return sum;
+      }
+      if (choice === "INCLUDE") return sum + group.totalKrw;
+      return reviewSelection(group) === "INCLUDE" ? sum - group.totalKrw : sum;
+    }, baseline);
     return Math.sign(total) * Math.round(Math.abs(total) / draft.analysisMonths.length);
   };
   const monthlyAvgIncomeKrw = monthlyAverage("INCOME");

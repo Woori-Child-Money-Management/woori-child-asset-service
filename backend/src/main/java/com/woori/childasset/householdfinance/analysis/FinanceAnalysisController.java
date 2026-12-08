@@ -29,6 +29,7 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmatio
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisConfirmation.Selection;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.AnalysisFailure;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Draft;
+import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.DraftPreview;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.NextAction;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Unavailable;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Availability;
@@ -63,7 +64,7 @@ public class FinanceAnalysisController {
         }
         var result = service.start(actor, family, idempotencyKey, body.isEmpty());
         if (result instanceof Draft draft) {
-            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("data", draftResponse(draft.analysis())));
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("data", draftResponse(draft)));
         }
         var unavailable = (Unavailable) result;
         var response = new UnavailableResponse(Availability.UNAVAILABLE, unavailable.reasonCode(),
@@ -166,9 +167,11 @@ public class FinanceAnalysisController {
         return ResponseEntity.ok(Map.of("data", service.confirm(actor, family, idempotency, intent)));
     }
 
-    private static DraftResponse draftResponse(AnalysisDraft draft) {
+    private static DraftResponse draftResponse(Draft visible) {
+        var draft = visible.analysis();
         return new DraftResponse(draft.analysisId(), draft.familyId(), "DRAFT", draft.availabilityCode(),
-                draft.analysisMonths(), draft.scopeSummary(), draft.draftVersion(), draft.reviewGroups(), draft.warnings());
+                draft.analysisMonths(), draft.scopeSummary(), draft.draftVersion(), draft.reviewGroups(), draft.warnings(),
+                visible.preview());
     }
 
     @ExceptionHandler({MissingRequestHeaderException.class, HttpMessageNotReadableException.class,
@@ -226,7 +229,7 @@ public class FinanceAnalysisController {
 
     record DraftResponse(UUID analysisId, UUID familyId, String status, Availability availabilityCode,
                          List<YearMonth> analysisMonths, ScopeSummary scopeSummary, int draftVersion,
-                         List<ReviewGroup> reviewGroups, List<String> warnings) {}
+                         List<ReviewGroup> reviewGroups, List<String> warnings, DraftPreview preview) {}
     record ReleaseTransferRequest(Integer expectedDraftVersion) {}
     record ConfirmRequest(Integer expectedDraftVersion, List<Selection> decisions, Boolean excludeRemainingReviewRequired) {}
     record NoLatestConfirmedResponse(String availability, ConfirmedAnalysis analysis, NextAction nextAction) {}
