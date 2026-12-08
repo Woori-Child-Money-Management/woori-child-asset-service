@@ -314,7 +314,7 @@ function FamilyServicePopup({ onService, onClose }: { onService: () => void; onC
 
 function useToast() {
   const [toast, setToast] = useState("");
-  const timer = useRef<number>();
+  const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const notify = useCallback((message: string) => {
     setToast(message);
