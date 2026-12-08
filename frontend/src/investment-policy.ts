@@ -34,7 +34,7 @@ export const policies: Record<PolicyCode, { code: string; name: string; descript
     name: "유동성 우선",
     description: "필요할 때 꺼내 쓰기 쉬운 상품을 먼저 골라요.",
   },
-  B: { code: "BALANCED", name: "균형형", description: "네 가지 조건을 고르게 비교해요." },
+  B: { code: "BALANCED", name: "균형형", description: "골고루 고려하는 균형형이에요." },
 };
 
 /** 상품군 순서: 수시입출금 / 정기 예·적금 / 채권형 / 주식형 / 저축성 보험 */

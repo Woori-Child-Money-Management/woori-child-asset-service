@@ -13,10 +13,10 @@ export const DIRECT_POLICY = {
 };
 export const groups: ProductGroup[] = ["예·적금", "보험", "펀드"];
 export const groupColors = {
-  예·적금: "#004098",
-  보험: "#397DA6",
-  펀드: "#99D6F2",
-  미사용: "#E5E7EB",
+  예·적금: "var(--color-chart-1)",
+  보험: "var(--color-chart-4)",
+  펀드: "var(--color-chart-2)",
+  미사용: "var(--color-chart-empty)",
 };
 export const directCatalog: DirectProduct[] = [
   ...products.map((p) => ({

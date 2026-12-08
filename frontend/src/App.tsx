@@ -53,8 +53,8 @@ const titles: Record<Screen, string> = {
   "replan-products": "감액 후 상품 구성",
   "replan-adjust": "금액 직접 조정",
   "replan-complete": "월 납입 조정 완료",
-  splash: "우리아이 첫WON",
-  home: "우리아이 첫WON",
+  splash: "우리 아이 첫 WON",
+  home: "우리 아이 첫 WON",
   start: "가족 등록",
   "child-count": "자녀 등록",
   child: "자녀 등록",
@@ -705,9 +705,9 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       <div className="app-shell splash-screen">
         <div className="splash-body">
           <h1 className="splash-title">
-            우리아이
+            우리 아이
             <br />
-            <span>첫WON</span>
+            <span>첫 WON</span>
           </h1>
           <p className="splash-lead">
             엄마 아빠가 함께 준비하는
