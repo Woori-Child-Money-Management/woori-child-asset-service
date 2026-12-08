@@ -87,8 +87,9 @@ export function AnalysisSummaryCard({
 /** 서버 연동 가구 분석 카드 (캔버스 R05·R07): 월 소득, 고정지출·모을 수 있는 돈 막대와 비율. */
 export function ServerSummaryCard({ totals }: { totals: AnalysisTotals }) {
   const income = totals.monthlyAvgIncomeKrw;
-  const expense = Math.max(0, totals.monthlyAvgFixedExpenseKrw);
-  const available = Math.max(0, totals.monthlyAvailableKrw);
+  const roundToManwon = (amount: number) => Math.round(amount / 10000) * 10000;
+  const expense = Math.max(0, roundToManwon(totals.monthlyAvgFixedExpenseKrw));
+  const available = Math.max(0, roundToManwon(totals.monthlyAvailableKrw));
   const percent = (value: number) => income > 0 ? `${Math.round((value / income) * 100)}%` : "—";
   return <section className="server-summary-card">
     <div className="server-summary-income"><span>월 소득</span><strong>{manWon(income)}</strong></div>
