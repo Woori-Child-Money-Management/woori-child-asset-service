@@ -328,6 +328,30 @@ class FinanceAnalysisStartTests {
     }
 
     @Test
+    void previewIncludesSummarySharedAmountsWithoutExposingTransactionDetails() throws Exception {
+        when(collection.collect(ACTOR, FAMILY)).thenReturn(withDetails());
+        access.set(new AccessSnapshot("summary", 2, false, Set.of(), Map.of()));
+        detailAccess.set(Set.of());
+        var draft = createDraft();
+        String path = PATH + "/" + draft.get("analysisId").asString();
+        mvc.perform(get(path).principal(ACTOR::toString)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.preview.autoIncomeTotalKrw").value(650))
+                .andExpect(jsonPath("$.data.preview.autoFixedExpenseTotalKrw").value(100))
+                .andExpect(jsonPath("$.data.preview.summaryOnly").value(true))
+                .andExpect(jsonPath("$.data.reviewGroups[0].label").value("소득 항목"))
+                .andExpect(jsonPath("$.data.reviewGroups[0].totalKrw").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(get(detailPath(draft, 0)).principal(ACTOR::toString)).andExpect(status().isForbidden());
+
+        sharedAccess.set(Set.of());
+        access.set(new AccessSnapshot("unshared", 2, false, Set.of(), Map.of()));
+        mvc.perform(get(path).principal(ACTOR::toString)).andExpect(status().isConflict());
+        mvc.perform(request(UUID.randomUUID(), "{}")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.preview.autoIncomeTotalKrw").value(0))
+                .andExpect(jsonPath("$.data.preview.autoFixedExpenseTotalKrw").value(0))
+                .andExpect(jsonPath("$.data.preview.summaryOnly").value(false));
+    }
+
+    @Test
     void checksRawAccountAndCardAccessIndependentlyOfDraftSummary() throws Exception {
         when(collection.collect(ACTOR, FAMILY)).thenReturn(withDetails());
         var draft = createDraft();
