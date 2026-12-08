@@ -1,0 +1,79 @@
+
+services:
+  frontend:
+    image: "${ECR_REGISTRY:?ECR_REGISTRY required}/cmm-prod-frontend:${IMAGE_TAG:?IMAGE_TAG required}"
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - web-network
+
+  backend:
+    image: "${ECR_REGISTRY:?ECR_REGISTRY required}/cmm-prod-backend:${IMAGE_TAG:?IMAGE_TAG required}"
+    restart: unless-stopped
+
+    env_file:
+      - path: /opt/cmm/secrets/backend.env
+        format: raw
+
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_FLYWAY_ENABLED: "false"
+
+      DEMO_DATA_INITIALIZE: "false"
+      DEMO_LEGACY_FIXTURES_ENABLED: "false"
+      DEMO_PASSWORD_INITIALIZE: "false"
+
+      SERVER_ADDRESS: "0.0.0.0"
+      SERVER_PORT: "8080"
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+
+      AUTH_ENABLED: "true"
+
+      BE2_ANALYSIS_ENABLED: "true"
+      BE2_GOAL_ENABLED: "true"
+      BE2_DASHBOARD_ENABLED: "true"
+
+    expose:
+      - "8080"
+
+    volumes:
+      - /opt/cmm/tls:/run/cmm/tls:ro
+
+    depends_on:
+      - mock-finance
+
+    networks:
+      - web-network
+      - finance-network
+
+  mock-finance:
+    image: "${ECR_REGISTRY:?ECR_REGISTRY required}/cmm-prod-mock-finance:${IMAGE_TAG:?IMAGE_TAG required}"
+    restart: unless-stopped
+
+    env_file:
+      - path: /opt/cmm/secrets/mock-finance.env
+        format: raw
+
+
+    environment:
+      MOCK_BIND_ADDRESS: "0.0.0.0"
+      MOCK_PORT: "8081"
+
+    expose:
+      - "8081"
+
+    volumes:
+      - /opt/cmm/tls:/run/cmm/tls:ro
+
+    networks:
+      - finance-network
+
+networks:
+  web-network:
+    driver: bridge
+
+  finance-network:
+    driver: bridge

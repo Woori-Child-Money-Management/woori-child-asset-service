@@ -59,3 +59,29 @@ resource "aws_iam_instance_profile" "app" {
 
   role = aws_iam_role.app.name
 }
+
+
+
+# Shared application JWT secret metadata
+data "aws_secretsmanager_secret" "app_jwt" {
+  name = "${local.project_secret_prefix}/auth/jwt"
+}
+
+# Application JWT secret read permissions
+resource "aws_iam_role_policy" "app_jwt_secret" {
+  name = "${local.name_prefix}-app-jwt-secret"
+  role = aws_iam_role.app.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Sid      = "ReadApplicationJwtSecret"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = data.aws_secretsmanager_secret.app_jwt.arn
+      }
+    ]
+  })
+}
