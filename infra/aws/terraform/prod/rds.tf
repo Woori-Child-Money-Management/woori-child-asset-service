@@ -1,3 +1,4 @@
+
 # RDS DB Subnet Group
 resource "aws_db_subnet_group" "main" {
   name = "${local.name_prefix}-db-subnet-group"
@@ -8,6 +9,23 @@ resource "aws_db_subnet_group" "main" {
 
   tags = {
     Name = "${local.name_prefix}-db-subnet-group"
+  }
+}
+
+# RDS MySQL Parameter Group
+resource "aws_db_parameter_group" "mysql" {
+  name        = "${local.name_prefix}-mysql-params"
+  family      = "mysql8.4"
+  description = "MySQL parameters for secure DB connections"
+
+  parameter {
+    name         = "require_secure_transport"
+    value        = "1"
+    apply_method = "immediate"
+  }
+
+  tags = {
+    Name = "${local.name_prefix}-mysql-params"
   }
 }
 
@@ -33,6 +51,8 @@ resource "aws_db_instance" "main" {
   multi_az               = true
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.db.id]
+
+  parameter_group_name = aws_db_parameter_group.mysql.name
 
   backup_retention_period = 7
   copy_tags_to_snapshot   = true
