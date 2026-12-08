@@ -1,0 +1,21 @@
+[Unit]
+Description=CMM Application Deployment
+Wants=network-online.target
+Requires=docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+WorkingDirectory=/opt/cmm/deploy
+
+ExecStart=/usr/bin/bash /opt/cmm/deploy/deploy-app.sh --resume
+
+TimeoutStartSec=1200
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
