@@ -1,6 +1,7 @@
 package com.woori.childasset.auth;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -16,8 +17,17 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "auth.enabled", havingValue = "true")
 @ConditionalOnProperty(name = "demo.password.initialize", havingValue = "true", matchIfMissing = true)
 class DemoAccountPasswordInitializer implements ApplicationRunner {
-    private static final String MOM_ID = "d2be2612-0000-4000-8000-000000000011";
-    private static final String DAD_ID = "d2be2612-0000-4000-8000-000000000012";
+    private static final List<String> DEMO_USER_IDS = List.of(
+            "d2be2612-0000-4000-8000-000000000011",
+            "d2be2612-0000-4000-8000-000000000012",
+            "d2be2612-0000-4000-8000-000000000211",
+            "d2be2612-0000-4000-8000-000000000212",
+            "d2be2612-0000-4000-8000-000000000311",
+            "d2be2612-0000-4000-8000-000000000312",
+            "d2be2612-0000-4000-8000-000000000411",
+            "d2be2612-0000-4000-8000-000000000412",
+            "d2be2612-0000-4000-8000-000000000511",
+            "d2be2612-0000-4000-8000-000000000512");
 
     private final JdbcClient jdbc;
     private final PasswordEncoder passwords;
@@ -35,8 +45,7 @@ class DemoAccountPasswordInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        setPasswordIfMissing(MOM_ID);
-        setPasswordIfMissing(DAD_ID);
+        DEMO_USER_IDS.forEach(this::setPasswordIfMissing);
     }
 
     private void setPasswordIfMissing(String userId) {
