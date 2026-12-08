@@ -1,6 +1,6 @@
 import { isDemoEnabled, hasConsecutiveDemoPeriods } from "../src/demo-mode";
 import { loadSavedFamilyPlan } from "../src/saved-family-plan";
-import { FinanceApiError } from "../src/be2FinanceApi";
+import { FinanceApiError, previewTotals, type AnalysisDraft, type ReviewGroup } from "../src/be2FinanceApi";
 import demoScenario from "../../infra/database/demo/be2-institution-selection/scenario.json";
 import { createUuid } from "../src/uuid";
 import assert from "node:assert/strict";
@@ -24,6 +24,29 @@ import {
   revisedMonthlyInput,
   type SurplusEvent,
 } from "../src/replan";
+
+test("preview retains summary-shared amounts when the owner reviews their transactions", () => {
+  const group = (groupId: string, category: ReviewGroup["category"], classification: ReviewGroup["classification"],
+    totalKrw: number | null): ReviewGroup => ({
+    groupId, category, classification, totalKrw, label: groupId, decisionMode: "INCLUDE_OR_EXCLUDE",
+    reasonCodes: [], itemCount: 1, transferId: null,
+  });
+  const draft: AnalysisDraft = {
+    analysisId: "analysis", status: "DRAFT", draftVersion: 1, analysisMonths: ["2026-09", "2026-10", "2026-11"],
+    warnings: [], preview: { autoIncomeTotalKrw: 15_000_000, autoFixedExpenseTotalKrw: 12_750_000, summaryOnly: true },
+    reviewGroups: [
+      group("owner-income", "INCOME", "INCLUDED", 7_500_000),
+      group("hidden-income", "INCOME", "INCLUDED", null),
+      group("hidden-expense", "FIXED_EXPENSE", "INCLUDED", null),
+      group("apartment", "FIXED_EXPENSE", "REVIEW_REQUIRED", 750_000),
+      group("contract-income", "INCOME", "REVIEW_REQUIRED", 180_000),
+    ],
+  };
+  assert.equal(previewTotals(draft, {}).monthlyAvailableKrw, 750_000);
+  assert.equal(previewTotals(draft, { apartment: "INCLUDE", "contract-income": "EXCLUDE" }).monthlyAvailableKrw, 500_000);
+  assert.equal(previewTotals(draft, { "hidden-income": "EXCLUDE" }).monthlyAvailableKrw, 750_000);
+  assert.equal(previewTotals(draft, { "owner-income": "EXCLUDE" }).monthlyAvgIncomeKrw, 2_500_000);
+});
 
 function scenario() {
   const state = createDemoState("existing");
