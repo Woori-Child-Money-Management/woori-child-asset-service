@@ -8,7 +8,7 @@ resource "aws_launch_template" "app" {
   update_default_version = true
 
   iam_instance_profile {
-    name = aws_iam_instance_profile.ec2.name
+    name = aws_iam_instance_profile.app.name
   }
 
   network_interfaces {
@@ -95,6 +95,7 @@ resource "aws_autoscaling_group" "app" {
   depends_on = [
     aws_route.app_nat,
     aws_iam_role_policy_attachment.ssm,
-    aws_iam_role_policy.ecr_pull
+    aws_iam_role_policy.ecr_pull,
+    aws_iam_role_policy.app_db_secret
   ]
 }
