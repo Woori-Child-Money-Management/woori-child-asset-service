@@ -3,7 +3,7 @@ resource "aws_launch_template" "app" {
   name_prefix = "${local.name_prefix}-app-"
 
   image_id      = "ami-03104fb5221da4a51"
-  instance_type = "t3a.medium"
+  instance_type = "t3a.small"
 
   update_default_version = true
 
@@ -94,7 +94,7 @@ resource "aws_autoscaling_group" "app" {
     aws_lb_target_group.app.arn
   ]
 
-  health_check_type         = "EC2"
+  health_check_type         = "ELB"
   health_check_grace_period = 900
 
   wait_for_capacity_timeout = "10m"
