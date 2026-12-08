@@ -105,6 +105,17 @@ class ReviewChatServiceTest {
         assertThat(ReviewChatService.withoutProgressTalk("지금 계획을 유지할까요? 계산을 시작했어요. 잠시 기다려 주세요."))
                 .isEqualTo("지금 계획을 유지할까요?");
         assertThat(ReviewChatService.withoutProgressTalk("가용금액이 줄었어요. 서버가 검증해요.")).isEqualTo("가용금액이 줄었어요.");
+        assertThat(ReviewChatService.withoutProgressTalk("월 30만 원이에요. 이 금액으로 분배할 수 있는지 계산 시작하나요?"))
+                .isEqualTo("월 30만 원이에요.");
+    }
+
+    @Test
+    void keepingThePlanOnlyPointsToTheButton() {
+        assertThat(ChatRules.interpret("그냥 지금대로 할래", CURRENT).action()).isEqualTo(Action.KEEP);
+        assertThat(ChatRules.interpret("이대로 둘래요", CURRENT).action()).isEqualTo(Action.KEEP);
+        assertThat(ChatRules.interpret("펀드는 그대로 두고 3만원 줄여줘", CURRENT).action()).isEqualTo(Action.REDUCE);
+        assertThat(ReviewChatService.compose(ChatRules.interpret("그냥 지금대로 할래", CURRENT), CURRENT, "RULES").reply())
+                .contains("네, 유지할게요");
     }
 
     @Test

@@ -17,7 +17,7 @@ public final class ChatRules {
     private static final Pattern WON = Pattern.compile("(\\d{1,3}(?:,\\d{3})+|\\d{4,})\\s*원?");
     private static final Pattern REDUCE_BY = Pattern.compile("만큼|씩|더\\s*줄|덜\\s*넣|덜\\s*내|빼");
     private static final Pattern REDUCE = Pattern.compile("줄|낮|감액|덜|부담");
-    private static final Pattern KEEP = Pattern.compile("유지|그대로|안\\s*바꿀|안\\s*줄|괜찮");
+    private static final Pattern KEEP = Pattern.compile("유지|그대로|지금\\s*대로|이대로|안\\s*바꿀|안\\s*바꿔|바꾸지\\s*않|안\\s*줄|괜찮");
     private static final Pattern FUND = Pattern.compile("펀드|수익|투자");
     private static final Pattern RATIO = Pattern.compile("비율|원래\\s*대로|처음\\s*대로|안정|골고루");
     private static final Pattern QUESTION = Pattern.compile("\\?|왜|뭐|무엇|어떻게|얼마나|언제|설명|알려\\s*줘|궁금");

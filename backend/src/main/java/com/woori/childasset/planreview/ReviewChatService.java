@@ -50,6 +50,8 @@ public class ReviewChatService {
             4. 계산이 성공하면 결과를 한두 문장으로 설명한다.
             금액을 말하지 않았으면 계산하지 말고 얼마로 줄일지 물어본다. 질문에는 조회 결과를 바탕으로 답한다.
             숫자는 도구 결과에 있는 값만 쓴다. 계획 확정·유지는 보호자가 화면 버튼으로 한다.
+            calculateWithFixed로 만든 안은 '목표 비율을 유지했다'고 말하지 않는다.
+            '안심하셔도 돼요', '괜찮아요'처럼 보호자 대신 판단하지 않고, 사실만 말한다. '보호자'라고 부르지 말고 직접 말한다.
             도구, 서버, 계산 시작 같은 내부 진행 상황은 말하지 않는다. 한국어 존댓말 '~요'체로 세 문장 이내, 마크다운 없이 쓴다.
             """;
 
@@ -76,11 +78,14 @@ public class ReviewChatService {
         var planning = connected(flow.planningProvider());
         Plan plan = planning.current(event.familyId(), child);
         long current = plan.budgetKrw();
+        var intent = ChatRules.interpret(text, current);
+        // 사람 가드레일: '지금대로 할래'처럼 유지를 말하면 모델을 거치지 않고 유지 버튼 안내만 한다.
+        // 유지·확정은 보호자가 버튼으로만 하므로, 모델이 계산을 제안하거나 다른 말을 덧붙이지 않게 한다.
+        if (intent.action() == Action.KEEP) return compose(intent, current, "RULES");
         var tools = new ReviewChatTools(flow, user, eventId, child, plan, planning.conditions(plan),
                 planning, store.productNames(plan.planId(), plan.revisionNo()),
                 trend(detail.availabilityTrend(), event.detectedMonth()), text);
 
-        var intent = ChatRules.interpret(text, current);
         var answer = agent.converse(INSTRUCTIONS, "지금 월 납입 총액: " + won(current) + "\n보호자: " + text, tools);
         String reply = null;
         String by = answer.isPresent() ? "MODEL" : "RULES";
@@ -161,7 +166,7 @@ public class ReviewChatService {
     /** '계산을 시작했어요', '서버가 검증해요'처럼 내부 진행을 말하는 문장은 보호자에게 보이지 않게 지운다. */
     static String withoutProgressTalk(String reply) {
         String kept = Arrays.stream(reply.split("(?<=[.!?。])\\s+"))
-                .filter(sentence -> !sentence.matches("(?s).*(계산을\\s*시작|시작했|기다려|계산\\s*중|서버|도구|호출).*"))
+                .filter(sentence -> !sentence.matches("(?s).*(계산을\\s*시작|계산\\s*시작|시작했|기다려|계산\\s*중|서버|도구|호출).*"))
                 .collect(Collectors.joining(" ")).strip();
         return kept.isEmpty() ? "얼마로, 어떤 조건으로 줄일지 알려 주시면 맞춰서 다시 짜 볼게요." : kept;
     }
