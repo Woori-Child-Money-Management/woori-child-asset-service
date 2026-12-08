@@ -406,10 +406,10 @@ function PlanProgress() {
 }
 
 const groupColor: Record<ProductGroup, string> = {
-  "예·적금": "var(--color-primary)",
-  펀드: "var(--color-primary-strong)",
-  보험: "var(--color-level-below)",
-  기타: "var(--color-line)",
+  "예·적금": "var(--color-chart-1)",
+  펀드: "var(--color-chart-2)",
+  보험: "var(--color-chart-4)",
+  기타: "var(--color-chart-5)",
 };
 
 function limitMoney(amount: number) {
@@ -449,11 +449,11 @@ function groupForAsset(asset: DraftCandidate["items"][number]["assetClass"]): Pr
 }
 
 const assetStyles = {
-  CASH: { kind: "통장", color: "var(--color-primary-soft)" },
-  SAVINGS: { kind: "적금", color: "var(--color-primary)" },
-  BOND_FUND: { kind: "채권형 펀드", color: "var(--color-primary-mid)" },
-  EQUITY_FUND: { kind: "주식형 펀드", color: "var(--color-primary-strong)" },
-  INSURANCE: { kind: "저축보험", color: "var(--color-level-below)" },
+  CASH: { kind: "통장", color: "var(--color-chart-5)" },
+  SAVINGS: { kind: "적금", color: "var(--color-chart-1)" },
+  BOND_FUND: { kind: "채권형 펀드", color: "var(--color-chart-3)" },
+  EQUITY_FUND: { kind: "주식형 펀드", color: "var(--color-chart-2)" },
+  INSURANCE: { kind: "저축보험", color: "var(--color-chart-4)" },
 };
 
 function assetInfo(asset: DraftCandidate["items"][number]["assetClass"]) {

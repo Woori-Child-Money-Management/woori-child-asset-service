@@ -112,8 +112,11 @@ export default function AuthenticatedApp() {
     <div className="bank-view-content" hidden={bankView === "menu"}>
     {contentView === "home" ? <DemoBankHome name={account.displayName} animate={animateHome}
       onMenu={() => navigate("menu")} onService={openFamilyService} /> : <div className="auth-session">
-    <header className="auth-account-bar">
-      <Button variant="text" onClick={() => navigate("menu")}>전체 메뉴</Button>
+    <header className="auth-account-bar won-service-bar">
+      <button type="button" className="won-service-menu" aria-label="전체 메뉴" onClick={() => navigate("menu")}>
+        <Icon name="menu" />
+      </button>
+      <strong className="won-service-name">우리 아이 첫 WON</strong>
       <Button variant="text" disabled={ending} onClick={() => void logout()}>
         {ending ? "로그아웃 중…" : "로그아웃"}
       </Button>
@@ -175,7 +178,7 @@ function FamilyServiceEntry({ guardianId, family, onStart, onInvite, onJoined }:
   if (savedPlan && family && !showIntro) return <App serverFamily={family} initialDashboard={savedPlan} />;
   return <main className="app-shell splash-screen family-service-intro">
     <div className="splash-body">
-      <h1 className="splash-title">우리 아이<br /><span>WON해</span></h1>
+      <h1 className="splash-title">우리 아이<br /><span>첫 WON</span></h1>
       <p className="splash-lead">엄마 아빠가 함께 준비하는<br />우리 아이의 내일</p>
       <ReceivedFamilyInvitations family={{ guardianId, familyId: family?.familyId ?? "" }} onJoined={onJoined} />
     </div>
@@ -190,7 +193,7 @@ function FamilyServiceEntry({ guardianId, family, onStart, onInvite, onJoined }:
 
 function AuthPanel({ title, children }: { title: string; children: React.ReactNode }) {
   return <main className="auth-page">
-    <div className="auth-brand"><span className="brand-mark"><Icon name="spark" size={18} /></span>우리 아이 WON해</div>
+    <div className="auth-brand"><span className="brand-mark"><Icon name="spark" size={18} /></span>우리 아이 첫 WON</div>
     <section className="auth-card" aria-labelledby="auth-title">
       <h1 id="auth-title">{title}</h1>
       {children}

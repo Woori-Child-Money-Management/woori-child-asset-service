@@ -203,7 +203,7 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
   async function shareLink() {
     if (!link) return;
     if (navigator.share) {
-      try { await navigator.share({ title: "우리아이 첫WON 가족 초대", url: link }); }
+      try { await navigator.share({ title: "우리 아이 첫 WON 가족 초대", url: link }); }
       catch { /* 공유 창을 닫은 경우 */ }
     } else await copyLink();
   }
@@ -467,12 +467,12 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
   const ownerName = partnerName || "모임장";
   const details: Record<"collection" | "analysis" | "share" | "detail", ConsentDetail> = {
     collection: { title: "내 은행·카드 정보 연결", rows: [
-      ["보내는 곳", institutionNames], ["받는 곳", "우리아이 첫WON"],
+      ["보내는 곳", institutionNames], ["받는 곳", "우리 아이 첫 WON"],
       ["목적", "가구 재무 분석에 필요한 내 금융정보를 불러와요."],
       ["불러오는 정보", "고른 기관의 계좌 거래내역과 카드 청구내역"],
       ["동의하지 않으면", "금융정보를 연결할 수 없어요."]] },
     analysis: { title: "내 금융정보를 가구 재무 분석에 이용", rows: [
-      ["이용하는 곳", "우리아이 첫WON"],
+      ["이용하는 곳", "우리 아이 첫 WON"],
       ["목적", "거래를 소득과 고정지출 등으로 나눠 매달 자녀를 위해 쓸 수 있는 금액을 계산해요."],
       ["이용하는 정보", "연결한 계좌 거래내역과 카드 청구내역"],
       ["동의하지 않으면", "가구 재무 분석을 할 수 없어요."]] },

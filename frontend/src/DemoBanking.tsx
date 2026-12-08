@@ -324,7 +324,7 @@ function useToast() {
   return [toast, notify] as const;
 }
 
-const FAMILY_SERVICE = "우리아이첫WON";
+const FAMILY_SERVICE = "우리 아이 첫 WON";
 
 const MENU_SECTIONS = [
   { key: "transfer", label: "이체/출금", icon: <span className="bank-menu-glyph is-blue">₩</span>,

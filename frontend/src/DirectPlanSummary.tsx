@@ -214,11 +214,11 @@ export default function DirectPlanSummary({
                 <ProductRow
                   color={
                     [
-                      "var(--color-primary)",
-                      "var(--color-primary-mid)",
-                      "var(--color-level-below)",
-                      "var(--color-primary-soft)",
-                      "var(--color-primary-strong)",
+                      "var(--color-chart-1)",
+                      "var(--color-chart-2)",
+                      "var(--color-chart-3)",
+                      "var(--color-chart-4)",
+                      "var(--color-chart-5)",
                     ][i % 5]
                   }
                   name={product?.name ?? line.productId}
