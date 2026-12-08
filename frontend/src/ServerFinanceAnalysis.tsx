@@ -413,14 +413,14 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
               <p className="review-ask-q">빼고 계산할까요?</p>
               <p className="review-ask-sub">{reason ?? "중복이나 정정 거래로 보여서 빼는 것만 할 수 있어요."}</p>
             </> : <>
-              <p className="review-ask-q">{income ? "매달 들어오는 돈으로 계산할까요?" : "매달 나가는 고정지출이 맞나요?"}</p>
-              <p className="review-ask-sub">{income ? "한 번만 들어온 돈이면 빼는 게 정확해요." : "맞으면 모을 수 있는 돈에서 빼고 계산해요."}</p>
+              <p className="review-ask-q">{income ? "매달 들어오는 소득이 맞나요?" : "매달 나가는 고정지출이 맞나요?"}</p>
+              <p className="review-ask-sub">{income ? "맞으면 모을 수 있는 돈에 더해서 계산해요." : "맞으면 모을 수 있는 돈에서 빼고 계산해요."}</p>
             </>}
           {canSelect && <div className="review-ask-actions" role="group" aria-label={`${group.label} 반영 여부`}>
             {!excludeOnly && <button type="button" aria-pressed={selected === "INCLUDE"} disabled={busy}
-              onClick={() => choose("INCLUDE")}>{income ? "계산에 넣기" : "맞아요"}</button>}
+              onClick={() => choose("INCLUDE")}>맞아요</button>}
             <button type="button" aria-pressed={selected === "EXCLUDE"} disabled={busy}
-              onClick={() => choose("EXCLUDE")}>{excludeOnly || income ? "빼기" : "아니에요"}</button>
+              onClick={() => choose("EXCLUDE")}>{excludeOnly ? "빼기" : "아니에요"}</button>
           </div>}
         </article>;
       })}
