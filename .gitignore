@@ -118,3 +118,5 @@ logs/
 *.tmp
 *.swp
 *.swo
+
+.claude/settings.local.json
