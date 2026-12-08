@@ -75,3 +75,23 @@ output "s3_vpc_endpoint_id" {
   description = "S3 Gateway VPC Endpoint ID"
   value       = aws_vpc_endpoint.s3.id
 }
+
+output "rds_endpoint" {
+  description = "RDS MySQL endpoint"
+  value       = aws_db_instance.main.endpoint
+}
+
+output "rds_address" {
+  description = "RDS MySQL hostname"
+  value       = aws_db_instance.main.address
+}
+
+output "rds_port" {
+  description = "RDS MySQL port"
+  value       = aws_db_instance.main.port
+}
+
+output "rds_master_secret_arn" {
+  description = "RDS master credentials secret ARN"
+  value       = aws_db_instance.main.master_user_secret[0].secret_arn
+}
