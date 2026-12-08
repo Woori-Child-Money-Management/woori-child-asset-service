@@ -21,7 +21,10 @@ $motherId = $ids[$seedMother]
 if (!$familyId -or !$motherId) { throw 'The demo seed IDs could not be found.' }
 
 $emailPrefix = 'flow-' + $familyId.Substring(0, 8)
-$sql = $sql.Replace('standard-be2-', "$emailPrefix-")
+$motherEmail = "$emailPrefix-mom@example.test"
+$dadEmail = "$emailPrefix-dad@example.test"
+$sql = $sql.Replace("'mom@example.test'", "'$motherEmail'")
+$sql = $sql.Replace("'dad@example.test'", "'$dadEmail'")
 $previousPassword = $env:MYSQL_PWD
 try {
     $env:MYSQL_PWD = (Get-Content -LiteralPath $Settings -Raw | ConvertFrom-Json).Service
@@ -34,5 +37,5 @@ try {
 
 [pscustomobject]@{
     StartUrl = "http://127.0.0.1:45194/?be2=live&family=$familyId&guardian=$motherId"
-    DadEmail = "$emailPrefix-dad@example.test"
+    DadEmail = $dadEmail
 }

@@ -16,6 +16,9 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "auth.enabled", havingValue = "true")
 @ConditionalOnProperty(name = "demo.password.initialize", havingValue = "true", matchIfMissing = true)
 class DemoAccountPasswordInitializer implements ApplicationRunner {
+    private static final String MOM_ID = "d2be2612-0000-4000-8000-000000000011";
+    private static final String DAD_ID = "d2be2612-0000-4000-8000-000000000012";
+
     private final JdbcClient jdbc;
     private final PasswordEncoder passwords;
     private final String demoPassword;
@@ -32,17 +35,17 @@ class DemoAccountPasswordInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        setPasswordIfMissing("standard-be2-mom@example.test");
-        setPasswordIfMissing("standard-be2-dad@example.test");
+        setPasswordIfMissing(MOM_ID);
+        setPasswordIfMissing(DAD_ID);
     }
 
-    private void setPasswordIfMissing(String email) {
+    private void setPasswordIfMissing(String userId) {
         jdbc.sql("""
                 UPDATE users SET password_hash = :hash
-                WHERE email = :email AND password_hash IS NULL
+                WHERE id = :userId AND password_hash IS NULL
                 """)
                 .param("hash", passwords.encode(demoPassword))
-                .param("email", email)
+                .param("userId", userId)
                 .update();
     }
 }

@@ -19,12 +19,12 @@
 
 ## 2. 시드 계정
 
-[로컬 Flyway 시드](../../../backend/src/main/resources/db/migration-local/V10__seed_be2_institution_demo_family.sql)가 엄마·아빠 시연 계정을 등록한다. `DemoAccountPasswordInitializer`는 로그인 기능이 켜진 `local` 또는 `demo` 프로필에서 `DEMO_ACCOUNT_PASSWORD`를 읽고, 두 계정 중 `password_hash`가 비어 있는 계정에 BCrypt 해시를 저장한다. 비밀번호가 설정된 계정은 기존 해시를 유지한다.
+[로컬 Flyway 시드](../../../backend/src/main/resources/db/migration-local/V10__seed_be2_institution_demo_family.sql)가 엄마·아빠 시연 계정을 등록하고, V12에서 고정 ID를 기준으로 로그인 이메일을 변경한다. `DemoAccountPasswordInitializer`는 로그인 기능이 켜진 `local` 또는 `demo` 프로필에서 `DEMO_ACCOUNT_PASSWORD`를 읽고, 두 계정을 고정 사용자 ID로 찾아, 그중 `password_hash`가 비어 있는 계정에 BCrypt 해시를 저장한다. 비밀번호가 설정된 계정은 기존 해시를 유지한다.
 
 | 시연 계정 | 화면 이름 |
 | --- | --- |
-| `standard-be2-mom@example.test` | 이서윤 |
-| `standard-be2-dad@example.test` | 김도현 |
+| `mom@example.test` | 이서윤 |
+| `dad@example.test` | 김도현 |
 
 가족 역할은 실제 가족 소속에서 결정한다. 계정으로 로그인하면 현재 소속을 조회한다.
 
@@ -64,7 +64,7 @@
 
 ### F01 POST /auth/login (공개 + CSRF)
 
-요청 `{ "email": "standard-be2-mom@example.test", "password": "…" }`.
+요청 `{ "email": "mom@example.test", "password": "…" }`.
 
 ```json
 {"data":{"accessToken":"…","tokenType":"Bearer","expiresAt":"2026-12-03T06:15:00Z","guardianId":"uuid"}}
