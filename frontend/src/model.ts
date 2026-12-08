@@ -3,9 +3,12 @@ import type { PairAnswer } from "./investment-policy";
 import type { ChangeRecord, ReplanDraft, SurplusEvent } from "./replan";
 
 export type Screen =
+  | "won-service"
+  | "capsule"
   | "surplus-proposal"
   | "replan-compare"
   | "replan-products"
+  | "replan-adjust"
   | "replan-complete"
   | "splash"
   | "home"
@@ -149,7 +152,10 @@ export const products: Product[] = [
     assumption: "순수 보장성 · 만기환급금 0원 · 보험료는 목표자산에 포함하지 않음",
   },
 ];
+export type WonService = "account" | "teenteen" | "invest";
+
 export type State = {
+  wonService?: WonService;
   surplusEvent?: SurplusEvent;
   replanDraft?: ReplanDraft;
   seenSurplusEvents?: string[];
@@ -268,6 +274,9 @@ export const CAPACITY = 120000;
 export const categories: Category[] = ["예금", "적금", "펀드", "보험"];
 export const money = (n: number) =>
   `${new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 }).format(n / 10000)}만 원`;
+/** 12500 → "1.25만" (단위 "원" 없이) */
+export const man = (n: number) =>
+  `${new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 }).format(n / 10000)}만`;
 export const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 export const duration = (months: number) =>
   `${Math.floor(months / 12) ? `${Math.floor(months / 12)}년` : ""}${months % 12 ? ` ${months % 12}개월` : ""}`.trim();

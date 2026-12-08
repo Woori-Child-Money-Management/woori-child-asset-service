@@ -19,6 +19,7 @@ public final class ReviewPartners {
 
         void requireChild(UUID user, UUID family, UUID child, boolean manage);
 
+        void requirePlanOwner(UUID user, UUID family);
         void requireGoal(UUID user, UUID goal);
 
         void requireScope(UUID user, UUID family, String scopeKey);
@@ -46,9 +47,13 @@ public final class ReviewPartners {
             long minimumKrw,
             long stepKrw,
             boolean availableAtGoal,
-            String condition) {}
+            String condition,
+            String assetClass) {}
 
-    public record Conditions(List<Item> items, int remainingPayments) {}
+    public record InitialProfile(
+            String investorType, String preferenceType, Map<String, Integer> targetWeightsPercent) {}
+
+    public record Conditions(List<Item> items, int remainingPayments, InitialProfile initialProfile) {}
 
     public record Projection(long monthlyKrw, long expectedKrw, long shortfallKrw) {}
 

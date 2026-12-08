@@ -11,7 +11,8 @@ const validBirth = (birth: string) => {
 };
 
 /** Registration step 3 · 자녀 등록 — name and birthday for every child. */
-export default function ChildInformation({ s, update, go, footer, notify, fail }: FlowProps) {
+export default function ChildInformation({ s, update, go, footer, notify, fail, onContinue }:
+  FlowProps & { onContinue?: (children: Child[]) => void }) {
   const children: Child[] = s.children.length
     ? s.children
     : [{ id: "child-1", name: s.child.name, birth: s.child.birth }];
@@ -96,12 +97,12 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
       <div className="child-privacy preview-hidden">
         <Icon name="shield" size={18} />
         <p>
-          이 브라우저에만 저장해요.
+          {onContinue ? "자녀별 목표를 확정할 때 해당 자녀의 정보도 저장해요." : "이 브라우저에만 저장해요."}
           <br />
           주민등록번호나 인증서 정보는 필요하지 않아요.
         </p>
       </div>
-      {footer(s.registrationCompleted ? "저장하고 홈으로" : "등록 마치기", () => {
+      {footer(onContinue ? "다음 · 목표 설정" : s.registrationCompleted ? "저장하고 홈으로" : "등록 마치기", () => {
         if (children.some((c) => !c.name.trim() || !validBirth(c.birth))) {
           fail(
             single
@@ -111,6 +112,10 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
           return;
         }
         const saved = children.map((c) => ({ ...c, name: c.name.trim() }));
+        if (onContinue) {
+          onContinue(saved);
+          return;
+        }
         update({
           children: saved,
           childCount: saved.length,
@@ -125,4 +130,69 @@ export default function ChildInformation({ s, update, go, footer, notify, fail }
       })}
     </>
   );
+}
+
+const birthDigits = (birth: string) => birth.replace(/\D/g, "").slice(0, 8);
+const birthText = (birth: string) => {
+  const digits = birthDigits(birth);
+  return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6, 8)].filter(Boolean).join(".");
+};
+const isoBirth = (birth: string) => /^\d{4}-\d{2}-\d{2}$/.test(birth) && validBirth(birth);
+
+/** 서버 연동 자녀 등록 (캔버스 S09+S10): 자녀 수를 고르면 아래에 아이 수만큼 이름·생년월일 줄이 나와요. */
+export function ServerChildRegistration({ s, update, footer, fail, onContinue }:
+  FlowProps & { onContinue: (children: Child[]) => void }) {
+  // 자녀 정보 줄이 아직 없으면 처음엔 아무것도 고르지 않은 상태로 보여줘요.
+  const count = s.children.length >= s.childCount ? s.childCount : 0;
+  const children = s.children.slice(0, count);
+  const setCount = (n: number) => {
+    if (n !== 1) return;
+    const next = 1;
+    update({
+      childCount: next,
+      children: Array.from({ length: next },
+        (_, i) => s.children[i] ?? { id: `child-${Date.now()}-${i}`, name: "", birth: "" }),
+    }, true);
+  };
+  const setChild = (index: number, patch: Partial<Child>) =>
+    update({ children: s.children.map((c, i) => (i === index ? { ...c, ...patch } : c)),
+      child: { ...s.child, saved: false } }, true);
+  const complete = count === 1 && children.length === count
+    && children.every((c) => c.name.trim() && isoBirth(c.birth));
+  return <>
+    <h1 className="signup-title">자녀가<br /><span>몇 명이세요?</span></h1>
+    <p className="signup-lead">현재 시연에서는 자녀 1명만 등록할 수 있어요.</p>
+    <div className="child-count-pills" role="radiogroup" aria-label="자녀 수">
+      {[1, 2, 3, 4].map((n) => {
+        const selected = n === 1 && count === 1;
+        return <button key={n} type="button" role="radio" aria-checked={selected}
+          disabled={n !== 1} className={selected ? "active" : ""} onClick={() => setCount(n)}>
+          {n === 4 ? "4명 이상" : `${n}명`}
+        </button>;
+      })}
+    </div>
+    {count > 0 && <section className="child-rows" aria-label="아이 정보">
+      <strong>{count === 1 ? "아이에 대해 알려주세요" : "아이들에 대해 알려주세요"}</strong>
+      {children.map((c, i) => <div className="child-row" key={c.id}>
+        <span>{birthOrder(i)} 아이</span>
+        <div>
+          <input aria-label={`${birthOrder(i)} 아이 이름 또는 별명`} placeholder="이름 또는 별명" maxLength={20}
+            value={c.name} onChange={(event) => setChild(i, { name: event.target.value })} />
+          <input aria-label={`${birthOrder(i)} 아이 생년월일 8자리`} placeholder="생년월일 8자리" inputMode="numeric"
+            value={birthText(c.birth)} onChange={(event) => {
+              const digits = birthDigits(event.target.value);
+              setChild(i, { birth: digits.length === 8
+                ? `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}` : digits });
+            }} />
+        </div>
+      </div>)}
+    </section>}
+    {footer("다음 · 목표 설정", () => {
+      if (!complete) {
+        fail(count > 1 ? "모든 아이의 이름과 올바른 생년월일을 입력해 주세요." : "이름과 올바른 생년월일을 입력해 주세요.");
+        return;
+      }
+      onContinue(children.map((c) => ({ ...c, name: c.name.trim() })));
+    }, !complete)}
+  </>;
 }

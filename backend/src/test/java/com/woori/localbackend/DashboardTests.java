@@ -231,6 +231,6 @@ class DashboardTests {
         var start = LocalDate.now(CLOCK);
         goals.inFamily(FAMILY, state -> state.saveInitial(new InitialSave(UUID.randomUUID(), 1, ANALYSIS, registered,
                 GOAL, new Target(20_000_000L, 120, 1_000_000L, "교육비"), start, start.plusMonths(120), ACTOR, ACTOR,
-                CLOCK.instant(), new Simulation(UUID.randomUUID(), 1, 0))));
+                CLOCK.instant(), new Simulation(UUID.randomUUID(), 1, 0), UUID.randomUUID(), null)));
     }
 }

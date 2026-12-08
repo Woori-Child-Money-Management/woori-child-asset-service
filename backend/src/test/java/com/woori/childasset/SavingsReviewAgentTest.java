@@ -33,10 +33,11 @@ class SavingsReviewAgentTest {
                 .thenReturn(
                         new Conditions(
                                 List.of(
-                                        new Item("S1", 300000, 250000, 50000, false, "목표일 이후 만기"),
+                                        new Item("S1", 300000, 250000, 50000, false, "목표일 이후 만기", "SAVINGS"),
                                         new Item(
-                                                "F1", 200000, 100000, 50000, true, "목표일 전에 환매 가능")),
-                                2));
+                                                "F1", 200000, 100000, 50000, true, "목표일 전에 환매 가능", "BOND_FUND")),
+                                2, new InitialProfile("BALANCED_RISK", "BALANCED",
+                                        Map.of("SAVINGS", 75, "BOND_FUND", 25))));
         when(partner.compare(eq(plan), anyMap()))
                 .thenAnswer(
                         inv -> {
@@ -69,7 +70,8 @@ class SavingsReviewAgentTest {
     void bothToolsUseTheExactRequestedWonAmount() {
         var requestedPlan = plan.withBudget(449999);
         when(partner.conditions(requestedPlan)).thenReturn(new Conditions(
-                List.of(new Item("F1", 500000, 0, 1, true, "원 단위 납입")), 2));
+                List.of(new Item("F1", 500000, 0, 1, true, "원 단위 납입", "BOND_FUND")),
+                2, new InitialProfile("BALANCED_RISK", "BALANCED", Map.of("BOND_FUND", 100))));
         var amounts = Map.of("F1", 449999L);
         var result = new Compared(UUID.randomUUID(), Map.of("F1", 500000L), amounts,
                 new Projection(500000, 3100000, 0), new Projection(449999, 3000000, 0), 0);
@@ -77,6 +79,57 @@ class SavingsReviewAgentTest {
         var tools = new SavingsReviewAgent.SavingsReviewTools(review, requestedPlan, partner);
         assertThat(tools.lookupCurrent()).containsEntry("budgetKrw", 449999L);
         assertThat(tools.compareSavingsOptions(review, amounts, "희망 총액과 일치")).contains(result);
+    }
+
+    @Test
+    void firstToolComparisonPreservesInsuranceAndUsesClosestFeasibleMix() {
+        var requestedPlan = plan.withBudget(300000);
+        var current = Map.of("insurance", 50000L, "savings", 280000L, "fund", 170000L);
+        when(partner.conditions(requestedPlan)).thenReturn(new Conditions(List.of(
+                new Item("insurance", 50000, 0, 1000, true, "보험", "INSURANCE"),
+                new Item("savings", 280000, 169000, 2000, true, "적금", "SAVINGS"),
+                new Item("fund", 170000, 10000, 1000, true, "펀드", "BOND_FUND")),
+                2, new InitialProfile("BALANCED_RISK", "BALANCED",
+                        Map.of("SAVINGS", 54, "BOND_FUND", 36, "INSURANCE", 10))));
+        var requested = Map.of("savings", 170000L, "fund", 80000L);
+        var after = Map.of("insurance", 50000L, "savings", 170000L, "fund", 80000L);
+        var result = new Compared(UUID.randomUUID(), current, after,
+                new Projection(500000, 3000000, 0), new Projection(300000, 2800000, 200000), 0);
+        when(partner.compare(requestedPlan, requested)).thenReturn(Optional.of(result));
+
+        var tools = new SavingsReviewAgent.SavingsReviewTools(review, requestedPlan, partner);
+        tools.lookupCurrent();
+        assertThat(tools.previewCurrent(2, "다른 후보")).isEqualTo(result);
+        verify(partner, times(1)).compare(requestedPlan, requested);
+    }
+
+    @Test
+    void serverUsesNextClosestPlanWhenPartnerRejectsFirst() {
+        givenBalance(2720000);
+        when(partner.compare(plan, Map.of("F1", 100000L))).thenReturn(Optional.empty());
+        var tools = new SavingsReviewAgent.SavingsReviewTools(review, plan, partner);
+        tools.lookupCurrent();
+
+        assertThat(tools.previewCurrent(1, "최초 비율 비교")).isInstanceOfSatisfying(
+                Compared.class, option -> assertThat(option.after())
+                        .containsEntry("S1", 250000L).containsEntry("F1", 150000L));
+        var order = inOrder(partner);
+        order.verify(partner).compare(plan, Map.of("F1", 100000L));
+        order.verify(partner).compare(plan, Map.of("S1", 250000L, "F1", 150000L));
+    }
+
+    @Test
+    void returnsNoOptionWhenExactBudgetCannotMatchProductSteps() {
+        var requested = plan.withBudget(18);
+        when(partner.conditions(requested)).thenReturn(new Conditions(List.of(
+                new Item("savings", 10, 6, 4, true, "적금", "SAVINGS"),
+                new Item("fund", 10, 4, 6, true, "펀드", "BOND_FUND")),
+                2, new InitialProfile("BALANCED_RISK", "BALANCED",
+                        Map.of("SAVINGS", 50, "BOND_FUND", 50))));
+        var tools = new SavingsReviewAgent.SavingsReviewTools(review, requested, partner);
+        tools.lookupCurrent();
+        assertThat(tools.previewCurrent(1, "최초 비율 비교")).isEqualTo(Map.of("valid", false));
+        verify(partner, never()).compare(any(), anyMap());
     }
 
     @ParameterizedTest

@@ -61,6 +61,16 @@ class FamilyService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    FamilyDetail updateRelationship(UUID actorId, UUID familyId, GuardianRelationship relationship) {
+        if (!families.lockFamily(familyId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        FamilyMembership membership = access.requireActiveMember(actorId, familyId);
+        families.updateRelationship(familyId, actorId, relationship);
+        return detail(familyId, membership.role(), clock.instant());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     void leave(UUID actorId, UUID familyId) {
         if (!families.lockFamily(familyId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
@@ -83,7 +93,7 @@ class FamilyService {
 
     private FamilyDetail detail(UUID familyId, FamilyRole myRole, Instant now) {
         List<Member> members = families.activeMembers(familyId).stream()
-                .map(m -> new Member(m.userId(), m.displayName(), m.role(), m.status()))
+                .map(m -> new Member(m.userId(), m.displayName(), m.role(), m.status(), m.relationship()))
                 .toList();
         PendingInvitation pending = myRole != FamilyRole.OWNER ? null
                 : families.latestPendingInvitation(familyId)

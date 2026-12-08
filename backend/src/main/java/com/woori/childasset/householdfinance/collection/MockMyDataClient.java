@@ -5,17 +5,26 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriBuilder;
 
+import com.woori.childasset.global.error.BusinessException;
+import com.woori.childasset.global.error.ErrorCode;
 import com.woori.childasset.householdfinance.collection.CollectionAccess.Grant;
 import com.woori.childasset.householdfinance.collection.MockMyDataApi.*;
 
+@Component
 public final class MockMyDataClient {
+    private static final Pattern TRAILING_DIGITS = Pattern.compile("[0-9]{4}$");
     private final RestClient http;
     private final int pageSize;
 
@@ -23,7 +32,8 @@ public final class MockMyDataClient {
         this(http, 50);
     }
 
-    public MockMyDataClient(URI baseUrl) {
+    @Autowired
+    public MockMyDataClient(@Value("${mock.mydata.base-url:http://127.0.0.1:8081}") URI baseUrl) {
         this(RestClient.builder().baseUrl(baseUrl.toString()).requestFactory(requestFactory()).build());
     }
 
@@ -37,6 +47,33 @@ public final class MockMyDataClient {
     MockMyDataClient(RestClient http, int pageSize) {
         this.http = http;
         this.pageSize = pageSize;
+    }
+
+    public List<String> listMaskedAssetNumbers(Grant grant) {
+        if (grant.allowedKeys().isEmpty()) {
+            return List.of();
+        }
+        var evaluator = new CollectionQualityEvaluator();
+        try {
+            return switch (grant.sector()) {
+                case BANK -> evaluator.read(cursor -> accounts(grant, cursor), BankAccount::accountKey,
+                                row -> grant.allowedKeys().contains(row.accountKey()), List.of())
+                        .rows().stream().map(account -> maskNumber(account.accountNumber())).toList();
+                case CARD -> evaluator.read(cursor -> cards(grant, cursor), Card::cardKey,
+                                row -> grant.allowedKeys().contains(row.cardKey()), List.of())
+                        .rows().stream().map(card -> maskNumber(card.cardNumber())).toList();
+            };
+        } catch (CollectionQualityEvaluator.CollectionFailure failure) {
+            throw new BusinessException(ErrorCode.UPSTREAM_UNAVAILABLE);
+        }
+    }
+
+    private static String maskNumber(String number) {
+        if (number == null) {
+            return "번호 미제공";
+        }
+        var suffix = TRAILING_DIGITS.matcher(number.strip());
+        return suffix.find() ? "•••• " + suffix.group() : "번호 미제공";
     }
 
     Page<BankAccount> accounts(Grant grant, String cursor) {

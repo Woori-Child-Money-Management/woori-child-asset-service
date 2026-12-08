@@ -46,7 +46,6 @@ export default function PlanFlow({ s, update, go, footer, fail, notify, save, sa
     return (
       <PlanDashboard
         s={s}
-        update={update}
         go={go}
         footer={footer}
         portfolio={p}

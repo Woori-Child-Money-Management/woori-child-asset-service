@@ -7,8 +7,8 @@ WHERE TABLE_SCHEMA = DATABASE()
 SELECT 'foreign_keys', COUNT(*)
 FROM information_schema.REFERENTIAL_CONSTRAINTS
 WHERE CONSTRAINT_SCHEMA = DATABASE();
-SELECT 'successful_initial_migrations', COUNT(*)
-FROM flyway_schema_history WHERE version IN ('1','2') AND success = 1;
+SELECT 'successful_migrations_v1_to_v5', COUNT(*)
+FROM flyway_schema_history WHERE version IN ('1','2','3','4','5') AND success = 1;
 SELECT 'failed_migrations', COUNT(*) FROM flyway_schema_history WHERE success = 0;
 SELECT 'mock_subjects', COUNT(*) FROM mock_subjects;
 SELECT 'mock_institutions', COUNT(*) FROM mock_institutions;

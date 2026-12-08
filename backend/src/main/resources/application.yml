@@ -1,6 +1,14 @@
 spring:
   application:
     name: child-asset-service
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
+      chat:
+        options:
+          model: ${OLLAMA_MODEL:qwen3.5:9b-q4_K_M}
+          num-ctx: ${OLLAMA_NUM_CTX:8192}
+          think-option: FALSE
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:woori_child_asset}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
     username: ${DB_USERNAME:woori}
@@ -19,7 +27,19 @@ spring:
     locations: classpath:db/migration
 
 server:
+  address: ${SERVER_ADDRESS:0.0.0.0}
   port: ${SERVER_PORT:8080}
+
+household-finance:
+  analysis:
+    enabled: ${BE2_ANALYSIS_ENABLED:false}
+    jdbc-enabled: ${BE2_ANALYSIS_ENABLED:false}
+  children:
+    jdbc-enabled: ${BE2_ANALYSIS_ENABLED:false}
+  goal:
+    jdbc-enabled: ${BE2_GOAL_ENABLED:false}
+  dashboard:
+    jdbc-enabled: ${BE2_DASHBOARD_ENABLED:false}
 be1:
   consent:
     policy-versions:
@@ -27,3 +47,19 @@ be1:
       ANALYSIS: analysis-2026.12
       FAMILY_SHARE: share-2026.12
     collection-validity: 365d
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  flyway:
+    locations: classpath:db/migration,classpath:db/migration-local
+
+mock:
+  analysis:
+    follow-up-instant: "2027-03-04T01:00:00Z"
+
+be4:
+  month:
+    demo-as-of: "2027-03-04T01:00:00Z"

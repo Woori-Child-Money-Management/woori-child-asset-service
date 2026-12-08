@@ -62,7 +62,7 @@ class TransactionReviewTests {
     void usesBilledAmountAndExcludesMatchedBankCardPayment() {
         var payment = bank("A", "a", "bank", JAN.atDay(22), "OUT", 100L, "카드대금", "statement", null, null);
         var card = new CardSource(new Grant("A", "card", Sector.CARD, Set.of("card")), new Card("card"),
-                new CardStatement("statement", JAN, 100L, "a"), List.of(
+                new CardStatement("statement", JAN, 100L, "a", null), List.of(
                 new CardItem("installment", "approval", null, "가맹점", JAN.minusMonths(1).atDay(22), "KRW",
                         300L, 100L, 1, 3, null, null)));
 
@@ -75,6 +75,34 @@ class TransactionReviewTests {
     }
 
     @Test
+    void usesActualPaymentDateAndKeepsAmbiguousPaymentMatchesUnderReview() {
+        var actualDate = JAN.atDay(22);
+        var payment = bank("A", "a", "correct", actualDate, "OUT", 100L, "카드대금", null, null, null);
+        var otherDate = bank("A", "a", "different", actualDate.plusDays(1), "OUT", 100L, "카드대금", null, null, null);
+        var secondPayment = bank("A", "a", "same", actualDate, "OUT", 100L, "카드결제대금", null, null, null);
+        var grant = new Grant("A", "card", Sector.CARD, Set.of("card"));
+        var detail = new CardItem("installment", null, null, "가맹점", actualDate, "KRW",
+                300L, 100L, 1, 3, null, null);
+        var dated = new CardSource(grant, new Card("card"), new CardStatement("statement", JAN, 100L, "a", actualDate),
+                List.of(detail));
+        var undated = new CardSource(grant, new Card("card"), new CardStatement("legacy", JAN, 100L, "a", null),
+                List.of(detail));
+
+        assertThat(review(List.of(payment, otherDate), List.of(dated), Set.of("A")).groups())
+                .extracting(ReviewGroup::reasonCodes)
+                .containsExactlyInAnyOrder(List.of("CARD_DUPLICATE"), List.of("CARD_PAYMENT_WITHOUT_STATEMENT"),
+                        List.of("CARD_INSTALLMENT"));
+        assertThat(review(List.of(payment, secondPayment), List.of(dated), Set.of("A")).groups())
+                .anySatisfy(group -> {
+                    assertThat(group.reasonCodes()).containsExactly("CARD_DUPLICATE_SUSPECTED");
+                    assertThat(group.decisionMode()).isEqualTo(DecisionMode.EXCLUDE_ONLY);
+                });
+        assertThat(review(List.of(payment), List.of(undated), Set.of("A")).groups())
+                .extracting(ReviewGroup::reasonCodes)
+                .containsExactlyInAnyOrder(List.of("CARD_DUPLICATE_SUSPECTED"), List.of("CARD_INSTALLMENT"));
+    }
+
+    @Test
     void holdsMultipleAdjustmentsForOneOriginalForReview() {
         var original = new CardItem("original", null, null, "가맹점", JAN.atDay(3), "KRW",
                 300L, 100L, 1, 3, null, null);
@@ -83,7 +111,7 @@ class TransactionReviewTests {
         var secondAdjustment = new CardItem("adjusted-2", null, "original", "가맹점", JAN.atDay(5), "KRW",
                 300L, 60L, 1, 3, "PARTIAL_CANCEL", true);
         var card = new CardSource(new Grant("A", "card", Sector.CARD, Set.of("card")), new Card("card"),
-                new CardStatement("statement", JAN, null, null), List.of(original, firstAdjustment, secondAdjustment));
+                new CardStatement("statement", JAN, null, null, null), List.of(original, firstAdjustment, secondAdjustment));
 
         assertThat(review(List.of(), List.of(card), Set.of("A")).groups()).singleElement().satisfies(group -> {
             assertThat(group.classification()).isEqualTo(Classification.REVIEW_REQUIRED);

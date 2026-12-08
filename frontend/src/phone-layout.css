@@ -13,6 +13,7 @@
 }
 
 .phone-stage {
+  visibility: visible;
   --phone-scale: min(
     1,
     calc((100dvw - var(--phone-stage-gap) * 2) / var(--phone-outer-width)),
@@ -105,6 +106,33 @@
   min-height: 0;
   min-width: 0;
 }
+:root .phone-display .auth-session {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+:root .phone-display .auth-session > :is(.auth-account-bar, .auth-account-error) {
+  flex: none;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+:root .phone-display .auth-session > :is(.app-shell, .auth-page) {
+  flex: 1 1 0;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+}
+:root .phone-display .auth-session > .auth-page {
+  overflow-y: auto;
+}
 :root .phone-display .app-shell {
   --app-width: var(--phone-width);
   --bottom-inset: var(--space-medium);
@@ -133,6 +161,25 @@
 }
 .phone-display .main::-webkit-scrollbar {
   display: none;
+}
+:root .phone-display .app-shell > .main.screen-home {
+  padding-bottom: 0;
+}
+:root .phone-display .app-screen-home > .header {
+  height: var(--phone-header-height);
+  min-height: var(--phone-header-height);
+  overflow: hidden;
+  transition: margin-top 200ms ease, opacity 200ms ease;
+}
+:root .phone-display .app-screen-home > .header.home-header-hidden {
+  margin-top: calc(-1 * var(--phone-header-height));
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .phone-display .app-screen-home > .header {
+    transition: none;
+  }
 }
 .phone-display > #app-actions {
   flex: none;
@@ -167,6 +214,22 @@
 }
 .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result))
   :is(.phone-status, .phone-home) {
+  background: var(--color-sky);
+}
+/* Match the backing layers too: the entering page is translucent and moves up. */
+:root .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow),
+:root .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow)
+  :is(#root, #app-actions, .auth-session, .app-shell, .auth-account-bar, .phone-status, .phone-home) {
+  background: var(--color-sky);
+}
+:root .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow)
+  #app-actions > .bottom-bar {
+  background: var(--color-sky);
+  border: 0;
+  border-radius: 0;
+}
+:root .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow)
+  #app-actions .signup-footer {
   background: var(--color-sky);
 }
 :root .phone-display .app-shell.splash-screen {

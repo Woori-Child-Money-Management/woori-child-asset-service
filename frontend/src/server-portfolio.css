@@ -1,0 +1,112 @@
+/* Server-backed content using develop's recommendation and product-editor presentation. */
+.server-portfolio .recommend-portfolio > .button {
+  width: 100%;
+  margin-top: var(--space-medium);
+}
+.server-portfolio .server-portfolio-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  margin-block: var(--space-medium);
+}
+.server-portfolio .server-selected-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-small);
+  color: var(--color-primary);
+  font-size: var(--text-description);
+}
+.server-portfolio .direct-chart-row .donut-chart strong {
+  font-size: var(--text-page);
+}
+.server-portfolio .direct-editable-product {
+  background: var(--color-surface);
+}
+.server-portfolio > .flow-note {
+  margin-block: var(--space-medium);
+}
+
+/* Keep server data in the same presentation primitives as develop. */
+.server-role-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-small) var(--space-medium);
+  border-radius: var(--radius-button);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-weight: 700;
+}
+.server-review-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  min-height: 44px;
+  cursor: pointer;
+}
+.server-review-group[open] > :not(summary) {
+  margin-top: var(--space-medium);
+}
+.server-review-confirm,
+.server-catalog .direct-editable-product {
+  margin-block: var(--space-medium);
+}
+.server-catalog .direct-editable-product > .button {
+  width: 100%;
+  margin-top: var(--space-medium);
+}
+.server-complete .complete-sheet {
+  margin-bottom: var(--space-medium);
+}
+.app-shell:has(.server-complete) > .stepper {
+  display: none;
+}
+.app-shell:has(.server-complete) > .header,
+.app-shell:has(.server-complete) > .main {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+.server-review-group > ul,
+.dash-legend li > span {
+  overflow-wrap: anywhere;
+}
+.server-review-section { margin-block: var(--space-medium); }
+.server-review-section h3 { margin-block: var(--space-medium) 0; }
+.server-review-decided > summary { cursor: pointer; }
+.server-review-actions {
+  display: flex;
+  gap: var(--space-medium);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.server-review-actions button {
+  flex: 1;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.server-review-actions button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-weight: 700;
+}
+.analysis-breakdown h2,
+.analysis-breakdown li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-small);
+}
+.analysis-breakdown h2 { font-size: var(--text-body); margin: 0; }
+.analysis-breakdown h2 span { color: var(--color-primary); }
+.analysis-breakdown ul { list-style: none; padding: 0; margin-bottom: 0; }
+.analysis-breakdown li { padding-block: 10px; border-top: 1px solid var(--color-border); }
+.analysis-breakdown li > strong { text-align: right; }
+.analysis-breakdown li small { display: block; font-weight: 400; }

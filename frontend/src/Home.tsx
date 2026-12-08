@@ -12,7 +12,7 @@ import {
   Pill,
   RatioBar,
   Tabs,
-  TimelineBars,
+  WalkingTrack,
 } from "./components";
 import {
   birthOrder,
@@ -142,8 +142,9 @@ export default function Home({ s, update, go, footer }: FlowProps) {
                 </span>
               </h1>
             </div>
-            <TimelineBars
+            <WalkingTrack
               ratio={plan.goal.amount > 0 ? plan.goal.current / plan.goal.amount : 0}
+              label={`목표의 ${(plan.goal.amount > 0 ? (plan.goal.current / plan.goal.amount) * 100 : 0).toFixed(1)}% 준비`}
               start={`${new Date(plan.savedAt).getFullYear()} · 시작`}
               end={plan.goal.name}
             />
@@ -662,7 +663,7 @@ function HomePlanCard({ plan, onView }: { plan: SavedPlan; onView: () => void })
   );
 }
 
-function HomeNews({
+export function HomeNews({
   items,
 }: {
   items: { key: string; icon: string; title: string; meta: string }[];

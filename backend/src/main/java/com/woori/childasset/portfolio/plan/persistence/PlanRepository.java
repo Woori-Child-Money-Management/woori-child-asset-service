@@ -227,7 +227,7 @@ public class PlanRepository {
                              Long expectedAmountKrw, long registeredAssetsKrw, long securedMaturityAmountKrw,
                              String forecastBasis, SimulationInput input, SimulationAllocation allocation, ScenarioAmounts scenarios) {}
     public record SimulationInput(Target target, PolicyVersion policy, RequestMode request, UUID draftKey, UUID analysisId,
-                                  LocalDate businessDate) {}
+                                  LocalDate businessDate, Integer draftVersion) {}
     public record RequestMode(String mode, UUID runId, UUID sourceCandidateId, long monthlyBudgetKrw,
                               Long clientRevision, List<Item> items) {}
     public record SimulationAllocation(Map<String, Long> allocation, Map<UUID, SimulationItem> items) {}

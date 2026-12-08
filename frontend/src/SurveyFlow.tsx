@@ -1,4 +1,4 @@
-import { AnswerCard, BigNumber, Button, Card, Icon, LevelGrid, Notice, Pill, StepDots } from "./components";
+import { AnswerCard, Notice, SignupProgress, StepDots } from "./components";
 import { memberLabel, type State } from "./model";
 import type { FlowProps } from "./Registration";
 import {
@@ -45,7 +45,18 @@ function QuestionTitle({ text }: { text: string }) {
   );
 }
 
-export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
+/** 계획 만들기 3단계 중 2단계 진행 막대 */
+function PlanProgress() {
+  return (
+    <div className="survey-plan-progress">
+      <SignupProgress step={2} total={3} label="선호도 확인" name="계획 만들기" />
+    </div>
+  );
+}
+
+export default function SurveyFlow({ s, update, go, footer, fail, onResultContinue, savingResult, respondent }: FlowProps & {
+  onResultContinue?: () => void; savingResult?: boolean; respondent?: string;
+}) {
   const survey = s.survey;
   const setSurvey = (patch: Partial<State["survey"]>) =>
     update({ survey: { ...survey, ...patch } }, true);
@@ -53,12 +64,17 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
   if (s.screen === "survey-intro")
     return (
       <>
+        <PlanProgress />
         <div className="survey-head">
-          <Pill tone="white">추천 전 · 가족당 한 번</Pill>
-          <QuestionTitle text={"추천 전에\n우리 가족의\n선호도를 알아볼게요"} />
+          <h1 className="survey-title survey-intro-title">
+            우리 가족 <span className="is-accent">투자 성향</span>을
+            <br />
+            알아볼게요
+          </h1>
           <p className="survey-lead">
-            투자유형과 상품을 고르는 기준을 확인해요. 다음 자녀 계획에도
-            그대로 써요.
+            {riskQuestions.length + pairQuestions.length}문항이면 끝나요.
+            <br />
+            한 번만 하면 다음 아이 계획에도 그대로 써요.
           </p>
         </div>
         <div className="survey-steps">
@@ -68,23 +84,20 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
               <strong>
                 투자유형 <small>{riskQuestions.length}문항</small>
               </strong>
-              <p>손실을 감수할 마음, 가계 여력, 소득 안정성, 투자 경험, 금융 이해도</p>
+              <p>손실을 견딜 수 있는 정도와 가계 여유를 물어봐요.</p>
             </div>
           </section>
-          <section className="survey-step is-second">
+          <section className="survey-step">
             <span className="survey-step-no">2부</span>
             <div>
               <strong>
-                상품 선택 기준 <small>{pairQuestions.length}문항</small>
+                상품 고르는 기준 <small>{pairQuestions.length}문항</small>
               </strong>
-              <p>안정성·납입 유연성·수익성·유동성을 두 개씩 비교해요</p>
+              <p>안정성·유연성·수익성·유동성 중 무엇이 중요한지 둘씩 비교해요.</p>
             </div>
           </section>
         </div>
-        <p className="survey-note is-left preview-hidden">
-          서비스 안에서 추천에 쓰는 진단이에요. 은행의 공식 투자성향 평가를 대신하지 않아요.
-        </p>
-        {footer(survey.completed ? "다시 진단하기" : "진단 시작하기", () => {
+        {footer(survey.completed ? "다시 진단하기" : "시작하기", () => {
           update({ survey: emptySurvey(s) }, true);
           go("survey");
         })}
@@ -126,7 +139,7 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
             const q = riskQuestions[i];
             return (
               <>
-                <div className="survey-head is-center">
+                <div className="survey-head is-left">
                   <span className="survey-eyebrow">1부 · {q.item}</span>
                   <QuestionTitle text={q.question} />
                   <p className="survey-lead">{q.guidance ?? "정답은 없어요."}</p>
@@ -157,7 +170,7 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
               setSurvey({ pairs: survey.pairs.map((v, j) => (j === p ? answer : v)) });
             return (
               <>
-                <div className="survey-head is-center">
+                <div className="survey-head is-left">
                   <span className="survey-eyebrow">2부 · 상품 선택 기준</span>
                   <QuestionTitle text={q.question} />
                   <p className="survey-lead">{q.context}</p>
@@ -215,81 +228,83 @@ export default function SurveyFlow({ s, update, go, footer, fail }: FlowProps) {
     );
   const { type, preference } = result;
   const policy = policies[preference.code];
+  const typeName = investmentTypes[type.rank].name;
+  const shares = assetClasses
+    .map((name, n) => ({ name, n, value: allocationTable[type.rank][preference.code][n] }))
+    .filter((share) => share.value > 0);
+  const who = respondent ?? (survey.by ? memberLabel(s, survey.by) : "");
   return (
     <>
-      <div className="survey-head">
-        <Pill tone="outline">
-          {survey.by ? `${memberLabel(s, survey.by)} 응답 기준` : "가족 공통 결과"}
-        </Pill>
-        <h1 className="survey-type-title">
-          {investmentTypes[type.rank].name.slice(0, 2)}
+      <PlanProgress />
+      <div className="survey-head survey-result-head">
+        <span className="survey-basis">
+          {who ? `${who} 응답 기준 · 가족 공통으로 써요` : "가족 공통으로 써요"}
+        </span>
+        <h1 className="survey-title">
+          우리 가족은
           <br />
-          <span className="is-accent">{investmentTypes[type.rank].name.slice(2)}</span>
+          <span className="is-accent">{typeName}</span>이에요
         </h1>
-        <p className="survey-lead is-strong">{investmentTypes[type.rank].description}</p>
+        <p className="survey-lead">{investmentTypes[type.rank].description}</p>
       </div>
-      <LevelGrid
-        labels={investmentTypes.map((t) => t.name.replace(/투자형$|형$/, ""))}
-        level={type.rank}
-      />
+      <div className="survey-level" role="img" aria-label={`5단계 중 ${type.rank + 1}단계 · ${typeName}`}>
+        <div className="survey-level-bars">
+          {investmentTypes.map((t, n) => (
+            <span key={t.name} className={n === type.rank ? "is-current" : n < type.rank ? "is-below" : ""} />
+          ))}
+        </div>
+        <div className="survey-level-labels">
+          {investmentTypes.map((t, n) => (
+            <span key={t.name} className={n === type.rank ? "is-current" : ""}>
+              {t.name.replace(/투자형$|형$/, "")}
+            </span>
+          ))}
+        </div>
+      </div>
       {type.limitedBy.length > 0 && (
         <Notice warning>
           점수로는 {investmentTypes[type.baseRank].name}이지만,{" "}
           {type.limitedBy.map((r) => `'${r}'`).join(", ")} 응답을 고려해{" "}
-          {investmentTypes[type.rank].name}으로 맞췄어요.
+          {typeName}으로 맞췄어요.
         </Notice>
       )}
-      <div className="survey-ratios">
-        {assetClasses.map((name, n) =>
-          allocationTable[type.rank][preference.code][n] > 0 ? (
-            <BigNumber
-              key={name}
-              size="display"
-              value={allocationTable[type.rank][preference.code][n]}
-              unit={name}
-            />
-          ) : null,
-        )}
-      </div>
-      <p className="survey-note is-left">
-        권장 구성 비율(%) · {investmentTypes[type.rank].name}·{policy.name} 기본 배분이에요. 실제 금액은
-        자녀 목표와 함께 계산해요.
+      <section className="survey-mix">
+        <strong className="survey-mix-title">이렇게 나눠 담을 거예요</strong>
+        <div className="survey-mix-bar" aria-hidden="true">
+          {shares.map((share, i) => (
+            <span key={share.name} className={`tone-${i}`} style={{ flexGrow: share.value }} />
+          ))}
+        </div>
+        <ul className="survey-mix-legend">
+          {shares.map((share, i) => (
+            <li key={share.name}>
+              <i className={`tone-${i}`} />
+              <span>{share.name}</span>
+              <strong>{share.value}%</strong>
+            </li>
+          ))}
+        </ul>
+        <div className="survey-mix-policy">
+          <p>
+            <span>상품 고르는 기준</span>{" "}
+            <strong>{preference.status === "provisional" ? "선택 기준 미확정" : policy.name}</strong>
+          </p>
+          <small>
+            {preference.status === "provisional"
+              ? "답변 정보가 부족해 균형형 기준을 임시로 써요."
+              : policy.description}
+          </small>
+        </div>
+      </section>
+      <p className="survey-fineprint">
+        실제 금액은 아이 목표와 함께 계산해요. 목표 기간이 짧거나 꼭 필요한 돈이면 더 안전하게
+        추천해요. AI 코치는 설명만 도와드리고, 보호자가 확정하기 전에는 아무것도 실행되지 않아요.
       </p>
-      <Card className="survey-card">
-        <span className="survey-eyebrow">상품을 고르는 기준</span>
-        <strong className="survey-policy">{preference.status === "provisional" ? "선택 기준 미확정" : policy.name}</strong>
-        <p className="survey-card-text">{preference.status === "provisional" ? "정보가 부족해 균형형 기준을 임시로 사용해요." : policy.description}</p>
-        {preference.status === "provisional" && (
-          <Notice warning>
-            답변 정보가 부족해 균형형 기준을 잠정 적용했어요. 고객님의 선호가 균형형으로 확정된 결과는 아니에요.
-          </Notice>
-        )}
-      </Card>
-      <div className="survey-info">
-        <span className="survey-info-icon">
-          <Icon name="info" size={16} />
-        </span>
-        <p>
-          목표 기간이 짧거나 꼭 필요한 자금이면, 투자유형과 관계없이 더 안전하게 추천해요. 이 결과는
-          가족 공통으로 사용해요.
-        </p>
-      </div>
-      <div className="survey-info survey-ai">
-        <span className="survey-info-icon">
-          <Icon name="spark" size={14} />
-        </span>
-        <p>
-          <strong>AI 코치는 설명만 도와드려요.</strong> 보호자가 확정하기 전에는 아무것도 실행되지
-          않아요.
-        </p>
-      </div>
-      <div className="survey-retry">
-        <Button variant="secondary" onClick={() => go("survey-intro")}>
-          <Icon name="reset" size={18} />
-          다시 진단하기
-        </Button>
-      </div>
-      {footer("이 유형으로 계획 만들기", () => go("portfolio"))}
+      <button type="button" className="survey-retry-link" onClick={() => go("survey-intro")}>
+        다시 진단하기
+      </button>
+      {footer(savingResult ? "설문 결과 저장 중…" : "이 성향으로 계획 만들기",
+        onResultContinue ?? (() => go("portfolio")), savingResult)}
     </>
   );
 }
