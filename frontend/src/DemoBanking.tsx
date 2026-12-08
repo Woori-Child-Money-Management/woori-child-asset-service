@@ -297,7 +297,7 @@ function FamilyServicePopup({ onService, onClose }: { onService: () => void; onC
       <div className="bank-home-popup-art" style={{ backgroundImage: `url(${familyServiceBg})` }} aria-hidden="true" />
       <div className="bank-home-popup-body">
         <span className="bank-home-popup-tag">새로 나온 서비스</span>
-        <h2 id="bank-home-popup-title" className="bank-home-popup-title">우리 아이 <span>WON해</span></h2>
+        <h2 id="bank-home-popup-title" className="bank-home-popup-title">우리 아이 <span>첫 WON</span></h2>
         <p className="bank-home-popup-lead">아이의 첫 자금 계획,<br />가족이 함께 시작해요</p>
         <button type="button" className="bank-home-popup-start" onClick={onService}>
           시작하기

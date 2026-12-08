@@ -1,0 +1,97 @@
+/* 우리WON뱅킹 화면과 통일감을 맞추는 테마 덮어쓰기.
+   은행 데모 화면(demo-banking.css)과 같은 색·글꼴·모서리를 서비스 전체에 적용해요. 마지막에 불러와야 해요. */
+
+/* UI 글꼴: Pretendard(OFL-1.1, public/fonts/Pretendard-LICENSE.txt). */
+@font-face {
+  font-family: "Pretendard";
+  src: url("/fonts/PretendardVariable.woff2") format("woff2-variations"), url("/fonts/PretendardVariable.woff2") format("woff2");
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* 글꼴: 본문·숫자는 Pretendard, 큰 제목만 우리다움체 */
+  --font-sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+  --font-brand: "Wooridaum", var(--font-sans);
+
+  /* 색: 포인트 색(우리은행 CI woori deep blue)은 핵심 기능에만 써요.
+     --color-primary를 쓰던 장식 요소는 모두 진한 무채색으로 바뀌고,
+     파랑은 아래 "핵심 기능" 규칙에서 --color-brand로 다시 켜요. */
+  --color-brand: #0067ac;
+  --color-primary: #2b3138;
+  --color-primary-strong: #1d2228;
+  --color-primary-mid: #a3acb6;
+  --color-primary-soft: #e3e8ee;
+  --color-level-below: #c3cbd4;
+  --color-secondary: #1d2228;
+  --color-accent: #dde3ea;
+  --color-sky: #eef3f8;
+  --color-soft: #eef3f9;
+  --color-gray-bg: #f3f6f9;
+  --color-muted: #5f6670;
+  --color-ink: #22272c;
+  --color-border: #e3e7ec;
+
+  /* 모서리: 은행 카드 20px 기준 */
+  --radius-card: 20px;
+  --radius-box: 18px;
+  --radius-sheet: 24px;
+  --radius-input: 14px;
+  --radius-control: 14px;
+}
+
+/* 핵심 기능에만 포인트 색: 주요 버튼, 목표 진행 막대, 서비스 이름.
+   요소 자신에 변수를 다시 정의해서, 그 요소에 걸린 기존 규칙이 모두 파랑을 쓰게 해요. */
+:root :is(.button.primary, .walking-bar, .splash-title span, .bank-home-popup-title span) { --color-primary: var(--color-brand); }
+
+body { letter-spacing: -0.01em; }
+:root .app-shell :is(h1, .splash-title) { font-family: var(--font-brand); }
+
+/* 주요 버튼: 알약형 → 은행 화면 같은 둥근 사각형 */
+:root body .button:is(.primary, .secondary),
+:root body .app-shell :is(.splash-actions, .bottom-bar, .signup-footer) .button { border-radius: 14px; }
+/* 보조 버튼: 흰 화면과 회색 시트 양쪽에서 보이도록 */
+:root body .button.secondary { background: #e8edf3; }
+
+/* 서비스 홈 위쪽: 진한 파란 영역 → 은행 홈 같은 연한 하늘색 그라데이션 + 진한 글자 */
+:root .home-hero {
+  --color-on-primary: var(--color-ink);
+  background: linear-gradient(#e3eefa, #eef4fb 70%, var(--color-gray-bg));
+}
+:root .app-shell .home-hero .home-child-tabs button { border-color: #d5dde6; background: #ffffffb3; }
+:root .app-shell .home-hero .home-child-tabs button.active { border-color: var(--color-ink); background: var(--color-ink); color: #fff; }
+:root .home-hero .home-a-forecast { background: #fff; box-shadow: 0 2px 10px #1f2a3a0d; }
+:root .home-hero .home-a-forecast svg { color: var(--color-muted); }
+/* 걷는 아이: 흰 몸은 그대로, 진행 막대만 파랑(핵심 지표) */
+:root .home-hero .walking-body { fill: #fff; filter: drop-shadow(0 2px 4px #22272c33); }
+:root .home-hero .walking-eyes { fill: var(--color-ink); }
+:root .home-hero .walking-mouth { stroke: var(--color-ink); }
+:root .home-hero .walking-hair { stroke: #fff; }
+:root .home-hero .walking-bar { background: #dfe5ec; }
+:root .home-hero .walking-bar span { background: var(--color-brand); }
+:root .home-hero .walking-goal { color: var(--color-muted); }
+
+/* 서비스 위쪽 바: 은행 메뉴 화면처럼 ‹ 뒤로 + 가운데 제목 + 메뉴 */
+:root .auth-account-bar.won-nav {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  min-height: 52px;
+  padding: 0 8px;
+  border-bottom: 0;
+}
+.won-nav h2 { margin: 0; color: var(--color-ink); font-size: 17px; font-weight: 700; text-align: center; letter-spacing: -0.02em; }
+:root .won-nav button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+:root .won-nav button:active { background: #0000000d; }
