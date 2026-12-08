@@ -119,3 +119,18 @@ output "deployment_artifacts_bucket_arn" {
   description = "ARN of application deployment artifacts bucket"
   value       = aws_s3_bucket.deployment_artifacts.arn
 }
+
+output "alb_dns_name" {
+  description = "Application Load Balancer DNS name"
+  value       = aws_lb.app.dns_name
+}
+
+output "alb_arn" {
+  description = "Application Load Balancer ARN"
+  value       = aws_lb.app.arn
+}
+
+output "app_target_group_arn" {
+  description = "Application target group ARN"
+  value       = aws_lb_target_group.app.arn
+}

@@ -90,8 +90,12 @@ resource "aws_autoscaling_group" "app" {
     version = tostring(var.app_launch_template_version)
   }
 
+  target_group_arns = [
+    aws_lb_target_group.app.arn
+  ]
+
   health_check_type         = "EC2"
-  health_check_grace_period = 300
+  health_check_grace_period = 900
 
   wait_for_capacity_timeout = "10m"
 
