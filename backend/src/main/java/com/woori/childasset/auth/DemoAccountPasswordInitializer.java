@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Profile({"local", "demo"})
 @ConditionalOnProperty(name = "auth.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "demo.password.initialize", havingValue = "true", matchIfMissing = true)
 class DemoAccountPasswordInitializer implements ApplicationRunner {
     private final JdbcClient jdbc;
     private final PasswordEncoder passwords;
