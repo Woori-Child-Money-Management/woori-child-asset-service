@@ -73,6 +73,8 @@ export function DemoBankHome({ name, animate, onMenu, onService }: {
   const [slide, setSlide] = useState(0);
   const [playing, setPlaying] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const [toast, notify] = useToast();
+  const [showPopup, setShowPopup] = useState(() => !readPopupHiddenToday());
+  const closePopup = useCallback(() => setShowPopup(false), []);
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -215,6 +217,8 @@ export function DemoBankHome({ name, animate, onMenu, onService }: {
         {tab.icon}{tab.label}
       </button>)}
     </nav>
+
+    {showPopup && <FamilyServicePopup onService={onService} onClose={closePopup} />}
   </main>;
 }
 
@@ -264,6 +268,48 @@ function ServiceMark() {
     <rect x="58" y="47" width="34" height="26" rx="13" fill="#6cc6e6" />
     <circle cx="54" cy="60" r="17" fill="#3338d8" />
   </svg>;
+}
+
+const POPUP_HIDDEN_KEY = "demo-bank:family-popup-hidden-on";
+const todayKey = () => new Date().toLocaleDateString("sv-SE");
+
+function readPopupHiddenToday() {
+  try { return window.localStorage.getItem(POPUP_HIDDEN_KEY) === todayKey(); } catch { return false; }
+}
+
+function FamilyServicePopup({ onService, onClose }: { onService: () => void; onClose: () => void }) {
+  const dialog = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    dialog.current?.focus();
+    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  function hideToday() {
+    try { window.localStorage.setItem(POPUP_HIDDEN_KEY, todayKey()); } catch { /* storage unavailable: just close */ }
+    onClose();
+  }
+
+  return <div className="bank-home-popup-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="bank-home-popup" role="dialog" aria-modal="true" aria-labelledby="bank-home-popup-title" ref={dialog} tabIndex={-1}>
+      <div className="bank-home-popup-art" style={{ backgroundImage: `url(${familyServiceBg})` }} aria-hidden="true" />
+      <div className="bank-home-popup-body">
+        <span className="bank-home-popup-tag">새로 나온 서비스</span>
+        <h2 id="bank-home-popup-title" className="bank-home-popup-title">우리 아이 <span>WON해</span></h2>
+        <p className="bank-home-popup-lead">아이의 첫 자금 계획,<br />가족이 함께 시작해요</p>
+        <button type="button" className="bank-home-popup-start" onClick={onService}>
+          시작하기
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" {...stroke} strokeWidth={2.4}><path d="m9 5 7 7-7 7" /></svg>
+        </button>
+      </div>
+      <div className="bank-home-popup-actions">
+        <button type="button" onClick={hideToday}>오늘 하루 보지 않기</button>
+        <button type="button" onClick={onClose}>닫기</button>
+      </div>
+    </section>
+  </div>;
 }
 
 function useToast() {

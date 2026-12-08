@@ -151,6 +151,8 @@ function FamilyServiceEntry({ guardianId, family, onStart, onInvite, onJoined }:
   const [savedPlan, setSavedPlan] = useState<DashboardSummary | null | undefined>(() => family ? undefined : null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  // Every entry starts at the service's own first page; a saved plan opens from there.
+  const [showIntro, setShowIntro] = useState(true);
   useEffect(() => {
     if (!family) return;
     const controller = new AbortController();
@@ -170,7 +172,7 @@ function FamilyServiceEntry({ guardianId, family, onStart, onInvite, onJoined }:
       </> : <p role="status">저장된 계획을 확인하고 있어요.</p>}
     </AuthPanel>;
   }
-  if (savedPlan && family) return <App serverFamily={family} initialDashboard={savedPlan} />;
+  if (savedPlan && family && !showIntro) return <App serverFamily={family} initialDashboard={savedPlan} />;
   return <main className="app-shell splash-screen family-service-intro">
     <div className="splash-body">
       <h1 className="splash-title">우리 아이<br /><span>WON해</span></h1>
@@ -178,7 +180,9 @@ function FamilyServiceEntry({ guardianId, family, onStart, onInvite, onJoined }:
       <ReceivedFamilyInvitations family={{ guardianId, familyId: family?.familyId ?? "" }} onJoined={onJoined} />
     </div>
     <div className="splash-actions">
-      <Button onClick={onStart}>우리 아이 계획 시작하기</Button>
+      {savedPlan
+        ? <Button onClick={() => setShowIntro(false)}>우리 아이 계획 이어보기</Button>
+        : <Button onClick={onStart}>우리 아이 계획 시작하기</Button>}
       <Button variant="secondary" onClick={onInvite}>초대 코드로 참여하기</Button>
     </div>
   </main>;

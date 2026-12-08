@@ -153,6 +153,28 @@
 
 .bank-home-toast { position: absolute; left: 50%; bottom: 88px; z-index: 5; margin: 0; padding: 10px 16px; border-radius: 999px; background: #2b3036eb; color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; transform: translateX(-50%); }
 
+/* Home entry popup: plain dim + solid white sheet (no glass); only the card inside keeps its glass panel. */
+.bank-home-popup-backdrop { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: #0b0f1699; animation: bank-popup-fade .22s ease-out both; }
+.bank-home-popup { position: relative; width: 100%; max-width: 320px; border-radius: 22px; overflow: hidden; background: #fff; box-shadow: 0 24px 60px #0b0f1659; outline: none; animation: bank-popup-pop .3s cubic-bezier(.2, .9, .25, 1.15) both; }
+/* Same look as the service's own white intro page (.splash-screen): white, service name only. */
+/* Family illustration from the menu banner, fading into the white body. */
+.bank-home-popup-art { position: relative; height: 196px; background-color: #e8ecfb; background-position: center 6%; background-size: 125% auto; background-repeat: no-repeat; }
+.bank-home-popup-art::after { content: ""; position: absolute; inset: auto 0 0; height: 56px; background: linear-gradient(#fff0, #fff); }
+.bank-home-popup-body { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 0 24px 22px; margin-top: -14px; }
+.bank-home-popup-tag { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border: 1px solid #e6e1fb; border-radius: 999px; background: #f6f3ff; color: #5b4bc4; font-size: 12.5px; font-weight: 700; }
+:root .demo-bank-home .bank-home-popup-title { margin: 12px 0 0; color: var(--color-ink, #22272c); font-family: var(--font-brand); font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -.015em; }
+.bank-home-popup-title span { color: var(--color-primary, #2f6bea); }
+:root .demo-bank-home .bank-home-popup-lead { margin: 8px 0 0; color: var(--color-muted, #646c76); font-size: 15.5px; line-height: 1.55; }
+.demo-bank-home .bank-home-popup-start { display: flex; align-items: center; justify-content: center; gap: 4px; align-self: stretch; min-height: 52px; margin-top: 22px; border: 0; border-radius: 14px; background: #0067ac; color: #fff; font-size: 16px; font-weight: 700; box-shadow: 0 6px 14px #0067ac40; }
+.demo-bank-home .bank-home-popup-start:active { filter: brightness(.94); }
+.bank-home-popup-actions { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #e8eaed; }
+.demo-bank-home .bank-home-popup-actions button { min-height: 52px; border: 0; border-radius: 0; background: #fff; color: #5f6670; font-size: 15px; font-weight: 500; }
+.demo-bank-home .bank-home-popup-actions button + button { border-left: 1px solid #e8eaed; color: #22272c; font-weight: 700; }
+.demo-bank-home .bank-home-popup-actions button:active { background: #f3f4f6; }
+@keyframes bank-popup-fade { from { opacity: 0; } }
+@keyframes bank-popup-pop { from { opacity: 0; transform: scale(.92) translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .bank-home-popup-backdrop, .bank-home-popup { animation: none; } }
+
 :root .demo-bank-home .bank-home-tabbar { position: static; flex: none; padding: 8px 0 max(6px, env(safe-area-inset-bottom)); background: #f2f3f5; }
 .bank-home-tabbar button { display: grid; justify-items: center; gap: 5px; min-height: 50px; padding: 2px 0; border: 0; background: transparent; color: #5d646d; font-size: 11.5px; font-weight: 500; letter-spacing: -.01em; }
 .bank-home-tabbar button.is-active { color: #3f80ea; font-weight: 600; }

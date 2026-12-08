@@ -74,6 +74,8 @@
 }
 
 .family-service-intro .splash-actions { flex: none; }
+/* The service's first page stands alone, like its own launch screen: no bank menu/logout bar. */
+.auth-session:has(> .family-service-intro) > .auth-account-bar { display: none; }
 
 /* Keep the previous view mounted while the full menu is open. */
 .bank-view-content { display: contents; }
