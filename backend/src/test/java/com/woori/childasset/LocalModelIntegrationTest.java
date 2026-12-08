@@ -126,9 +126,10 @@ class LocalModelIntegrationTest {
         assertThat(detail.review().proposalStatus()).isEqualTo("READY");
         assertThat(detail.options())
                 .extracting(o -> o.comparison().proposed().expectedKrw())
-                .containsExactly(2920000L, 3020000L);
-        var selected = detail.options().getLast();
-        assertThat(selected.evidence().comparisonNumber()).isEqualTo(2);
+                .containsExactlyInAnyOrder(2920000L, 3020000L);
+        // 모델 추천에 따라 순서가 바뀐다. 수익 보완안(전략 2)을 선택해 확정한다.
+        var selected = detail.options().stream()
+                .filter(o -> o.evidence().comparisonNumber() == 2).findFirst().orElseThrow();
         assertThat(approval.apply(parent, event, selected.optionId(), "first").approvalStatus())
                 .isEqualTo("APPLIED");
         verify(planning).apply(family, plan.withBudget(500000), selected.comparison(), Set.of(parent));
