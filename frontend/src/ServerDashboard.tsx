@@ -9,6 +9,9 @@ import { money, type Child, type WonService } from "./model";
 import { wonServices } from "./WonServices";
 import type { FlowProps } from "./Registration";
 
+/** 분석 확정 후 하락 알림이 나타나기까지의 최소 시간(ms). 나타난 알림은 누를 때까지 번쩍여요. */
+const REVIEW_REVEAL_MS = 3_000;
+
 export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back, footer, openReview, pendingChildren,
   followUpDraft, onFollowUpDraft, openFollowUp, reviewWaitUntil, openService, openCapsule }: {
   family: ServerFamily;
@@ -33,6 +36,9 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   const [followUpError, setFollowUpError] = useState("");
   const followUpKey = useRef<string | null>(null);
   const [waitingForReview, setWaitingForReview] = useState(() => reviewWaitUntil > Date.now());
+  // 재무 분석을 확정하고 홈으로 오면, 알림은 최소 REVIEW_REVEAL_MS 뒤에 '번쩍' 효과와 함께 나타나요.
+  const [waitingSince] = useState(() => Date.now());
+  const [flashEvent, setFlashEvent] = useState("");
   const [issue, setIssue] = useState("");
   const [version, retry] = useState(0);
   const [currentMonth] = useState(() => new Date().getMonth() + 1);
@@ -72,11 +78,16 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
       try {
         const updated = await api.dashboard(controller.signal);
         if (controller.signal.aborted) return;
-        setResult(updated);
         if (updated.activeReviewEvent) {
-          setWaitingForReview(false);
+          const eventId = updated.activeReviewEvent.eventId;
+          timer = setTimeout(() => {
+            setResult(updated);
+            setWaitingForReview(false);
+            setFlashEvent(eventId);
+          }, Math.max(0, waitingSince + REVIEW_REVEAL_MS - Date.now()));
           return;
         }
+        setResult(updated);
       } catch {
         if (controller.signal.aborted) return;
       }
@@ -85,7 +96,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
     }
     timer = setTimeout(checkForReview, 1500);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [api, childId, reviewWaitUntil]);
+  }, [api, childId, reviewWaitUntil, waitingSince]);
 
   async function startFollowUp() {
     if (!demoEnabled || homeFamily?.myRole !== "OWNER" || !result || "items" in result) return;
@@ -182,9 +193,13 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   }
   const featured = result.children.find((child) => child.planId && child.goal);
   const isOwner = homeFamily?.myRole === "OWNER";
-  const event = isOwner ? result.activeReviewEvent : null;
+  // 기다리는 동안에는 알림을 감춰 두었다가 정해진 시간에 보여줘요.
+  const event = isOwner && !waitingForReview ? result.activeReviewEvent : null;
   // The March rehearsal uses February 2027 as its latest completed month.
   const followUpConfirmed = result.financeSummary.analysisMonths.some((month) => month >= "2027-02");
+  // 시연에서 '3개월 뒤로 이동'을 확정하면 앱 안의 이번 달은 마지막 분석 달의 다음 달(3월)이에요.
+  const latestAnalysisMonth = [...result.financeSummary.analysisMonths].sort().at(-1);
+  const displayMonth = followUpConfirmed && latestAnalysisMonth ? Number(latestAnalysisMonth.slice(5, 7)) % 12 + 1 : currentMonth;
   const showFollowUp = demoEnabled && isOwner && Boolean(featured) && !event && !followUpConfirmed;
   const provisionalDecrease = followUpDraft
     && followUpDraft.reviewGroups.every((group) => group.classification !== "INCLUDED" || group.totalKrw !== null)
@@ -256,10 +271,11 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
       <section className="home-sheet home-a-sheet">
         <div className="home-a-todos-head">
           <h2>이번 달 할 일 <span>{todos.length}</span></h2>
-          <span>{currentMonth}월</span>
+          <span>{displayMonth}월</span>
         </div>
         {todos.map((todo) => (
-          <button type="button" key={todo.key} className={`home-a-todo${"ai" in todo ? " is-ai" : ""}`} onClick={todo.onClick}>
+          <button type="button" key={todo.key} className={`home-a-todo${"ai" in todo ? " is-ai" : ""}${todo.key === flashEvent ? " is-new" : ""}`}
+            onClick={() => { if (todo.key === flashEvent) setFlashEvent(""); todo.onClick(); }}>
             <span className="home-a-todo-icon">{"ai" in todo ? "AI" : <Icon name={todo.icon} size={18} />}</span>
             <span className="home-a-todo-text"><strong>{todo.title}</strong><small>{todo.description}</small></span>
             <Icon name="arrow" size={18} />

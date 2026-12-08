@@ -86,6 +86,10 @@ public class ReviewStore {
     }
 
     Map<String, String> productNames(Review review) {
+        return productNames(review.planId(), review.baseRevisionNo());
+    }
+
+    Map<String, String> productNames(UUID planId, int revisionNo) {
         return db.query("""
                 SELECT i.id, p.name FROM plan_revision_items i
                 JOIN product_options o ON o.id = i.product_option_id
@@ -95,7 +99,7 @@ public class ReviewStore {
                     Map<String, String> names = new HashMap<>();
                     while (rows.next()) names.put(rows.getString("id"), rows.getString("name"));
                     return Map.copyOf(names);
-                }, review.planId().toString(), review.baseRevisionNo());
+                }, planId.toString(), revisionNo);
     }
 
     ApprovalState approval(UUID event, UUID review) {

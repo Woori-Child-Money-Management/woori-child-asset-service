@@ -6,14 +6,27 @@ export type ReviewComparison = {
   beforeShortfallKrw: number | null; afterShortfallKrw: number | null;
   changes: { planItemId: string; productName?: string | null; beforeMonthlyKrw: number; afterMonthlyKrw: number }[];
   violations: string[]; explanation: string;
+  /** 금액이 그대로인 상품(예: '펀드는 그대로' 조건) */
+  kept?: { planItemId: string; productName?: string | null; beforeMonthlyKrw: number; afterMonthlyKrw: number }[];
 };
-export type ReviewOption = { optionId: string; canConfirm: boolean; comparison: ReviewComparison };
+export type ReviewOption = { optionId: string; canConfirm: boolean; comparison: ReviewComparison;
+  /** KEEP_RATIO(비율 유지안) | RETURN_SUPPORT(수익 보완안) | DIRECT(보호자 직접) */
+  strategy?: string | null };
+/** 채팅 한 번의 응답. 대화 내용은 서버에 저장하지 않아요. */
+export type ReviewChatReply = {
+  action: "REDUCE" | "KEEP" | "QUESTION"; monthlyBudgetKrw: number | null;
+  preference: "NONE" | "KEEP_RATIO" | "RETURN_SUPPORT"; reply: string; interpretedBy: "MODEL" | "RULES";
+  /** 이번 답변에서 상담 에이전트가 스스로 골라 호출한 도구(순서대로) */
+  tools: string[];
+};
 export type ReviewEvent = {
   eventId: string; familyId: string; direction: "INCREASE" | "DECREASE"; status: string;
   streakStartMonth: string; detectedMonth: string; summary: string;
   availabilityTrend?: { baselineAvailableKrw: number; months: { month: string; availableKrw: number }[] } | null;
   review: null | { reviewId: string; childId: string; planId: string; baseRevisionNo: number;
-    proposalStatus: string; revisedMonthlyBudgetKrw: number | null; options: ReviewOption[]; approvalStatus: string | null; expiresAt: string | null };
+    proposalStatus: string; revisedMonthlyBudgetKrw: number | null; options: ReviewOption[]; approvalStatus: string | null; expiresAt: string | null;
+    /** 맞춤안을 만들 수 없을 때(NO_OPTIONS) 어떤 조건을 조정하면 되는지 안내 */
+    guidance?: string | null };
 };
 export type ReviewDecision = { approvalStatus: string; planId: string | null; revisionNo: number | null; changeId: string | null };
 export type ChangeHistory = { items: { changeId: string; appliedAt: string; baseRevisionNo: number; revisionNo: number;
@@ -32,6 +45,7 @@ export function reviewApi(family: ServerFamily) {
     calculate: (event: string, childId: string, amount: number) => request(`/review-events/${event}/calculate`, { childId, revisedMonthlyBudgetKrw: amount }),
     preview: (event: string, reviewId: string, allocations: Record<string, number>) => request<{ optionId: string }>(`/review-events/${event}/options/preview`, { reviewId, allocations }),
     apply: (event: string, optionId: string, key: string) => request<ReviewDecision>(`/review-events/${event}/apply`, { optionId }, key),
+    chat: (event: string, childId: string, message: string) => request<ReviewChatReply>(`/review-events/${encodeURIComponent(event)}/chat`, { childId, message }),
     keep: (event: string) => request(`/review-events/${event}/keep`, {}),
     history: (goal: string, cursor?: string, signal?: AbortSignal) => request<ChangeHistory>(`/goals/${goal}/plan-changes?limit=10${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, undefined, undefined, signal),
   };

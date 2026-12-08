@@ -1,0 +1,132 @@
+package com.woori.childasset.planreview;
+
+import static com.woori.childasset.planreview.integration.ReviewPartners.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import com.woori.childasset.planreview.adjustment.ChatIntent;
+import com.woori.childasset.planreview.adjustment.ChatIntent.Action;
+import com.woori.childasset.planreview.adjustment.ChatIntent.Preference;
+import com.woori.childasset.planreview.adjustment.ChatRules;
+
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.util.*;
+
+class ReviewChatServiceTest {
+    static final long CURRENT = 500_000;
+    final UUID user = UUID.randomUUID(), event = UUID.randomUUID(), child = UUID.randomUUID();
+    final Plan plan = new Plan(child, UUID.randomUUID(), UUID.randomUUID(), 1, LocalDate.of(2031, 12, 1),
+            20_000_000, CURRENT, "v1");
+    final Conditions conditions = new Conditions(List.of(
+            new Item("S1", 300_000, 250_000, 50_000, true, "적금", "SAVINGS"),
+            new Item("F1", 200_000, 100_000, 50_000, true, "채권펀드", "BOND_FUND")),
+            12, new InitialProfile("BALANCED_RISK", "BALANCED", Map.of("SAVINGS", 75, "BOND_FUND", 25)));
+    final Planning planning = mock(Planning.class);
+    final ReviewWorkflow flow = mock(ReviewWorkflow.class);
+
+    ReviewChatTools tools() {
+        return tools("펀드는 그대로 두고 줄여줘");
+    }
+
+    ReviewChatTools tools(String message) {
+        when(planning.compare(any(), anyMap())).thenAnswer(inv -> {
+            Plan target = inv.getArgument(0);
+            Map<String, Long> changes = inv.getArgument(1);
+            long s = changes.getOrDefault("S1", 300_000L), f = changes.getOrDefault("F1", 200_000L);
+            if (s + f != target.budgetKrw() || s < 250_000 || f < 100_000 || s % 50_000 != 0 || f % 50_000 != 0)
+                return Optional.empty();
+            return Optional.of(new Compared(UUID.randomUUID(), Map.of("S1", 300_000L, "F1", 200_000L),
+                    Map.of("S1", s, "F1", f), new Projection(CURRENT, 3_200_000, 0),
+                    new Projection(target.budgetKrw(), 2_500_000 + s + 2 * f, 0), 0));
+        });
+        return new ReviewChatTools(flow, user, event, child, plan, conditions, planning,
+                Map.of("S1", "모의 적금", "F1", "모의 채권펀드"), "월 가용금액: 처음 기준 50만 원", message);
+    }
+
+    @Test
+    void lookupComesFirstAndHappensOnce() {
+        var tools = tools();
+        assertThat(tools.calculateByProfileRatio(400_000)).contains("먼저 getPlanConditions");
+        assertThat(tools.getPlanConditions()).contains("지금 월 납입 총액: 50만 원", "모의 적금 [예적금] 현재·최대 30만 원",
+                "최소 25만 원, 5만 원 단위", "월 가용금액");
+        assertThat(tools.getPlanConditions()).startsWith("이미 조회");
+        verifyNoInteractions(flow);
+    }
+
+    @Test
+    void amountOnlyUsesProfileRatioAndSavesTheServerResult() {
+        var tools = tools();
+        tools.getPlanConditions();
+        assertThat(tools.calculateByProfileRatio(400_000)).startsWith("성공(최초 성향 비율대로)").contains("목표 부족액");
+        verify(flow).saveCustomOption(eq(user), eq(event), eq(child), eq(400_000L), any(), contains("처음 정한 투자성향 비율"), any());
+        assertThat(tools.savedBudget).isEqualTo(400_000L);
+    }
+
+    @Test
+    void fixedFundFailureExplainsHowFarItCanGoThenSecondTrySucceeds() {
+        var tools = tools();
+        tools.getPlanConditions();
+        assertThat(tools.calculateWithFixed(400_000, "FUND"))
+                .startsWith("실패:").contains("월 45만 원까지만", "최대 5만 원 감액", "한 번 더");
+        assertThat(tools.calculateWithFixed(450_000, "펀드")).startsWith("성공(펀드는 그대로 두고)");
+        verify(flow).saveCustomOption(eq(user), eq(event), eq(child), eq(450_000L),
+                argThat(c -> c.after().get("F1") == 200_000L && c.after().get("S1") == 250_000L),
+                eq("펀드는 그대로 두고 나머지를 처음 정한 비율대로 나눴어요. 예적금에서 5만 원을 줄였어요. 펀드는 그대로예요."), any());
+        assertThat(tools.calculateByProfileRatio(400_000)).contains("두 번까지");
+        assertThat(tools.used).containsExactly("getPlanConditions", "calculateWithFixed", "calculateWithFixed",
+                "calculateByProfileRatio");
+    }
+
+    @Test
+    void unitAndRangeMistakesComeBackAsReasons() {
+        var tools = tools();
+        tools.getPlanConditions();
+        assertThat(tools.calculateByProfileRatio(40)).contains("원 단위 정수", "260000");
+        assertThat(tools.calculateByProfileRatio(600_000)).contains("50만 원보다 적은");
+        assertThat(tools.calculateByProfileRatio(480_000)).contains("5만 원 단위", "월 45만 원");
+        assertThat(tools.calculateWithFixed(450_000, "BOND")).contains("FUND 또는 DEPOSIT");
+    }
+
+    @Test
+    void rulesFallbackReplyAndKeep() {
+        assertThat(ReviewChatService.compose(new ChatIntent(Action.REDUCE, 300_000L, null, Preference.RETURN_SUPPORT, null),
+                CURRENT, "RULES").reply()).isEqualTo("월 50만 원에서 30만 원으로 줄여 볼게요. 펀드는 그대로 둘게요.");
+        assertThat(ReviewChatService.compose(new ChatIntent(Action.REDUCE, 600_000L, null, null, null), CURRENT, "RULES")
+                .monthlyBudgetKrw()).isNull();
+        assertThat(ReviewChatService.compose(new ChatIntent(Action.KEEP, null, null, null, null), CURRENT, "RULES")
+                .action()).isEqualTo("KEEP");
+    }
+
+    @Test
+    void progressTalkIsNeverShownToTheGuardian() {
+        assertThat(ReviewChatService.withoutProgressTalk("지금 계획을 유지할까요? 계산을 시작했어요. 잠시 기다려 주세요."))
+                .isEqualTo("지금 계획을 유지할까요?");
+        assertThat(ReviewChatService.withoutProgressTalk("가용금액이 줄었어요. 서버가 검증해요.")).isEqualTo("가용금액이 줄었어요.");
+    }
+
+    @Test
+    void inventedFixedConditionIsRejectedWithoutUsingACalculation() {
+        var tools = tools("월 45만원으로 줄여줘");
+        tools.getPlanConditions();
+        assertThat(tools.calculateWithFixed(450_000, "FUND")).startsWith("실패:").contains("calculateByProfileRatio");
+        assertThat(tools.calculations).isZero();
+        verifyNoInteractions(flow);
+        assertThat(ChatRules.mentionsGroup("적금은 깨지 말고", "DEPOSIT")).isTrue();
+        assertThat(ChatRules.mentionsGroup("월 25만원으로", "FUND")).isFalse();
+    }
+
+    @Test
+    void numbersNotInToolResultsAreDropped() {
+        var sources = List.of("성공: 월 29만 원 → 26만 원. 예적금에서 3만 원을 줄였어요. 목표일 예상액 14,837,107원 → 13,779,134원");
+        assertThat(ReviewChatService.amounts("약 1,483만 7,107원에서 26만 원, 72,500원")).containsExactly(14_837_107L, 260_000L, 72_500L);
+        assertThat(ReviewChatService.grounded(
+                "펀드를 그대로 두고 월 26만 원으로 조정했어요. 예상액은 약 5,163만원에서 6,221만원이 변합니다.", sources))
+                .isEqualTo("펀드를 그대로 두고 월 26만 원으로 조정했어요.");
+        assertThat(ReviewChatService.grounded("예상액은 1,483만 7,107원에서 1,377만 9,134원으로 줄어요.", sources))
+                .isEqualTo("예상액은 1,483만 7,107원에서 1,377만 9,134원으로 줄어요.");
+        assertThat(ReviewChatService.grounded("목표일까지 3개월 남았어요.", sources)).isEqualTo("목표일까지 3개월 남았어요.");
+    }
+}

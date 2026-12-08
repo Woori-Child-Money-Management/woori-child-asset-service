@@ -49,6 +49,43 @@ public final class ReductionStrategies {
         return List.copyOf(options);
     }
 
+    /** 내 조건으로 비교하기: 최초 성향 비율을 지키며 월 총액(plan.budgetKrw)에 맞춘다. */
+    public static Optional<Option> byProfileRatio(Plan plan, Conditions conditions, Planning planning) {
+        if (conditions.initialProfile() == null || conditions.initialProfile().targetWeightsPercent() == null)
+            return Optional.empty();
+        return firstValid(Strategy.KEEP_RATIO, plan, conditions, planning);
+    }
+
+    /**
+     * 내 조건으로 비교하기: 지정한 자산군(예: 펀드)은 지금 금액 그대로 두고, 나머지 상품만 최초 성향 비율대로 줄인다.
+     * 고정한 상품은 보험처럼 배분 탐색에서 빼고, 그 자산군의 목표 비율도 지운다.
+     */
+    public static Optional<Option> withFixed(Plan plan, Conditions conditions, Planning planning, Set<String> fixedClasses) {
+        var profile = conditions.initialProfile();
+        if (profile == null || profile.targetWeightsPercent() == null) return Optional.empty();
+        if (fixedClasses.isEmpty()) return byProfileRatio(plan, conditions, planning);
+        List<Item> items = new ArrayList<>();
+        for (Item item : conditions.items())
+            items.add(fixedClasses.contains(item.assetClass())
+                    ? new Item(item.itemId(), item.currentKrw(), item.currentKrw(), 0, item.availableAtGoal(),
+                            item.condition(), "INSURANCE")
+                    : item);
+        Map<String, Integer> weights = new TreeMap<>(profile.targetWeightsPercent());
+        weights.keySet().removeAll(fixedClasses);
+        var adjusted = new Conditions(List.copyOf(items), conditions.remainingPayments(),
+                new InitialProfile(profile.investorType(), profile.preferenceType(), Map.copyOf(weights)));
+        return firstValid(Strategy.KEEP_RATIO, plan, adjusted, planning);
+    }
+
+    /** 자산군 묶음: FUND(채권·주식 펀드), DEPOSIT(입출금·적금). */
+    public static Set<String> assetClassesOf(String group) {
+        return switch (group == null ? "" : group.strip().toUpperCase(java.util.Locale.ROOT)) {
+            case "FUND", "펀드" -> FUNDS;
+            case "DEPOSIT", "예적금" -> DEPOSITS;
+            default -> Set.of();
+        };
+    }
+
     /** 모델을 쓸 수 없을 때의 기본 순서. 적극·공격투자형은 수익 보완안을 먼저 보여준다. */
     public static Strategy defaultFor(Conditions conditions) {
         String type = conditions.initialProfile() == null ? null : conditions.initialProfile().investorType();

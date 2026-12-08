@@ -113,4 +113,20 @@ class ReductionStrategiesTest {
         tool.recommendStrategy(1, "이유");
         assertThat(tool.chosen()).isEqualTo(ReductionStrategies.Strategy.KEEP_RATIO);
     }
+
+    @Test
+    void customCompareCanFixFundsAndSplitTheRestByProfileRatio() {
+        partnerAcceptsValidAllocations();
+        var c = conditions("BALANCED_RISK", Map.of("SAVINGS", 75, "BOND_FUND", 25));
+
+        assertThat(ReductionStrategies.byProfileRatio(plan, c, partner)).get()
+                .satisfies(o -> assertThat(o.comparison().after()).containsEntry("S1", 300_000L).containsEntry("F1", 100_000L));
+        // 펀드 고정: 400,000원이면 적금이 최소액(250,000원) 아래로 내려가야 해서 불가능
+        assertThat(ReductionStrategies.withFixed(plan, c, partner, ReductionStrategies.assetClassesOf("FUND"))).isEmpty();
+        // 예적금 고정: 펀드만 줄여 400,000원을 맞춘다
+        assertThat(ReductionStrategies.withFixed(plan, c, partner, ReductionStrategies.assetClassesOf("DEPOSIT"))).get()
+                .satisfies(o -> assertThat(o.comparison().after()).containsEntry("S1", 300_000L).containsEntry("F1", 100_000L));
+        assertThat(ReductionStrategies.assetClassesOf("펀드")).contains("BOND_FUND", "EQUITY_FUND");
+        assertThat(ReductionStrategies.assetClassesOf("무엇")).isEmpty();
+    }
 }
