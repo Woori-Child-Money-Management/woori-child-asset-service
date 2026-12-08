@@ -95,3 +95,17 @@ output "rds_master_secret_arn" {
   description = "RDS master credentials secret ARN"
   value       = aws_db_instance.main.master_user_secret[0].secret_arn
 }
+output "app_launch_template_id" {
+  description = "Application launch template ID"
+  value       = aws_launch_template.app.id
+}
+
+output "app_asg_name" {
+  description = "Application Auto Scaling Group name"
+  value       = aws_autoscaling_group.app.name
+}
+
+output "ai_security_group_id" {
+  description = "AI server security group ID"
+  value       = aws_security_group.ai.id
+}
