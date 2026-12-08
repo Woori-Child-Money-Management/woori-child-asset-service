@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Icon, SignupField } from "./components";
-import { birthOrder, MAX_CHILDREN, type Child } from "./model";
+import { birthOrder, type Child } from "./model";
 import type { FlowProps } from "./Registration";
 
 const validBirth = (birth: string) => {
@@ -146,7 +146,8 @@ export function ServerChildRegistration({ s, update, footer, fail, onContinue }:
   const count = s.children.length >= s.childCount ? s.childCount : 0;
   const children = s.children.slice(0, count);
   const setCount = (n: number) => {
-    const next = Math.max(1, Math.min(MAX_CHILDREN, n));
+    if (n !== 1) return;
+    const next = 1;
     update({
       childCount: next,
       children: Array.from({ length: next },
@@ -156,16 +157,16 @@ export function ServerChildRegistration({ s, update, footer, fail, onContinue }:
   const setChild = (index: number, patch: Partial<Child>) =>
     update({ children: s.children.map((c, i) => (i === index ? { ...c, ...patch } : c)),
       child: { ...s.child, saved: false } }, true);
-  const complete = count > 0 && children.length === count
+  const complete = count === 1 && children.length === count
     && children.every((c) => c.name.trim() && isoBirth(c.birth));
   return <>
     <h1 className="signup-title">자녀가<br /><span>몇 명이세요?</span></h1>
-    <p className="signup-lead">함께 준비할 아이 수를 알려주세요.</p>
+    <p className="signup-lead">현재 시연에서는 자녀 1명만 등록할 수 있어요.</p>
     <div className="child-count-pills" role="radiogroup" aria-label="자녀 수">
       {[1, 2, 3, 4].map((n) => {
-        const selected = n === 4 ? count >= 4 : count === n;
+        const selected = n === 1 && count === 1;
         return <button key={n} type="button" role="radio" aria-checked={selected}
-          className={selected ? "active" : ""} onClick={() => setCount(n === 4 && count >= 4 ? count : n)}>
+          disabled={n !== 1} className={selected ? "active" : ""} onClick={() => setCount(n)}>
           {n === 4 ? "4명 이상" : `${n}명`}
         </button>;
       })}
@@ -185,8 +186,6 @@ export function ServerChildRegistration({ s, update, footer, fail, onContinue }:
             }} />
         </div>
       </div>)}
-      {count >= 4 && count < MAX_CHILDREN && <button type="button" className="child-add"
-        onClick={() => setCount(count + 1)}>+ 아이 한 명 더 추가</button>}
     </section>}
     {footer("다음 · 목표 설정", () => {
       if (!complete) {

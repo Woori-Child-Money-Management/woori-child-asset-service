@@ -3,6 +3,32 @@ import { financeApi, type ServerConnection, type ServerConsent } from "./be2Fina
 type Api = Pick<ReturnType<typeof financeApi>, "consents" | "registerConsent" | "revokeConsent">;
 export type ConsentSelection = { collection: boolean; analysis: boolean; share: boolean };
 
+export function restoreConsentSelection(items: ServerConsent[], connections: ServerConnection[], partnerId?: string) {
+  const active = items.filter((consent) => consent.status === "ACTIVE");
+  const collection = active.find((consent) => consent.consentType === "MYDATA_CONNECTION");
+  const sharing = partnerId ? active.find((consent) => consent.consentType === "FAMILY_SHARE"
+    && consent.scope.recipientGuardianId === partnerId) : undefined;
+  const sources = collection?.scope.sources ?? [];
+  const matches = (connection: ServerConnection) => sources.some((source) =>
+    source.institutionCode === connection.institutionCode && source.sector === connection.sector
+    && connection.dataTypes.every((type) => source.dataTypes.includes(type)));
+  const restoredSources = connections.filter(matches);
+  const selected = {
+    collection: Boolean(collection),
+    analysis: active.some((consent) => consent.consentType === "ANALYSIS"),
+    share: Boolean(sharing),
+  };
+  return {
+    selected,
+    sources: restoredSources,
+    level: sharing?.scope.level === "DETAIL" ? "DETAIL" as const : "SUMMARY" as const,
+    ready: selected.collection && selected.analysis && sources.length > 0
+      && sources.every((source) => restoredSources.some((connection) =>
+        connection.institutionCode === source.institutionCode && connection.sector === source.sector
+        && connection.status === "CONNECTED")),
+  };
+}
+
 function sourceSignature(sources: ServerConsent["scope"]["sources"] = []) {
   return sources.map(({ institutionCode, sector, dataTypes }) =>
     JSON.stringify([institutionCode, sector, [...dataTypes].sort()])).sort().join("\n");

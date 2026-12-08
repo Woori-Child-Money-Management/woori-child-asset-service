@@ -76,6 +76,8 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   const [draft, setDraft] = useState<AnalysisDraft | null>(followUpDraft ?? null);
   const [choices, setChoices] = useState<Record<string, Selection["action"]>>({});
   const [transactions, setTransactions] = useState<Record<string, Transactions>>({});
+  const [openTransactions, setOpenTransactions] = useState<Record<string, boolean>>({});
+  const transactionVersion = useRef(0);
   const [reviewing, setReviewing] = useState(false);
   const [reviewedGroups, setReviewedGroups] = useState<{ groupId: string; label: string; action: Selection["action"] }[]>([]);
   const [partnerName, setPartnerName] = useState("");
@@ -161,9 +163,11 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   }
 
   function replaceDraft(value: AnalysisDraft | null) {
+    transactionVersion.current++;
     setDraft(value);
     setChoices({});
     setTransactions({});
+    setOpenTransactions({});
     setReviewing(false);
     confirmKey.current = null;
   }
@@ -188,9 +192,10 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
 
   async function readTransactions(group: ReviewGroup, more: boolean) {
     if (!draft) return;
+    const version = transactionVersion.current;
     const previous = transactions[group.groupId];
     const result = await api.transactions(draft.analysisId, group.groupId, more ? previous?.nextCursor : null);
-    if (!active.current) return;
+    if (!active.current || version !== transactionVersion.current) return;
     setTransactions((current) => ({
       ...current,
       [group.groupId]: { ...result, items: more ? [...(previous?.items ?? []), ...result.items] : result.items },
@@ -290,7 +295,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
 
   if (readiness && !readiness.owner && onViewPlan) {
     return <>
-      <h1 className="analysis-title">모임장이 계획을 준비하고 있어요</h1>
+      <h1 className="analysis-title plan-wait-title"><span>모임장</span>이 <span>계획</span>을<br />준비하고 있어요</h1>
       <p>모임장이 분석과 포트폴리오 확정을 마치면 저장된 계획을 볼 수 있어요.</p>
       {error && <div role="alert"><Notice warning>{error}</Notice></div>}
       {footer("확정 포트폴리오 확인", () => void execute(openConfirmedPlan), busy)}
@@ -350,12 +355,18 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
         <strong>확인이 필요해요</strong>
         <strong role="status" className={pendingCount ? "is-left" : ""}>{pendingCount ? `${pendingCount}건 남았어요` : "다 골랐어요"}</strong>
       </div>
+      {draft.preview.summaryOnly && <p className="review-ask-sub">
+        내 거래의 검토 항목만 선택할 수 있어요. 상대 보호자의 거래는 자동 분류 결과가 반영돼요.
+      </p>}
       {pendingReview.map((group) => {
         const income = group.category === "INCOME";
         const selected = choices[group.groupId];
         const canSelect = selectable(group);
         const excludeOnly = group.decisionMode === "EXCLUDE_ONLY";
         const reason = group.reasonCodes.map((code) => reviewReasons[code]).find(Boolean);
+        const detailsOpen = Boolean(openTransactions[group.groupId]);
+        const detail = transactions[group.groupId];
+        const detailId = `review-transactions-${group.groupId}`;
         function choose(action: Selection["action"]) {
           setChoices((current) => ({ ...current, [group.groupId]: action }));
         }
@@ -365,6 +376,38 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
             <span><strong>{group.label}</strong><small>{income ? "소득" : "고정지출"} · 거래 {group.itemCount}건</small></span>
             <strong>{group.totalKrw === null ? "금액 비공개" : manWon(group.totalKrw)}</strong>
           </div>
+          {group.totalKrw !== null ? <>
+            <button type="button" className="review-detail-toggle"
+              aria-label={`${group.label} ${detailsOpen ? "거래 내역 접기" : "자세히 보기"}`}
+              aria-expanded={detailsOpen} aria-controls={detailId} disabled={busy}
+              onClick={() => {
+                setOpenTransactions((current) => ({ ...current, [group.groupId]: !detailsOpen }));
+                if (!detailsOpen) {
+                  setTransactions((current) => {
+                    const next = { ...current };
+                    delete next[group.groupId];
+                    return next;
+                  });
+                  void execute(() => readTransactions(group, false));
+                }
+              }}>
+              {detailsOpen ? "거래 내역 접기" : "자세히 보기"}
+              <Icon name="arrow" size={16} />
+            </button>
+            {detailsOpen && <section className="review-transaction-details" id={detailId}
+              aria-label={`${group.label} 거래 내역`} aria-busy={busy}>
+              {!detail && busy && <p role="status">거래 내역을 불러오고 있어요.</p>}
+              {detail && !detail.items.length && <p>조회된 거래 내역이 없어요.</p>}
+              {detail && <ul>{detail.items.map((item) => <li key={item.itemId}>
+                <span><time>{item.transactionDate}</time><strong>{item.label}</strong></span>
+                <b>{item.amountKrw === null ? "금액 비공개" : money(item.amountKrw)}</b>
+              </li>)}</ul>}
+              {detail?.nextCursor && <Button variant="text" disabled={busy}
+                onClick={() => void execute(() => readTransactions(group, true))}>
+                {busy ? "불러오는 중…" : "거래 더 보기"}
+              </Button>}
+            </section>}
+          </> : <p className="review-ask-sub">공유 권한이 없어 거래 상세를 볼 수 없어요.</p>}
           {!canSelect ? <p className="review-ask-sub">공유되지 않은 금액이라 이번 계산에서는 빼고 확정해요.</p>
             : excludeOnly ? <>
               <p className="review-ask-q">빼고 계산할까요?</p>

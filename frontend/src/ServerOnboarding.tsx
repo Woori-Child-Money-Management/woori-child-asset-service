@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, ConsentGroup, ConsentRow, Icon, Notice, SignupField } from "./components";
 import { financeApi, type DiscoveredInstitution, type InstitutionGroup, type ServerConnection, type GuardianRelationship, type ServerFamily, type ServerFamilyDetail, type ServerIssuedInvitation } from "./be2FinanceApi";
 import type { FlowProps } from "./Registration";
-import { saveConsentSelection } from "./server-consents";
+import { restoreConsentSelection, saveConsentSelection } from "./server-consents";
 
 type Props = FlowProps & { family: ServerFamily; joinInvitation?: boolean };
 type Api = ReturnType<typeof financeApi>;
@@ -70,10 +70,20 @@ export function ReceivedFamilyInvitations({ family, linkedInvitation, onJoined }
       {linkedInvitation && invitations && !visibleInvitations.length && !busy &&
         <Notice warning>수락할 수 있는 초대가 없어요. 모임장에게 새 링크를 요청해 주세요.</Notice>}
       {visibleInvitations.map(({ invitationId, expiresAt }) => (
-        <section className="invite-response" key={invitationId}>
-          <strong>가족 초대가 도착했어요.</strong>
-          <p>만료 {new Date(expiresAt).toLocaleString("ko-KR")}</p>
-          <Button disabled={busy} onClick={() => void accept(invitationId)}>수락하기</Button>
+        <section className="invite-response received-invitation" key={invitationId} aria-label="받은 가족 초대">
+          <div className="received-invitation-heading">
+            <span className="received-invitation-icon" aria-hidden="true"><Icon name="mail" size={22} /></span>
+            <div>
+              <strong>가족 초대가 도착했어요</strong>
+              <p>가족과 함께 아이의 내일을 준비해요.</p>
+            </div>
+          </div>
+          <Button disabled={busy} onClick={() => void accept(invitationId)}>
+            <span>{busy ? "초대 확인 중…" : "초대 수락하기"}</span><Icon name="arrow" size={18} />
+          </Button>
+          <small className="received-invitation-expiry">
+            {new Date(expiresAt).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}까지 수락할 수 있어요
+          </small>
         </section>
       ))}
     </div>
@@ -290,6 +300,8 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
   const defaultSources = connections.filter((connection) => connection.defaultForAnalysis);
   const [reviewingConsent, setReviewingConsent] = useState(false);
   const [consentSaved, setConsentSaved] = useState(false);
+  const [restoredConnection, setRestoredConnection] = useState(false);
+  const [restoredSources, setRestoredSources] = useState<ServerConnection[]>([]);
   const [discovered, setDiscovered] = useState<DiscoveredInstitution[] | null>(null);
   const [partnerId, setPartnerId] = useState<string>();
   const [partnerName, setPartnerName] = useState("");
@@ -310,16 +322,19 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
         const otherGuardian = detail.members.find((member) => member.guardianId !== family.guardianId);
         const partner = otherGuardian?.guardianId;
         const invitedByOwner = detail.myRole !== "OWNER" && otherGuardian?.role === "OWNER";
-        const active = saved.items.filter((consent) => consent.status === "ACTIVE");
-        const sharing = active.find((consent) => consent.consentType === "FAMILY_SHARE"
-          && consent.scope.recipientGuardianId === partner);
-        setSelectedIds([]);
+        const restored = restoreConsentSelection(saved.items, available.items, partner);
+        setSelectedIds(catalog.flatMap(({ label, institutions }) => institutions
+          .filter((institution) => restored.sources.some((source) =>
+            source.institutionCode === institution.institutionCode && source.sector === institution.sector))
+          .map((institution) => institutionChoiceId(label, institution))));
+        setRestoredConnection(restored.ready);
+        setRestoredSources(restored.sources);
         setReviewingConsent(false); setConsentSaved(false); setDiscovered(null);
         setInstitutionGroups(catalog); setConnections(available.items); setPartnerId(partner);
         setPartnerName(otherGuardian?.displayName ?? "");
-        setSelected({ collection: false, analysis: false, share: false });
+        setSelected(restored.selected);
         setCanShareDetailsWithOwner(invitedByOwner);
-        setLevel(invitedByOwner ? "SUMMARY" : sharing?.scope.level ?? "SUMMARY");
+        setLevel(restored.level);
         setLoaded(true); setError("");
       }).catch((reason: unknown) => { if (!controller.signal.aborted) setError(message(reason)); });
     return () => controller.abort();
@@ -354,19 +369,25 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
       : current.filter((id) => !ids.includes(id)));
   }
 
+  if (loaded && restoredConnection) {
+    return <>
+      <h1 className="signup-title">이미 연결한 금융정보로<br /><span>이어서 진행해요</span></h1>
+      <p className="signup-lead">은행·카드 연결과 분석 동의가 유효해요. 다시 동의하지 않아도 돼요.</p>
+      <section className="analysis-card" aria-label="기존 연결 기관">
+        <strong>연결한 금융기관</strong>
+        <ul>{restoredSources.map((source) => <li key={source.connectionId}>{source.institutionName}</li>)}</ul>
+        <Button variant="text" onClick={() => setRestoredConnection(false)}>연결 기관·동의 변경</Button>
+      </section>
+      {footer("다음 · 가구 재무 분석", () => go("household-analysis"))}
+    </>;
+  }
+
   if (loaded && !reviewingConsent) {
     const allSelected = choices.length > 0 && selectedIds.length === choices.length;
     return <>
       <h1 className="signup-title">연결할 기관을<br /><span>골라 주세요</span></h1>
       <p className="signup-lead" id="institution-picker-note">고른 기관의 계좌·카드만 불러와요.</p>
       {error && <Notice warning>{error}</Notice>}
-      {selectedChoices.length > 0 && <div className="institution-chips">
-        {selectedChoices.map(({ id, institutionName }) => (
-          <button key={id} type="button" aria-label={`${institutionName} 선택 해제`} onClick={() => setGroup([id], false)}>
-            {institutionName} ✕
-          </button>
-        ))}
-      </div>}
       <section className="institution-picker" aria-describedby="institution-picker-note">
         <button type="button" role="checkbox" aria-checked={allSelected} className="institution-picker-all"
           disabled={busy || !choices.length} onClick={() => setGroup(choices.map(({ id }) => id), !allSelected)}>

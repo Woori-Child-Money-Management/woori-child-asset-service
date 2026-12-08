@@ -260,9 +260,7 @@ export default function InitialDraftRecommendation({ draft, family, profile, onP
         <p className="server-plan-fineprint">
           {fullAllocation ? `예산 ${manWon(candidateTotal)}을 다 쓰고, ` : ""}{typeName ? `${typeName}에 맞춰 골랐어요.` : "선호도에 맞춰 골랐어요."}
         </p>
-        <button type="button" className="server-plan-link" disabled={pending || !candidate.canApply}
-          onClick={() => { startEditing(candidate); showStage("products"); }}>상품별 금액 바꾸기</button>
-        {footer(pending ? "계획 확인 중…" : "이 구성으로 하기", () => { startEditing(candidate); void compare(run, candidate); },
+        {footer("상품별 금액 조정하기", () => { startEditing(candidate); showStage("products"); },
           pending || !candidate.canApply)}
       </>}
       {!candidate && !pending && <div className="server-portfolio-links">

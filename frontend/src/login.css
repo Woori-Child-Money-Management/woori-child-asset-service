@@ -50,6 +50,11 @@
 }
 
 .auth-account-bar .button { min-height: 44px; width: auto; }
+:root .auth-session:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow)
+  > .auth-account-bar {
+  background: var(--color-sky);
+  border-bottom-color: var(--color-sky);
+}
 .auth-account-error { max-width: var(--app-width); margin: 0 auto; padding: var(--space-small) var(--page-gutter); }
 .auth-session > .app-shell, .auth-session > .auth-page { min-height: calc(100dvh - 44px); }
 
@@ -69,3 +74,8 @@
 }
 
 .family-service-intro .splash-actions { flex: none; }
+
+/* Keep the previous view mounted while the full menu is open. */
+.bank-view-content { display: contents; }
+.bank-view-content[hidden] { display: none; }
+.phone-display:has(.bank-view-content[hidden]) > #app-actions { display: none; }

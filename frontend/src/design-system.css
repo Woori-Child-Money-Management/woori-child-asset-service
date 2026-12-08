@@ -985,13 +985,21 @@
   font-size: var(--text-number);
 }
 
+/* 계획 준비 안내의 핵심 단어 강조 */
+:root .app-shell .plan-wait-title span {
+  color: var(--color-primary);
+}
+
 /* ───────── 홈: 위 블루 + 아래 흰 시트 (Figma "01 홈 (고도화)") ───────── */
+:root .app-shell:has(.main.screen-home) {
+  background: var(--color-primary);
+}
 :root .app-shell:has(.main.screen-home) .header {
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
 :root .main.screen-home {
-  background: var(--color-surface);
+  background: var(--color-primary);
 }
 :root .home-hero {
   margin-inline: calc(-1 * var(--page-gutter));
@@ -3598,6 +3606,61 @@
   font-weight: 400;
   color: var(--color-muted);
 }
+:root :is(.app-shell, .auth-page) .received-invitation {
+  padding: var(--page-gutter);
+  border: 0;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+  text-align: left;
+}
+:root :is(.app-shell, .auth-page) .received-invitation > .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-small);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-small) var(--space-medium);
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+:root :is(.app-shell, .auth-page) .received-invitation > .button svg {
+  flex: none;
+}
+:root :is(.app-shell, .auth-page) .received-invitation-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  margin-bottom: var(--space-small);
+}
+:root :is(.app-shell, .auth-page) .received-invitation-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+:root :is(.app-shell, .auth-page) .received-invitation-heading strong {
+  font-size: var(--text-body);
+  color: var(--color-ink);
+}
+:root :is(.app-shell, .auth-page) .received-invitation-heading p {
+  margin: 0;
+  font-size: var(--text-description);
+  line-height: 1.5;
+}
+:root :is(.app-shell, .auth-page) .received-invitation-expiry {
+  display: block;
+  margin-top: var(--space-small);
+  color: var(--color-muted);
+  font-size: var(--text-description);
+  line-height: 1.5;
+  text-align: center;
+}
 :root .app-shell .invite-response .invite-share {
   margin-top: 8px;
   display: grid;
@@ -4440,6 +4503,62 @@
 :root .app-shell .review-ask-top > strong {
   font-size: var(--text-section);
 }
+:root .app-shell .review-detail-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  min-height: 44px;
+  padding: var(--space-small) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: var(--text-description);
+  font-weight: 700;
+}
+:root .app-shell .review-detail-toggle svg {
+  transform: rotate(90deg);
+}
+:root .app-shell .review-detail-toggle[aria-expanded="true"] svg {
+  transform: rotate(-90deg);
+}
+:root .app-shell .review-transaction-details {
+  margin-bottom: var(--space-medium);
+  padding: var(--space-medium);
+  border-radius: var(--radius-control);
+  background: var(--color-gray-bg);
+  font-size: var(--text-description);
+}
+:root .app-shell .review-transaction-details ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root .app-shell .review-transaction-details li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  padding-block: var(--space-small);
+}
+:root .app-shell .review-transaction-details li + li {
+  border-top: 1px solid var(--color-border);
+}
+:root .app-shell .review-transaction-details li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:root .app-shell .review-transaction-details time {
+  display: block;
+  color: var(--color-muted);
+}
+:root .app-shell .review-transaction-details li strong {
+  display: block;
+  color: var(--color-ink);
+}
+:root .app-shell .review-transaction-details li b {
+  flex: none;
+  color: var(--color-ink);
+}
 :root .app-shell .review-ask-q {
   margin: 12px 0 0;
   font-size: var(--text-body);
@@ -4549,6 +4668,12 @@
 }
 :root .app-shell .child-count-pills button:last-child {
   font-size: 15px;
+}
+:root .app-shell .child-count-pills button:disabled {
+  background: var(--color-disabled);
+  border-color: var(--color-border);
+  color: var(--color-placeholder);
+  cursor: not-allowed;
 }
 :root .app-shell .child-count-pills button.active {
   background: var(--color-primary);

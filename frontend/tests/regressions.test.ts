@@ -1,9 +1,11 @@
 import { isDemoEnabled, hasConsecutiveDemoPeriods } from "../src/demo-mode";
+import { loadSavedFamilyPlan } from "../src/saved-family-plan";
+import { FinanceApiError, previewTotals, type AnalysisDraft, type ReviewGroup } from "../src/be2FinanceApi";
 import demoScenario from "../../infra/database/demo/be2-institution-selection/scenario.json";
 import { createUuid } from "../src/uuid";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { saveConsentSelection } from "../src/server-consents";
+import { restoreConsentSelection, saveConsentSelection } from "../src/server-consents";
 import { childrenWithoutActiveGoal } from "../src/server-goals";
 import { surveyProfileInput } from "../src/server-survey";
 import type { DashboardChild, DashboardSummary } from "../src/be2FinanceApi";
@@ -22,6 +24,29 @@ import {
   revisedMonthlyInput,
   type SurplusEvent,
 } from "../src/replan";
+
+test("preview retains summary-shared amounts when the owner reviews their transactions", () => {
+  const group = (groupId: string, category: ReviewGroup["category"], classification: ReviewGroup["classification"],
+    totalKrw: number | null): ReviewGroup => ({
+    groupId, category, classification, totalKrw, label: groupId, decisionMode: "INCLUDE_OR_EXCLUDE",
+    reasonCodes: [], itemCount: 1, transferId: null,
+  });
+  const draft: AnalysisDraft = {
+    analysisId: "analysis", status: "DRAFT", draftVersion: 1, analysisMonths: ["2026-09", "2026-10", "2026-11"],
+    warnings: [], preview: { autoIncomeTotalKrw: 15_000_000, autoFixedExpenseTotalKrw: 12_750_000, summaryOnly: true },
+    reviewGroups: [
+      group("owner-income", "INCOME", "INCLUDED", 7_500_000),
+      group("hidden-income", "INCOME", "INCLUDED", null),
+      group("hidden-expense", "FIXED_EXPENSE", "INCLUDED", null),
+      group("apartment", "FIXED_EXPENSE", "REVIEW_REQUIRED", 750_000),
+      group("contract-income", "INCOME", "REVIEW_REQUIRED", 180_000),
+    ],
+  };
+  assert.equal(previewTotals(draft, {}).monthlyAvailableKrw, 750_000);
+  assert.equal(previewTotals(draft, { apartment: "INCLUDE", "contract-income": "EXCLUDE" }).monthlyAvailableKrw, 500_000);
+  assert.equal(previewTotals(draft, { "hidden-income": "EXCLUDE" }).monthlyAvailableKrw, 750_000);
+  assert.equal(previewTotals(draft, { "owner-income": "EXCLUDE" }).monthlyAvgIncomeKrw, 2_500_000);
+});
 
 function scenario() {
   const state = createDemoState("existing");
@@ -42,6 +67,30 @@ test("server survey submission keeps risk caps, actual income score and provisio
   assert.equal(surveyProfileInput({ ...survey, risk: [0, 4, null, 4, 4] }), null);
 });
 
+test("service re-entry restores a confirmed child plan and does not mistake lookup failure for a new family", async () => {
+  const child: DashboardChild = { childId: "child", displayName: "시연 아이",
+    goal: { goalId: "goal", goalName: "교육", targetAmountKrw: 20000000, targetDate: "2036-12-01", monthlyBudgetKrw: 100000 },
+    planId: "confirmed-plan", revision: 1, confirmedMonthlyContributionKrw: 100000, forecast: null };
+  const dashboard = { children: [child] } as DashboardSummary;
+  const signal = new AbortController().signal;
+  let calls = 0;
+  assert.equal(await loadSavedFamilyPlan({ dashboard: async (received) => {
+    calls++; assert.equal(received, signal); return dashboard;
+  } }, signal), dashboard);
+  assert.equal(calls, 1);
+  for (const children of [[], [{ ...child, planId: null }], [{ ...child, goal: null }]]) {
+    assert.equal(await loadSavedFamilyPlan({ dashboard: async () => ({ ...dashboard, children }) }), null);
+  }
+  assert.equal(await loadSavedFamilyPlan({ dashboard: async () => {
+    throw new FinanceApiError("NO_ACCESSIBLE_CONFIRMED", "확정 분석 없음");
+  } }), null);
+  for (const error of [new FinanceApiError("FORBIDDEN", "권한 없음"),
+    new FinanceApiError("UPSTREAM_UNAVAILABLE", "연결 실패"), new Error("offline"),
+    new DOMException("Aborted", "AbortError")]) {
+    await assert.rejects(loadSavedFamilyPlan({ dashboard: async () => { throw error; } }), (reason) => reason === error);
+  }
+});
+
 test("first-plan entry excludes children with an active goal and unknown dashboard state", () => {
   const registered = ["active", "empty", "unknown"].map((id) => ({ childId: id, displayName: id, birthDate: "2024-01-01" }));
   const entry = (id: string, hasGoal: boolean): DashboardChild => ({ childId: id, displayName: id,
@@ -52,6 +101,38 @@ test("first-plan entry excludes children with an active goal and unknown dashboa
   assert.deepEqual(childrenWithoutActiveGoal(registered, dashboard).map((child) => child.childId), ["empty"]);
   assert.deepEqual(childrenWithoutActiveGoal([registered[0]!], dashboard), []);
   assert.deepEqual(childrenWithoutActiveGoal([], dashboard), []);
+});
+
+test("returning to connection restores active consent without requiring optional sharing", () => {
+  const bank: ServerConnection = { connectionId: "bank", institutionCode: "BANK", institutionName: "시연은행",
+    sector: "BANK", status: "CONNECTED", dataTypes: ["TRANSACTIONS"] };
+  const collection: ServerConsent = { consentId: "collection", consentType: "MYDATA_CONNECTION",
+    status: "ACTIVE", policyVersion: "mydata-2026.12",
+    scope: { sources: [{ institutionCode: "BANK", sector: "BANK", dataTypes: ["TRANSACTIONS"] }] } };
+  const analysis: ServerConsent = { consentId: "analysis", consentType: "ANALYSIS",
+    status: "ACTIVE", policyVersion: "analysis-2026.12", scope: {} };
+  const sharing: ServerConsent = { consentId: "share", consentType: "FAMILY_SHARE",
+    status: "ACTIVE", policyVersion: "share-2026.12", scope: { recipientGuardianId: "partner", level: "DETAIL" } };
+  const result = restoreConsentSelection([collection, analysis], [bank], "partner");
+  assert.equal(result.ready, true);
+  assert.deepEqual(result.selected, { collection: true, analysis: true, share: false });
+  assert.deepEqual(result.sources, [bank]);
+  const details = restoreConsentSelection([collection, analysis, sharing], [bank], "partner");
+  assert.equal(details.selected.share, true);
+  assert.equal(details.level, "DETAIL");
+  const changedPartner = restoreConsentSelection([collection, analysis, sharing], [bank], "new-partner");
+  assert.equal(changedPartner.selected.share, false);
+  assert.equal(changedPartner.level, "SUMMARY");
+  for (const status of ["EXPIRED", "REVOKED"] as const) {
+    assert.equal(restoreConsentSelection([{ ...collection, status }, analysis], [bank]).ready, false);
+    assert.equal(restoreConsentSelection([collection, { ...analysis, status }], [bank]).ready, false);
+    assert.equal(restoreConsentSelection([collection, analysis, { ...sharing, status }], [bank], "partner").selected.share, false);
+  }
+  assert.equal(restoreConsentSelection([collection, analysis], []).ready, false);
+  assert.equal(restoreConsentSelection([collection, analysis], [{ ...bank, status: "DISCONNECTED" }]).ready, false);
+  assert.equal(restoreConsentSelection([collection, analysis], [{ ...bank, status: "EXPIRED" }]).ready, false);
+  assert.equal(restoreConsentSelection([collection, analysis], [{ ...bank, dataTypes: ["UNCONSENTED"] }]).ready, false);
+  assert.equal(restoreConsentSelection([{ ...collection, scope: {} }, analysis], [bank]).ready, false);
 });
 
 test("live consent preserves the same selection and replaces a changed collection scope", async () => {

@@ -93,9 +93,9 @@ export function DemoBankHome({ name, animate, onMenu, onService }: {
   </main>;
 }
 
-export function DemoBankMenu({ name, onHome, onService, onLogout, ending, error }: {
+export function DemoBankMenu({ name, onBack, onService, onLogout, ending, error }: {
   name: string;
-  onHome: () => void;
+  onBack: () => void;
   onService: () => void;
   onLogout: () => void;
   ending: boolean;
@@ -104,7 +104,7 @@ export function DemoBankMenu({ name, onHome, onService, onLogout, ending, error 
   const benefits = useRef<HTMLHeadingElement>(null);
   return <main className="demo-bank demo-bank-directory">
     <header className="demo-bank-header">
-      <button type="button" className="demo-bank-icon-button" aria-label="뱅킹 홈으로" onClick={onHome}>
+      <button type="button" className="demo-bank-icon-button" aria-label="이전 화면으로" onClick={onBack}>
         <Icon name="back" size={20} />
       </button>
       <strong className="demo-bank-menu-user">{name}님</strong>

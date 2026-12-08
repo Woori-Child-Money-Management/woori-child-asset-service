@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import App from "./App";
 import { AuthError, createFamily, onSessionExpired, readAccount, restoreAccount, signIn, signOut, type Account } from "./authApi";
 import { DemoBankHome, DemoBankLaunch, DemoBankMenu, readBankView, type BankView } from "./DemoBanking";
-import { financeApi } from "./be2FinanceApi";
+import { financeApi, type DashboardSummary, type ServerFamily } from "./be2FinanceApi";
+import { loadSavedFamilyPlan } from "./saved-family-plan";
 import { Button, Field, Icon, Notice } from "./components";
 import { ReceivedFamilyInvitations } from "./ServerOnboarding";
 import "./login.css";
@@ -13,6 +14,10 @@ function errorText(error: unknown, fallback: string) {
 
 export default function AuthenticatedApp() {
   const [bankView, setBankView] = useState(readBankView);
+  const [contentView, setContentView] = useState<Exclude<BankView, "menu">>(() => {
+    const view = readBankView();
+    return view === "menu" ? "home" : view;
+  });
   const [animateHome, setAnimateHome] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [account, setAccount] = useState<Account>();
@@ -26,6 +31,7 @@ export default function AuthenticatedApp() {
     function syncBankView() {
       const view = readBankView();
       setBankView(view);
+      if (view !== "menu") setContentView(view);
       if (view !== "home") setAnimateHome(false);
       window.scrollTo(0, 0);
     }
@@ -57,6 +63,7 @@ export default function AuthenticatedApp() {
 
   function navigate(view: BankView) {
     setBankView(view);
+    if (view !== "menu") setContentView(view);
     if (view !== "home") setAnimateHome(false);
     window.location.hash = view;
     window.scrollTo(0, 0);
@@ -101,17 +108,10 @@ export default function AuthenticatedApp() {
 
   const openFamilyService = () => navigate("family-service");
 
-  if (bankView === "home") {
-    return <DemoBankHome name={account.displayName} animate={animateHome}
-      onMenu={() => navigate("menu")} onService={openFamilyService} />;
-  }
-
-  if (bankView === "menu") {
-    return <DemoBankMenu name={account.displayName} ending={ending} error={logoutError}
-      onHome={() => navigate("home")} onService={openFamilyService} onLogout={() => void logout()} />;
-  }
-
-  return <div className="auth-session">
+  return <>
+    <div className="bank-view-content" hidden={bankView === "menu"}>
+    {contentView === "home" ? <DemoBankHome name={account.displayName} animate={animateHome}
+      onMenu={() => navigate("menu")} onService={openFamilyService} /> : <div className="auth-session">
     <header className="auth-account-bar">
       <Button variant="text" onClick={() => navigate("menu")}>전체 메뉴</Button>
       <Button variant="text" disabled={ending} onClick={() => void logout()}>
@@ -119,25 +119,69 @@ export default function AuthenticatedApp() {
       </Button>
     </header>
     {logoutError && <div className="auth-account-error"><Notice warning>{logoutError}</Notice></div>}
-    {bankView === "family-service" && <main className="app-shell splash-screen family-service-intro">
-      <div className="splash-body">
-        <h1 className="splash-title">우리 아이<br /><span>WON해</span></h1>
-        <p className="splash-lead">엄마 아빠가 함께 준비하는<br />우리 아이의 내일</p>
-      </div>
-      <div className="splash-actions">
-        <Button onClick={() => navigate("family-plan")}>우리 아이 계획 시작하기</Button>
-        <Button variant="secondary" onClick={() => navigate("family-invitation")}>초대 코드로 참여하기</Button>
-      </div>
-    </main>}
-    {bankView === "family-plan" && (family
+    {contentView === "family-service" && <FamilyServiceEntry
+      key={`${account.guardianId}:${familyId ?? "none"}`} guardianId={account.guardianId} family={family}
+      onStart={() => navigate("family-plan")} onInvite={() => navigate("family-invitation")}
+      onJoined={async () => {
+        setAccount(await readAccount());
+        navigate("family-plan");
+      }} />}
+    {contentView === "family-plan" && (family
       ? <App key={`${family.guardianId}:${family.familyId}`} serverFamily={family} startAtRegistration />
       : <NoFamily key={account.guardianId} account={account} onAccount={setAccount} />)}
-    {bankView === "family-invitation" && <NoFamily key={`${account.guardianId}:invitation`}
+    {contentView === "family-invitation" && <NoFamily key={`${account.guardianId}:invitation`}
       account={account} invitationOnly onAccount={(value) => {
         setAccount(value);
         navigate("family-plan");
       }} />}
-  </div>;
+    </div>}
+    </div>
+    {bankView === "menu" && <DemoBankMenu name={account.displayName} ending={ending} error={logoutError}
+      onBack={() => navigate(contentView)} onService={openFamilyService} onLogout={() => void logout()} />}
+  </>;
+}
+
+function FamilyServiceEntry({ guardianId, family, onStart, onInvite, onJoined }: {
+  guardianId: string;
+  family?: ServerFamily;
+  onStart: () => void;
+  onInvite: () => void;
+  onJoined: () => Promise<void>;
+}) {
+  const [savedPlan, setSavedPlan] = useState<DashboardSummary | null | undefined>(() => family ? undefined : null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!family) return;
+    const controller = new AbortController();
+    void loadSavedFamilyPlan(financeApi(family.guardianId, family.familyId), controller.signal)
+      .then((dashboard) => { if (!controller.signal.aborted) setSavedPlan(dashboard); })
+      .catch(() => {
+        if (!controller.signal.aborted) setError("저장된 계획을 확인하지 못했어요. 다시 확인해 주세요.");
+      });
+    return () => controller.abort();
+  }, [family, attempt]);
+
+  if (error || savedPlan === undefined) {
+    return <AuthPanel title="저장된 계획 확인">
+      {error ? <>
+        <Notice warning>{error}</Notice>
+        <Button onClick={() => { setError(""); setAttempt((value) => value + 1); }}>다시 확인하기</Button>
+      </> : <p role="status">저장된 계획을 확인하고 있어요.</p>}
+    </AuthPanel>;
+  }
+  if (savedPlan && family) return <App serverFamily={family} initialDashboard={savedPlan} />;
+  return <main className="app-shell splash-screen family-service-intro">
+    <div className="splash-body">
+      <h1 className="splash-title">우리 아이<br /><span>WON해</span></h1>
+      <p className="splash-lead">엄마 아빠가 함께 준비하는<br />우리 아이의 내일</p>
+      <ReceivedFamilyInvitations family={{ guardianId, familyId: family?.familyId ?? "" }} onJoined={onJoined} />
+    </div>
+    <div className="splash-actions">
+      <Button onClick={onStart}>우리 아이 계획 시작하기</Button>
+      <Button variant="secondary" onClick={onInvite}>초대 코드로 참여하기</Button>
+    </div>
+  </main>;
 }
 
 function AuthPanel({ title, children, onBack, busy }: {

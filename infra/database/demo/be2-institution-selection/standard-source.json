@@ -358,7 +358,7 @@
       ],
       "transactions": [
         {
-          "trans_dtime": "20261013101038",
+          "trans_dtime": "20261013101001",
           "trans_no": "MC-2026-10-019",
           "trans_type": "03",
           "trans_class": "계좌이체",

@@ -55,3 +55,11 @@ spring:
       on-profile: local
   flyway:
     locations: classpath:db/migration,classpath:db/migration-local
+
+mock:
+  analysis:
+    follow-up-instant: "2027-03-04T01:00:00Z"
+
+be4:
+  month:
+    demo-as-of: "2027-03-04T01:00:00Z"

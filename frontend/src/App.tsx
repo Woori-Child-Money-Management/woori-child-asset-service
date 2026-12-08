@@ -1,4 +1,5 @@
 import { createUuid } from "./uuid";
+import { loadSavedFamilyPlan } from "./saved-family-plan";
 import ServerReviewFlow, { type ServerReviewStage } from "./ServerReviewFlow";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -15,7 +16,7 @@ import { duration, initialState, loadState, money, STORAGE_KEY, type Screen, typ
 import { applyDraftPatch, createSavedPlan, validPortfolio } from "./planning";
 import { createDemoState } from "./demo";
 import { mockApi, type AnalysisMode } from "./services";
-import { financeApi, FinanceApiError, type AnalysisDraft, type ConfirmedAnalysis, type DashboardSummary, type GoalDraft, type RegisteredChild, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
+import { financeApi, type AnalysisDraft, type ConfirmedAnalysis, type DashboardSummary, type GoalDraft, type RegisteredChild, type ServerFamily, type InvestmentProfile } from "./be2FinanceApi";
 import Onboarding, { onboardingScreens } from "./Onboarding";
 import Registration from "./Registration";
 import Home from "./Home";
@@ -152,12 +153,14 @@ function confirmedAnalysisState(analysis: DashboardSummary["financeSummary"]): S
   };
 }
 
-export default function App({ serverFamily, startAtHome = false, startAtRegistration = false, startAtInvitation = false, receivedInvitation }: {
+export default function App({ serverFamily, startAtHome = false, startAtRegistration = false, startAtInvitation = false, receivedInvitation, initialDashboard }: {
   serverFamily?: ServerFamily; startAtHome?: boolean; startAtRegistration?: boolean; startAtInvitation?: boolean;
   receivedInvitation?: { invitationId: string; token: string };
+  initialDashboard?: DashboardSummary;
 }) {
   const [s, setS] = useState<State>(() => serverFamily
-    ? { ...structuredClone(initialState), screen: startAtInvitation ? "invite" : startAtHome ? "home" : startAtRegistration ? "start" : "splash" }
+    ? { ...structuredClone(initialState), screen: initialDashboard ? "home" : startAtInvitation ? "invite" : startAtHome ? "home" : startAtRegistration ? "start" : "splash",
+      ...(initialDashboard ? { registrationCompleted: true, confirmedAnalysis: confirmedAnalysisState(initialDashboard.financeSummary) } : {}) }
     : loadState());
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -165,12 +168,14 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const [saving, setSaving] = useState(false);
   const [storageFailed, setStorageFailed] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
+  const [homeHeaderHidden, setHomeHeaderHidden] = useState(false);
+  const homeScroll = useRef({ top: 0, distance: 0, ignoreUntil: 0 });
   const [promptOpen, setPromptOpen] = useState(false);
   const [serverDrafts, setServerDrafts] = useState<Record<string, GoalDraft>>({});
   const [pendingChildren, setPendingChildren] = useState<State["children"]>([]);
   const [capsuleChild, setCapsuleChild] = useState<string>();
-  const [serverDashboard, setServerDashboard] = useState<DashboardSummary>();
-  const [checkingSavedPlan, setCheckingSavedPlan] = useState(Boolean(serverFamily));
+  const [serverDashboard, setServerDashboard] = useState<DashboardSummary | undefined>(initialDashboard);
+  const [checkingSavedPlan, setCheckingSavedPlan] = useState(Boolean(serverFamily && !initialDashboard));
   const [savedPlanCheckError, setSavedPlanCheckError] = useState("");
   const [savedPlanCheckAttempt, setSavedPlanCheckAttempt] = useState(0);
   const [serverReviewStage, setServerReviewStage] = useState<ServerReviewStage>("surplus-proposal");
@@ -192,15 +197,16 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     requestId = useRef(0);
   const navigation = useRef<Screen[]>([]);
   const connectionReturn = useRef<Screen>("family");
+  const analysisReturn = useRef<Screen>("connect");
   const screen = s.screen;
   const displayScreen = serverFamily && screen === "portfolio" ? serverPlanStage
     : serverFamily && screen === "surplus-proposal" ? serverReviewStage : screen;
   useEffect(() => {
-    if (!serverFamily) return;
+    if (!serverFamily || (initialDashboard && savedPlanCheckAttempt === 0)) return;
     const controller = new AbortController();
-    void financeApi(serverFamily.guardianId, serverFamily.familyId).dashboard(controller.signal)
+    void loadSavedFamilyPlan(financeApi(serverFamily.guardianId, serverFamily.familyId), controller.signal)
       .then((dashboard) => {
-        if (controller.signal.aborted || !dashboard.children.some((child) => child.goal && child.planId)) return;
+        if (controller.signal.aborted || !dashboard) return;
         setServerDashboard(dashboard);
         setServerJoining(false);
         setS((state) => ({
@@ -210,21 +216,22 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           confirmedAnalysis: confirmedAnalysisState(dashboard.financeSummary),
         }));
       })
-      .catch((reason: unknown) => {
+      .catch(() => {
         if (controller.signal.aborted) return;
-        if (reason instanceof FinanceApiError && ["NO_ACCESSIBLE_CONFIRMED", "FORBIDDEN"].includes(reason.code)) return;
         setSavedPlanCheckError("저장된 계획을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setCheckingSavedPlan(false);
       });
     return () => controller.abort();
-  }, [serverFamily, savedPlanCheckAttempt]);
+  }, [serverFamily, savedPlanCheckAttempt, initialDashboard]);
 
   const update = (patch: Partial<State>, affectsPlan = false) =>
     setS((prev) => applyDraftPatch(prev, patch, affectsPlan));
   /** patch가 있으면 화면 이동과 같이 저장하고, 이동 조건도 그 값을 반영해 검사해요. */
   const go = (requested: Screen, patch?: Partial<State>) => {
+    setHomeHeaderHidden(false);
+    homeScroll.current = { top: 0, distance: 0, ignoreUntil: 0 };
     if (serverFamily && !["splash", "start", "invite", "connect", "household-analysis", "child-count", "child", "goal", "home", "dashboard", "products", "survey-intro", "survey", "survey-result", "portfolio", "surplus-proposal", "won-service", "capsule"].includes(requested)) return;
     const view: State = patch ? { ...s, ...patch } : s;
     // 05 자녀별 목표 설정이 가계 분석·예산 입력을 함께 맡아요.
@@ -253,13 +260,18 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
     setError("");
     if (serverFamily && next === "portfolio" && screen !== "portfolio") setServerPlanStage("portfolio");
     if (serverFamily && requested !== "invite") setServerJoining(false);
-    if (serverFamily && next === "household-analysis" && screen !== next) setServerFreshAnalysis(screen === "connect");
+    if (serverFamily && next === "household-analysis" && screen !== next) {
+      analysisReturn.current = screen;
+      setServerFreshAnalysis(screen === "connect");
+    }
     setPromptOpen(false);
     update({ ...patch, screen: next });
     window.scrollTo(0, 0);
   };
   const notify = (message: string) => setToast(message);
   const back = () => {
+    setHomeHeaderHidden(false);
+    homeScroll.current = { top: 0, distance: 0, ignoreUntil: 0 };
     if (serverFamily) {
       if (screen === "survey" && s.survey.index > 0) update({ survey: { ...s.survey, index: s.survey.index - 1 } });
       else if (screen === "survey") go("survey-intro");
@@ -282,7 +294,15 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       else if (screen === "start") go("splash");
       else if (screen === "invite") go("splash");
       else if (screen === "connect") go("start");
-      else if (screen === "household-analysis") go(navigation.current.at(-1) === "home" ? "home" : "connect");
+      else if (screen === "household-analysis") {
+        const target = analysisReturn.current;
+        const returnIndex = navigation.current.lastIndexOf(target);
+        if (returnIndex >= 0) navigation.current = navigation.current.slice(0, returnIndex);
+        setError("");
+        setPromptOpen(false);
+        update({ screen: target });
+        window.scrollTo(0, 0);
+      }
       else if (screen === "products" || screen === "won-service" || screen === "capsule") go("home");
       else if (screen === "child-count") go("household-analysis");
       else if (screen === "child" && navigation.current.at(-1) === "child-count") go("child-count");
@@ -720,12 +740,9 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
             )}
         </div>
       ) : (
-      <header className={`header ${["home", "start"].includes(screen) ? "start-header" : ""}`}>
-        {["home", "start"].includes(screen) ? (
-          <button className="brand-mark" aria-label="홈으로 이동" onClick={() => go("home")}>
-            <Icon name="spark" size={18} />
-          </button>
-        ) : (
+      <header className={`header ${["home", "start"].includes(screen) ? "start-header" : ""} ${screen === "home" && homeHeaderHidden ? "home-header-hidden" : ""}`}
+        aria-hidden={screen === "home" && homeHeaderHidden ? true : undefined}>
+        {!["home", "start"].includes(screen) && (
           <button className="icon-button" aria-label="뒤로 가기" onClick={back} disabled={serverPlanBusy}>
             <Icon name="back" />
           </button>
@@ -769,6 +786,30 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       )}
       <main
         key={screen}
+        onScroll={screen === "home" ? (event) => {
+          const element = event.currentTarget;
+          const top = Math.max(0, element.scrollTop);
+          const previous = homeScroll.current;
+          const delta = top - previous.top;
+          previous.top = top;
+          if (top <= 0) {
+            previous.distance = 0;
+            if (homeHeaderHidden) setHomeHeaderHidden(false);
+            return;
+          }
+          // Changing the header height can clamp scrollTop at the end of the page.
+          // Ignore that layout movement while the header animation is running.
+          if (performance.now() < previous.ignoreUntil) return;
+          previous.distance = Math.sign(delta) === Math.sign(previous.distance)
+            ? previous.distance + delta : delta;
+          if (Math.abs(previous.distance) < 12) return;
+          const hidden = previous.distance > 0;
+          previous.distance = 0;
+          if (hidden !== homeHeaderHidden) {
+            previous.ignoreUntil = performance.now() + 240;
+            setHomeHeaderHidden(hidden);
+          }
+        } : undefined}
         className={`main screen-${displayScreen} ${[...onboardingScreens, ...surveyScreens, "assets", "household-analysis"].includes(screen) ? "compact-screen" : ""}`}
       >
         {storageFailed && (
