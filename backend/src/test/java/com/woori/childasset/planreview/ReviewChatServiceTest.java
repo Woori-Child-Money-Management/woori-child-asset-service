@@ -110,6 +110,21 @@ class ReviewChatServiceTest {
     }
 
     @Test
+    void whyTheAlertCameIsAnsweredFromTheRealTrend() {
+        assertThat(ChatRules.asksWhyAlert("왜 이런 알림이 왔어?")).isTrue();
+        assertThat(ChatRules.asksWhyAlert("이 안내는 무슨 뜻이야")).isTrue();
+        assertThat(ChatRules.asksWhyAlert("월 35만 원으로 줄여줘")).isFalse();
+        assertThat(ChatRules.asksWhyAlert("왜 펀드만 줄었어?")).isFalse();
+        var trend = new ReviewStore.AvailabilityTrend(500_000, List.of(
+                new ReviewStore.MonthlyAvailability(java.time.YearMonth.of(2026, 12), 450_000),
+                new ReviewStore.MonthlyAvailability(java.time.YearMonth.of(2027, 1), 380_100),
+                new ReviewStore.MonthlyAvailability(java.time.YearMonth.of(2027, 2), 357_100)));
+        assertThat(ReviewChatService.alertReason(trend, 400_000)).isEqualTo(
+                "월 가용금액이 처음 기준 50만 원에서 12월 45만 원, 1월 380,100원, 2월 357,100원으로 3개월 연속 줄었어요."
+                        + " 지금 매달 넣는 40만 원보다 적어져서, 납입액을 다시 볼 수 있게 안내를 드렸어요.");
+    }
+
+    @Test
     void keepingThePlanOnlyPointsToTheButton() {
         assertThat(ChatRules.interpret("그냥 지금대로 할래", CURRENT).action()).isEqualTo(Action.KEEP);
         assertThat(ChatRules.interpret("이대로 둘래요", CURRENT).action()).isEqualTo(Action.KEEP);

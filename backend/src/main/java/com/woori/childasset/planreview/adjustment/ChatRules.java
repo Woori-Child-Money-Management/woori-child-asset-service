@@ -23,7 +23,15 @@ public final class ChatRules {
     private static final Pattern QUESTION = Pattern.compile("\\?|왜|뭐|무엇|어떻게|얼마나|언제|설명|알려\\s*줘|궁금");
     private static final Pattern PROTECT = Pattern.compile("유지|그대로|지키|살리|남기|줄이지\\s*말|건드리지\\s*말");
 
+    private static final Pattern WHY_ALERT = Pattern.compile(
+            "(왜|이유|무슨|어째서).*(알림|안내)|(알림|안내).*(왜|이유|뭐야|뭔데|무슨)");
+
     private ChatRules() {}
+
+    /** '왜 이런 알림이 왔어?'처럼 하락 안내를 받은 이유를 묻는지. */
+    public static boolean asksWhyAlert(String text) {
+        return text != null && WHY_ALERT.matcher(text).find();
+    }
 
     /** 문장에서 원 단위 금액 하나를 읽는다. "30만", "35만 5천원", "300,000원", "5천원". */
     public static Optional<Long> amount(String text) {

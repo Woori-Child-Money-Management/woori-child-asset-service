@@ -82,6 +82,11 @@ public class ReviewChatService {
         // 사람 가드레일: '지금대로 할래'처럼 유지를 말하면 모델을 거치지 않고 유지 버튼 안내만 한다.
         // 유지·확정은 보호자가 버튼으로만 하므로, 모델이 계산을 제안하거나 다른 말을 덧붙이지 않게 한다.
         if (intent.action() == Action.KEEP) return compose(intent, current, "RULES");
+        // '왜 알림이 왔어?'는 시연에서 꼭 나오는 질문이라, 모델이 조회를 빠뜨려도 틀리지 않게
+        // 백엔드가 가진 실제 가용금액 추이로 답한다. (숫자는 모두 확정된 분석 결과)
+        if (ChatRules.asksWhyAlert(text) && detail.availabilityTrend() != null)
+            return new ChatReply("QUESTION", null, intent.preference().name(),
+                    alertReason(detail.availabilityTrend(), current), "RULES", List.of());
         var tools = new ReviewChatTools(flow, user, eventId, child, plan, planning.conditions(plan),
                 planning, store.productNames(plan.planId(), plan.revisionNo()),
                 trend(detail.availabilityTrend(), event.detectedMonth()), text);
@@ -179,6 +184,23 @@ public class ReviewChatService {
             case KEEP_RATIO -> " 처음 정한 비율대로 줄일게요.";
             case NONE -> "";
         };
+    }
+
+    /** 하락 안내를 받은 이유. 처음 기준과 최근 달 가용금액, 지금 월 납입액만으로 만든다. */
+    static String alertReason(ReviewStore.AvailabilityTrend trend, long current) {
+        var text = new StringBuilder("월 가용금액이 처음 기준 ").append(won(trend.baselineAvailableKrw())).append("에서 ");
+        var months = trend.months();
+        for (int i = 0; i < months.size(); i++) {
+            var month = months.get(i);
+            text.append(month.month().getMonthValue()).append("월 ").append(won(month.availableKrw()))
+                    .append(i == months.size() - 1 ? "으로 " : ", ");
+        }
+        text.append(months.size()).append("개월 연속 줄었어요.");
+        if (!months.isEmpty() && months.get(months.size() - 1).availableKrw() < current)
+            text.append(" 지금 매달 넣는 ").append(won(current)).append("보다 적어져서, 납입액을 다시 볼 수 있게 안내를 드렸어요.");
+        else
+            text.append(" 그래서 지금 납입 계획을 다시 볼 수 있게 안내를 드렸어요.");
+        return text.toString();
     }
 
     /** 조회 도구에 넣을 월 가용금액 추이. */
