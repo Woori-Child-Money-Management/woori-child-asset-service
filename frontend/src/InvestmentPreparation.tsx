@@ -1,142 +1,172 @@
 import { useEffect, useState } from 'react';
 import { Button, Card, Icon, Notice } from './components';
-import { financeApi, type DashboardDetail, type ServerFamily } from './be2FinanceApi';
+import { financeApi, type ServerFamily } from './be2FinanceApi';
 import type { Child } from './model';
 import type { FlowProps } from './Registration';
 import ChildService from './ChildService';
-import { investmentLessons, investmentRules, investmentBasicsComplete, investmentItems, readInvestmentPrinciples,
-  saveInvestmentPrinciples, type InvestmentAnswers, type InvestmentPrinciples } from './investment-preparation';
+import { investmentTypes } from './investment-policy';
+import { manWon } from './man-won';
+import { availableForSecurities, childAge, createSecuritiesAccount, readSecuritiesAccount,
+  recommendedSecuritiesAmount, saveSecuritiesAccount, securitiesTerms, securitiesSavingsDays,
+  validateSecuritiesSavings, type SecuritiesSavingsMode } from './securities-account';
 import './investment-preparation.css';
 
-const won = (value: number) => `${value.toLocaleString('ko-KR')}원`;
-const stepLabels = ['계획 살펴보기', '기초 알아보기', '우리 가족 원칙'];
+const steps = ['안내', '보호자 확인', '계좌 설정', '완료'];
+type GuardianContext = { name: string; relationship: string | null; available: number; monthlyAvailable: number; investmentType: string | null };
 
-export default function InvestmentPreparation({ childOptions, family, parent, footer, go, viewPlan }: {
+export default function InvestmentPreparation({ childOptions, family, parent, footer, go }: {
   childOptions: Child[]; family?: ServerFamily; parent: string;
   footer: FlowProps['footer']; go: FlowProps['go']; viewPlan?: (childId: string) => void;
 }) {
-  return <ChildService childOptions={childOptions} family={family} parent={parent} footer={footer} go={go}
-    emptyTitle={<>아이와 함께할 투자,<br />기초부터 알아봐요</>}
-    render={(child, scope) => <InvestmentEditor key={`${scope}:${child.id}`} child={child} scope={scope}
-      family={family} footer={footer} back={() => go('home')} viewPlan={viewPlan ? () => viewPlan(child.id) : undefined} />} />;
+  const [childId, setChildId] = useState<string>();
+  return <ChildService childOptions={childOptions} family={family} parent={parent} footer={footer} go={go} initialChildId={childId}
+    emptyTitle={<>아이의 증권 계좌,<br />함께 준비해 볼까요?</>}
+    render={(child, scope, children) => <SecuritiesOpening key={`${scope}:${child.id}`} child={child} children={children}
+      scope={scope} family={family} parent={parent} onChild={setChildId} footer={footer} back={() => go('home')} />} />;
 }
 
-function InvestmentEditor({ child, scope, family, footer, back, viewPlan }: {
-  child: Child; scope: string; family?: ServerFamily; footer: FlowProps['footer']; back: () => void; viewPlan?: () => void;
+function SecuritiesOpening({ child, children, scope, family, parent, onChild, footer, back }: {
+  child: Child; children: Child[]; scope: string; family?: ServerFamily; parent: string;
+  onChild: (id: string) => void; footer: FlowProps['footer']; back: () => void;
 }) {
   const [initial] = useState(() => {
-    try { return { plan: readInvestmentPrinciples(scope, child.id), error: '' }; }
-    catch { return { plan: null, error: '저장된 투자 원칙을 읽지 못했어요. 기초 내용을 확인한 뒤 다시 저장해 주세요.' }; }
+    try { return { account: readSecuritiesAccount(scope, child.id), error: '' }; }
+    catch { return { account: null, error: '저장된 계좌 설정을 읽지 못했어요. 브라우저 저장 상태를 확인해 주세요.' }; }
   });
-  const [saved, setSaved] = useState(initial.plan);
-  const [stage, setStage] = useState(initial.plan ? 3 : 0);
-  const [answers, setAnswers] = useState<InvestmentAnswers>(initial.plan?.answers ?? {});
-  const [rules, setRules] = useState<string[]>(initial.plan?.rules ?? []);
+  const [account, setAccount] = useState(initial.account);
+  const [stage, setStage] = useState(initial.account ? 3 : 0);
+  const [context, setContext] = useState<GuardianContext>();
+  const [lookupError, setLookupError] = useState('');
+  const [retry, setRetry] = useState(0);
   const [issue, setIssue] = useState(initial.error);
-  const [lookup, setLookup] = useState<{ detail: DashboardDetail | null; error: boolean }>();
-  const [attempt, setAttempt] = useState(0);
+  const [relationshipConfirmed, setRelationshipConfirmed] = useState(false);
+  const [agreed, setAgreed] = useState<string[]>([]);
+  const [alias, setAlias] = useState(initial.account?.alias ?? `${child.name}의 첫 투자`);
+  const [risk, setRisk] = useState(initial.account?.investmentType ?? '');
+  const [riskEdited, setRiskEdited] = useState(false);
+  const [amount, setAmount] = useState(String(initial.account?.monthlyAmount || ''));
+  const [savingsMode, setSavingsMode] = useState<SecuritiesSavingsMode>(initial.account ? initial.account.monthlyAmount > 0 ? 'now' : 'later' : '');
+  const [savingsDay, setSavingsDay] = useState(String(initial.account?.monthlyDay ?? ''));
+  const [view, setView] = useState<'complete' | 'savings' | 'account'>('complete');
   const guardianId = family?.guardianId, familyId = family?.familyId;
   useEffect(() => {
     if (!guardianId || !familyId) return;
+    let active = true;
     const controller = new AbortController();
-    void financeApi(guardianId, familyId).dashboardChild(child.id, controller.signal).then((detail) => {
-      if (!controller.signal.aborted) setLookup({ detail, error: false });
-    }).catch(() => { if (!controller.signal.aborted) setLookup({ detail: null, error: true }); });
-    return () => controller.abort();
-  }, [guardianId, familyId, child.id, attempt]);
-  const detail = lookup?.detail ?? null;
-  const items = investmentItems(detail);
-  const monthly = items.reduce((total, item) => total + item.monthlyAmountKrw, 0);
-  const complete = investmentBasicsComplete(answers);
-  const correctCount = investmentLessons.filter((lesson) => answers[lesson.key] === lesson.answer).length;
-  function save() {
-    if (!complete || rules.length === 0) return;
-    const plan: InvestmentPrinciples = { version: 1, answers, rules };
-    try { saveInvestmentPrinciples(scope, child.id, plan); setSaved(plan); setIssue(''); setStage(3); }
-    catch { setIssue('투자 원칙을 저장하지 못했어요. 선택한 내용은 유지되니 브라우저의 저장 공간 설정을 확인해 주세요.'); }
+    const api = financeApi(guardianId, familyId);
+    setLookupError('');
+    void Promise.all([api.family(controller.signal), api.dashboard(controller.signal), api.profile()]).then(([membership, dashboard, profile]) => {
+      if (!active) return;
+      const me = membership.members.find((member) => member.guardianId === guardianId);
+      if (!me) throw new Error('보호자 정보를 확인하지 못했어요.');
+      setContext({ name: me.displayName, relationship: me.relationship,
+        monthlyAvailable: dashboard.financeSummary.monthlyAvailableKrw,
+        available: availableForSecurities(dashboard.financeSummary.monthlyAvailableKrw, dashboard.remainingKrw),
+        investmentType: profile.profile?.investmentType ?? null });
+    }).catch(() => { if (active) setLookupError('보호자와 가구 정보를 불러오지 못했어요. 다시 확인해 주세요.'); });
+    return () => { active = false; controller.abort(); };
+  }, [guardianId, familyId, retry]);
+  const selectedRisk = riskEdited || account ? risk : context?.investmentType ?? risk;
+  const capacity = context?.available ?? 0;
+  const recommended = recommendedSecuritiesAmount(capacity);
+  const savings = validateSecuritiesSavings(savingsMode, amount, savingsDay, context ? capacity : null);
+  const validAmount = savings.valid;
+  const requiredAgreed = securitiesTerms.filter((term) => term.required).every((term) => agreed.includes(term.key));
+  const guardianReady = family ? Boolean(context?.relationship) : true;
+  const canContinue = guardianReady && relationshipConfirmed && requiredAgreed;
+  const riskValid = investmentTypes.some((type) => type.code === selectedRisk);
+  const age = childAge(child.birth);
+  const relation = context?.relationship === 'MOTHER' ? '엄마' : context?.relationship === 'FATHER' ? '아빠' : parent === 'mom' ? '엄마' : parent === 'dad' ? '아빠' : '보호자';
+  const next = (step: number) => { setIssue(''); setStage(step); };
+  function openAccount() {
+    if (account || !canContinue || !alias.trim() || alias.trim().length > 20 || !riskValid || !validAmount) return;
+    try {
+      const saved = createSecuritiesAccount({ alias: alias.trim(), investmentType: selectedRisk, monthlyAmount: savings.amount, monthlyDay: savings.day, agreedTerms: agreed });
+      saveSecuritiesAccount(scope, child.id, saved);
+      setAccount(saved); next(3);
+    } catch { setIssue('계좌 설정을 저장하지 못했어요. 입력은 유지되니 다시 시도해 주세요.'); }
   }
-  return <>
-    <ol className="allowance-progress" aria-label="투자 준비 단계">
-      {stepLabels.map((label, index) => <li key={label} className={Math.min(stage, 2) >= index ? 'is-done' : ''}
-        aria-current={Math.min(stage, 2) === index ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}
-    </ol>
-    <div className="allowance-heading"><p className="allowance-eyebrow">이해하고 시작하는, 아이의 내일</p>
-      <h1>{stage === 0 ? <>{child.name}의 투자,<br />어떤 준비가 필요할까요?</>
-        : stage === 1 ? <>투자 전에 알아둘<br />세 가지를 살펴봐요</>
-        : stage === 2 ? <>아이를 위한 투자,<br />우리 가족의 원칙을 정해요</>
-        : <>{child.name}의<br />투자 원칙이 생겼어요</>}</h1>
-      <p>{stage === 0 ? '확정 계획을 살펴보고, 투자 기초부터 차근차근 알아봐요.'
-        : stage === 1 ? '짧은 설명을 읽고 OX 질문에 답해 보세요.'
-        : stage === 2 ? '함께 지킬 수 있는 원칙을 하나 이상 골라요.' : '계획을 살펴볼 때 우리 가족의 약속도 떠올려 보세요.'}</p>
+  function saveSavings() {
+    if (!account || !validAmount) return;
+    try {
+      const saved = { ...account, monthlyAmount: savings.amount, monthlyDay: savings.day };
+      saveSecuritiesAccount(scope, child.id, saved); setAccount(saved); setView('account'); setIssue('');
+    } catch { setIssue('자동 적립 설정을 저장하지 못했어요. 다시 시도해 주세요.'); }
+  }
+  const savingsField = <div className="securities-field securities-savings">
+    <span className="securities-field-title">월 자동 적립</span>
+    <fieldset className="securities-savings-mode"><legend className="sr-only">자동 적립 설정 시점</legend>
+      <label><input type="radio" name="securities-savings-mode" value="now" checked={savingsMode === 'now'} disabled={!context || capacity < 1000} onChange={() => setSavingsMode('now')} /><span>지금 설정하기</span></label>
+      <label><input type="radio" name="securities-savings-mode" value="later" checked={savingsMode === 'later'} onChange={() => setSavingsMode('later')} /><span>나중에 설정하기</span></label>
+    </fieldset>
+    {context ? <div className="securities-budget-info"><span>월 가용금액 <b>{manWon(context.monthlyAvailable)}</b></span><span>기존 계획을 뺀 추가 적립 한도 <b>{manWon(capacity)}</b></span></div>
+      : <p className="allowance-hint">가용금액을 확인한 뒤 설정할 수 있어요. 지금은 ‘나중에 설정하기’를 선택할 수 있어요.</p>}
+    {context && capacity < 1000 && <p className="allowance-hint">지금은 추가로 적립할 여유가 없어요. 계좌를 준비한 뒤 금액을 설정해 주세요.</p>}
+    {savingsMode === 'now' && <>
+      <label htmlFor="securities-monthly">매달 얼마씩 모을까요?</label>
+      <div className="securities-input"><input id="securities-monthly" inputMode="numeric" value={amount} maxLength={15}
+        aria-invalid={Boolean(amount) && !validAmount} aria-describedby="securities-savings-help" onChange={(event) => setAmount(event.target.value)} placeholder="1,000원 이상 입력" /><span>원 / 월</span></div>
+      <small id="securities-savings-help">최소 1,000원부터, 1,000원 단위로 설정해요.</small>
+      <div className="securities-amount-options" role="group" aria-label="자동 적립 금액 빠르게 선택">
+        {Array.from(new Set([recommended, 10000, 30000, 50000])).filter((value) => value >= 1000 && value <= capacity).sort((a, b) => a - b).map((value) => <button type="button" key={value}
+          aria-pressed={Number(amount.replaceAll(',', '')) === value} onClick={() => setAmount(String(value))}>{manWon(value)}{value === recommended ? ' 추천' : ''}</button>)}
+      </div>
+      <label htmlFor="securities-savings-day">매월 적립일</label>
+      <select id="securities-savings-day" value={savingsDay} onChange={(event) => setSavingsDay(event.target.value)}><option value="">날짜를 선택해 주세요</option>{securitiesSavingsDays.map((day) => <option key={day} value={day}>매월 {day}일</option>)}</select>
+      {validAmount && <div className="securities-savings-preview" role="status"><strong>매월 {savings.day}일, {manWon(savings.amount)}씩</strong><span>1년 동안 {manWon(savings.amount * 12)}을 모아요.</span><span>설정 후 추가로 쓸 수 있는 금액은 {manWon(capacity - savings.amount)}이에요.</span></div>}
+      {!validAmount && <p className="securities-error" role="status">{savings.message}</p>}
+    </>}
+    {savingsMode === '' && <p className="allowance-hint">설정 시점을 선택해야 다음으로 넘어갈 수 있어요.</p>}
+    {savingsMode === 'later' && <p className="allowance-hint">자동 적립 없이 진행해요. 완료 후에도 설정할 수 있어요.</p>}
+  </div>;
+
+  return <div className="securities-opening">
+    <div className="securities-progress" aria-label={`계좌 개설 ${stage + 1}/4단계`}>
+      <div><span>우리투자증권 · 아이 계좌</span><b>{stage + 1}/4</b></div>
+      <ol>{steps.map((label, index) => <li key={label} className={index <= stage ? 'is-done' : ''} aria-current={stage === index ? 'step' : undefined}><i /><span>{label}</span></li>)}</ol>
     </div>
-    {issue && <div role="alert"><Notice warning>{issue}</Notice></div>}
+    <div className="allowance-heading"><p className="allowance-eyebrow">아이의 첫 투자, 함께 시작해요</p>
+      <h1>{stage === 0 ? <>우리 아이 증권 계좌,<br />앱에서 바로 열어요</> : stage === 1 ? <>아이의 계좌를 열기 전,<br />보호자를 확인해요</> : stage === 2 ? <>우리 아이에게 맞게<br />계좌를 설정해요</> : view === 'savings' ? '자동 적립을 설정해요' : view === 'account' ? `${child.name}의 증권 계좌` : <>아이의 첫 증권 계좌,<br />개설을 완료했어요</>}</h1>
+    </div>
+    {issue && <Notice warning>{issue}</Notice>}
+    {lookupError && <Card className="allowance-card"><Notice warning>{lookupError}</Notice><Button variant="secondary" onClick={() => setRetry((value) => value + 1)}>정보 다시 불러오기</Button></Card>}
     {stage === 0 && <>
-      {family && !lookup ? <p role="status">확정한 투자 계획을 불러오고 있어요.</p>
-        : lookup?.error ? <Card className="allowance-card"><Notice warning>현재 계획을 조회하지 못했어요. 기초 학습은 계속할 수 있어요.</Notice>
-          <Button variant="secondary" onClick={() => { setLookup(undefined); setAttempt((value) => value + 1); }}>계획 다시 조회하기</Button></Card>
-        : !items.length ? <Card className="allowance-card invest-empty-plan"><Icon name="book" size={32} />
-          <h2>{detail?.planId ? '현재 계획에는 투자 상품이 없어요' : '투자 기초부터 편하게 알아봐요'}</h2>
-          <p className="allowance-hint">투자 상품을 추가하지 않아도 괜찮아요. 먼저 특징과 위험을 이해하는 것부터 시작해요.</p></Card>
-        : <>
-          <Card className="allowance-card invest-plan-summary"><span className="invest-label">확정한 자금 계획 속 투자 상품</span>
-            <h2>{detail?.goal?.goalName}</h2><div className="invest-monthly"><span>매달 투자할 계획 금액</span><strong>{won(monthly)}<small>/ 월</small></strong></div>
-            <p className="allowance-hint">목표일 · {detail?.goal?.targetDate}</p></Card>
-          {items.map((item) => <Card className="allowance-card invest-product" key={item.productId}>
-            <span className="invest-label">{item.assetClass === 'BOND_FUND' ? '채권형 펀드' : '주식형 펀드'}</span>
-            <h2>{item.productName}</h2><p className="invest-product-provider">{item.providerName}</p>
-            <div className="invest-product-amount"><span>월 납입 계획</span><strong>{won(item.monthlyAmountKrw)}</strong></div>
-            <p className="allowance-hint">{item.assetClass === 'BOND_FUND'
-              ? '채권 등에 투자하는 상품군이에요. 채권 가격과 신용 상태 등에 따라 손익이 달라질 수 있어요.'
-              : '주식 등에 투자하는 상품군이에요. 투자한 기업의 성과와 시장 상황 등에 따라 손익이 달라질 수 있어요.'}</p>
-            <small className="allowance-hint">개별 상품의 투자 대상·위험·비용은 상품 설명에서 확인해 주세요.</small>
-          </Card>)}
-        </>}
-      {saved && <Button variant="text" onClick={() => setStage(3)}>저장된 투자 원칙 보기</Button>}
-      {footer('투자 기초 알아보기', () => setStage(1))}
+      <section className="securities-child-options" aria-label="개설 대상 아이 선택"><h2>누구의 계좌를 열까요?</h2>
+        {children.map((item) => <button type="button" className="securities-child" key={item.id} aria-pressed={child.id === item.id} onClick={() => onChild(item.id)}>
+          <span className="securities-child-icon"><Icon name="child" /></span><span><b>{item.name}</b><small>{childAge(item.birth) === null ? '등록된 자녀' : `만 ${childAge(item.birth)}세`}</small></span><Icon name={child.id === item.id ? 'check' : 'arrow'} size={20} />
+        </button>)}
+      </section>
+      <h2 className="securities-section-title">계좌를 열면 이렇게 준비해요</h2>
+      {[['chart', '아이 이름으로 투자 시작', '아이 명의 계좌에서 투자 준비를 한곳에 모아요.'], ['wallet', '조금씩, 꾸준히 모으기', '원하는 월 적립 금액을 직접 정할 수 있어요.'], ['goal', '아이의 미래 자금 관리', '목표를 떠올리며 계좌와 계획을 함께 살펴봐요.']].map(([icon, title, text]) => <Card className="allowance-card securities-benefit" key={title}><Icon name={icon} size={24} /><div><h2>{title}</h2><p>{text}</p></div></Card>)}
+      {footer(account ? '저장된 아이 계좌 보기' : '아이 계좌 개설 시작하기', () => next(account ? 3 : 1))}
     </>}
     {stage === 1 && <>
-      <div className="invest-learning-progress"><span>이해한 내용</span><strong>{correctCount} / 3</strong></div>
-      {investmentLessons.map((lesson, index) => {
-        const answered = typeof answers[lesson.key] === 'boolean';
-        const correct = answers[lesson.key] === lesson.answer;
-        return <details className="invest-lesson" key={lesson.key} open={index === 0 ? true : undefined}>
-          <summary><span className="invest-lesson-number">{index + 1}</span><strong>{lesson.title}</strong><Icon name="chevron" size={16} /></summary>
-          <div className="invest-lesson-body"><p>{lesson.description}</p><p className="invest-question">{lesson.question}</p>
-            <div className="invest-quiz" role="group" aria-label={lesson.question}>
-              {[true, false].map((answer) => <button type="button" key={String(answer)} aria-pressed={answers[lesson.key] === answer}
-                aria-label={`${answer ? 'O' : 'X'}: ${lesson.question}`} onClick={() => setAnswers((current) => ({ ...current, [lesson.key]: answer }))}>
-                <strong>{answer ? 'O' : 'X'}</strong><span>{answer ? '맞아요' : '아니에요'}</span></button>)}
-            </div>
-            {answered && <div className={`invest-feedback ${correct ? 'is-correct' : ''}`} role="status"><strong>{correct ? '잘 이해했어요!' : '한 번 더 살펴볼까요?'}</strong>
-              <p>{lesson.explanation}</p>{!correct && <small>설명을 읽고 다시 선택해 주세요.</small>}</div>}
-          </div>
-        </details>;
-      })}
-      <details className="invest-sources"><summary>기초 내용 참고 자료</summary><a href="https://www.investor.gov/introduction-investing/investing-basics/investment-products/mutual-funds-and-exchange-traded-funds-etfs/mutual-funds" target="_blank" rel="noreferrer">Investor.gov · 펀드의 특징과 위험</a></details>
-      <Button variant="text" onClick={() => setStage(0)}>현재 계획 다시 살펴보기</Button>
-      {footer('우리 가족 원칙 정하기', () => setStage(2), !complete)}
+      <Card className="allowance-card"><div className="securities-verified"><Icon name="check" /><div><strong>{context?.name ?? relation} 보호자 확인</strong><p>{context ? '로그인한 보호자 정보를 확인했어요.' : family ? '보호자 정보를 확인하고 있어요.' : '로그인한 보호자 정보로 진행해요.'}</p></div></div>
+        <div className="securities-info-row"><span>개설 대상</span><b>{child.name}{age === null ? '' : ` · 만 ${age}세`}</b></div>
+        <label className="securities-check"><input type="checkbox" checked={relationshipConfirmed} disabled={!guardianReady} onChange={(event) => setRelationshipConfirmed(event.target.checked)} /><span>{child.name}의 {relation}이며, 법정대리인임을 확인해요.</span></label>
+        {!guardianReady && <p className="securities-error">가족 등록에서 아이와의 관계를 먼저 확인해 주세요.</p>}
+      </Card>
+      <Card className="allowance-card"><h2><Icon name="shield" size={20} />필요한 서류는 자동으로 확인해요</h2><p className="allowance-hint">가족관계증명서와 아이의 기본증명서를 확인해요. 조회에 동의하면 직접 준비하는 번거로움을 줄일 수 있어요.</p></Card>
+      <Card className="allowance-card securities-terms"><label className="securities-check securities-all"><input type="checkbox" checked={agreed.length === securitiesTerms.length} onChange={(event) => setAgreed(event.target.checked ? securitiesTerms.map((term) => term.key) : [])} /><strong>전체 동의하기</strong></label>
+        {securitiesTerms.map((term) => <div className="securities-term" key={term.key}><input type="checkbox" aria-label={`${term.title} 동의`} checked={agreed.includes(term.key)} onChange={(event) => setAgreed((current) => event.target.checked ? [...current, term.key] : current.filter((key) => key !== term.key))} /><details><summary><small>{term.required ? '필수' : '선택'}</small>{term.title}</summary><p>{term.text}</p></details></div>)}
+      </Card>
+      <Button variant="text" onClick={() => next(0)}>이전 단계</Button>
+      {footer('계좌 설정하기', () => next(2), !canContinue)}
     </>}
     {stage === 2 && <>
-      <Card className="allowance-card"><h2><Icon name="heart" size={20} />함께 지킬 투자 원칙</h2>
-        <div className="invest-rule-options">{investmentRules.map((rule) => <label key={rule.key}>
-          <input type="checkbox" checked={rules.includes(rule.key)} onChange={() => setRules((current) => current.includes(rule.key)
-            ? current.filter((key) => key !== rule.key) : [...current, rule.key])} /><span>{rule.text}</span></label>)}</div>
+      <Card className="allowance-card"><div className="securities-field"><label htmlFor="securities-alias">계좌 별칭</label><input id="securities-alias" value={alias} maxLength={20} onChange={(event) => setAlias(event.target.value)} placeholder={`${child.name}의 첫 투자`} /><small>아이와 함께 부를 이름을 정해요. 최대 20자</small></div>
+        <div className="securities-field"><label htmlFor="securities-risk">투자 성향</label><select id="securities-risk" value={selectedRisk} onChange={(event) => { setRiskEdited(true); setRisk(event.target.value); }}><option value="">투자 성향을 선택해 주세요</option>{investmentTypes.map((type) => <option key={type.code} value={type.code}>{type.name}</option>)}</select><p className="allowance-hint">{context?.investmentType ? '앱에서 진단한 성향을 불러왔어요. 이 계좌의 설정은 직접 바꿀 수 있어요.' : '저장된 진단이 없어요. 이 계좌에서 사용할 성향을 선택해 주세요.'}</p></div>
+        {savingsField}
       </Card>
-      <div className="allowance-tip"><Icon name="book" size={20} /><p>모든 원칙을 고를 필요는 없어요.<br />우리 가족이 지킬 수 있는 약속부터 시작해요.</p></div>
-      <Button variant="text" onClick={() => setStage(1)}>투자 기초 다시 보기</Button>
-      {saved && <Button variant="text" onClick={() => { setAnswers(saved.answers); setRules(saved.rules); setIssue(''); setStage(3); }}>수정 취소하고 저장된 원칙 보기</Button>}
-      {footer('투자 원칙 저장하기', save, !complete || rules.length === 0)}
+      <Button variant="text" onClick={() => next(1)}>이전 단계</Button>
+      {footer('계좌 개설 완료하기', openAccount, !canContinue || !alias.trim() || !riskValid || !validAmount)}
     </>}
-    {stage === 3 && saved && <>
-      <Card className="allowance-card invest-principles"><span className="invest-principles-icon"><Icon name="shield" size={30} /></span>
-        <p className="allowance-eyebrow">우리 가족의 투자 원칙</p><h2>{child.name}의 내일을 위한 약속</h2>
-        <ul>{investmentRules.filter((rule) => saved.rules.includes(rule.key)).map((rule) => <li key={rule.key}><Icon name="check" size={18} /><span>{rule.text}</span></li>)}</ul>
-        <p className="invest-completion"><Icon name="book" size={16} />투자 기초 세 가지를 함께 확인했어요.</p>
+    {stage === 3 && account && <>
+      <Card className="allowance-card securities-account-card"><span className="securities-success"><Icon name="check" size={28} /></span><p className="allowance-eyebrow">우리투자증권</p><h2>{account.alias}</h2><span>{child.name} 명의 증권 계좌</span><strong className="securities-account-number">{account.number}</strong>
+        {view === 'account' && <><div className="securities-info-row"><span>투자 성향</span><b>{investmentTypes.find((type) => type.code === account.investmentType)?.name}</b></div><div className="securities-info-row"><span>월 자동 적립</span><b>{account.monthlyAmount ? `${manWon(account.monthlyAmount)}${account.monthlyDay ? ` · 매월 ${account.monthlyDay}일` : ''}` : '설정하지 않음'}</b></div><div className="securities-info-row"><span>계좌 잔액</span><b>0원</b></div></>}
       </Card>
-      <p className="allowance-storage-note"><Icon name="lock" size={14} />원칙은 이 계정으로 사용하는 현재 브라우저에 저장돼요.</p>
-      <Button variant="text" onClick={() => setStage(2)}><Icon name="edit" size={16} />투자 원칙 수정하기</Button>
-      <Button variant="text" onClick={() => setStage(0)}>투자 계획과 기초 다시 보기</Button>
-      {footer(detail?.planId && viewPlan ? '우리 아이 계획 다시 보기' : '홈으로 돌아가기', detail?.planId && viewPlan ? viewPlan : back)}
+      {view === 'savings' ? <><Card className="allowance-card">{savingsField}</Card>{footer('자동 적립 설정 저장하기', saveSavings, !validAmount)}</>
+        : <div className="securities-complete-actions"><Button onClick={() => { setAmount(String(account.monthlyAmount || '')); setSavingsMode(account.monthlyAmount ? 'now' : ''); setSavingsDay(String(account.monthlyDay ?? '')); setView('savings'); }}>자동 적립 설정하기</Button><Button variant="secondary" onClick={() => setView('account')}>아이 계좌 보러 가기</Button>{children.length > 1 && <Button variant="text" onClick={() => { setView('complete'); next(0); }}>다른 아이 계좌 준비하기</Button>}<Button variant="text" onClick={back}>홈으로 돌아가기</Button></div>}
     </>}
-  </>;
+  </div>;
 }

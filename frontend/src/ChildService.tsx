@@ -13,7 +13,7 @@ export default function ChildService({ childOptions, family, parent, footer, go,
   footer: FlowProps["footer"];
   go: FlowProps["go"];
   emptyTitle: ReactNode;
-  render: (child: Child, scope: string) => ReactNode;
+  render: (child: Child, scope: string, children: Child[]) => ReactNode;
   initialChildId?: string;
 }) {
   const [result, setResult] = useState<{ children: Child[]; error: boolean }>();
@@ -38,6 +38,6 @@ export default function ChildService({ childOptions, family, parent, footer, go,
       : !child ? <Card className="allowance-empty"><Icon name="heart" size={40} />
         <h1>{emptyTitle}</h1><p>아이를 먼저 등록한 뒤 시작할 수 있어요.</p>
         {footer("아이 등록하기", () => go("child-count"))}</Card>
-      : render(child, scope)}
+      : render(child, scope, items)}
   </div>;
 }

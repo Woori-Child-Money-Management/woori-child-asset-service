@@ -6,6 +6,60 @@ import { createUuid } from "../src/uuid";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { backendDevCookies, devAuthCookieName, scopeDevSetCookie } from "../src/dev-auth-cookies";
+import { availableForSecurities, childAge, createSecuritiesAccount, readSecuritiesAccount, recommendedSecuritiesAmount,
+  saveSecuritiesAccount, securitiesAccountKey, validSecuritiesAccount, validateSecuritiesSavings } from "../src/securities-account";
+
+test('automatic securities savings require explicit timing, valid amount and a scheduled day', () => {
+  assert.equal(validateSecuritiesSavings('', '', '', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '0', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '999', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '1500', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '51000', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '-1000', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '1.5', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '10000', '', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '10000', '31', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '10000', '5', null).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '1000', '5', 0).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '1000', '5', 999).valid, false);
+  assert.deepEqual(validateSecuritiesSavings('now', '50,000', '25', 50000), { valid: true, message: '', amount: 50000, day: 25 });
+  assert.deepEqual(validateSecuritiesSavings('later', 'invalid previous draft', '', null), { valid: true, message: '', amount: 0, day: null });
+  assert.equal(validateSecuritiesSavings('now', '1000', '10', 1000).valid, true);
+});
+
+test('securities settings isolate guardian/family/child storage and retain required consent', () => {
+  const entries = new Map<string, string>();
+  const storage = { getItem: (key: string) => entries.get(key) ?? null, setItem: (key: string, value: string) => { entries.set(key, value); } };
+  const account = createSecuritiesAccount({ alias: '아이의 첫 투자', investmentType: 'GROWTH', monthlyAmount: 10000, agreedTerms: ['account', 'privacy', 'documents'] });
+  assert.equal(validSecuritiesAccount(account), true);
+  saveSecuritiesAccount('mom:family1', 'child1', account, storage);
+  assert.deepEqual(readSecuritiesAccount('mom:family1', 'child1', storage), account);
+  for (const [scope, child] of [['dad:family1', 'child1'], ['mom:family2', 'child1'], ['mom:family1', 'child2']]) {
+    assert.equal(readSecuritiesAccount(scope, child, storage), null);
+  }
+  for (const invalid of [{ ...account, alias: ' ' }, { ...account, monthlyAmount: -1 }, { ...account, investmentType: 'unknown' },
+    { ...account, agreedTerms: ['account', 'privacy'] }, { ...account, agreedTerms: [...account.agreedTerms, 'documents'] }]) {
+    assert.equal(validSecuritiesAccount(invalid), false);
+    assert.throws(() => saveSecuritiesAccount('mom:family1', 'child1', invalid, storage));
+  }
+  entries.set(securitiesAccountKey('mom:family1', 'child1'), '{broken');
+  assert.throws(() => readSecuritiesAccount('mom:family1', 'child1', storage));
+  assert.throws(() => saveSecuritiesAccount('mom:family1', 'child1', account, { setItem: () => { throw new Error('quota'); } }));
+});
+
+test('securities savings respect remaining household capacity and birthdays use completed years', () => {
+  assert.equal(availableForSecurities(395733, -164267), 0);
+  assert.equal(availableForSecurities(500000, 125999), 125999);
+  assert.equal(availableForSecurities(-100000, -200000), 0);
+  assert.equal(availableForSecurities(NaN, 10000), 0);
+  assert.equal(recommendedSecuritiesAmount(125999), 12000);
+  assert.equal(recommendedSecuritiesAmount(0), 0);
+  assert.equal(recommendedSecuritiesAmount(Infinity), 0);
+  assert.equal(childAge('2020-12-10', new Date(2026, 11, 9)), 5);
+  assert.equal(childAge('2020-12-09', new Date(2026, 11, 9)), 6);
+  assert.equal(childAge('2020-02-31'), null);
+});
 
 test("local guardian cookies are isolated by port without changing cookie security attributes", () => {
   const raw = 'child_asset_refresh=legacy; XSRF-TOKEN=legacy; won_5173_child_asset_refresh=mom; won_5173_XSRF-TOKEN=mom-csrf; won_5174_child_asset_refresh=dad; won_5174_XSRF-TOKEN=dad-csrf';
