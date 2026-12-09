@@ -2,6 +2,19 @@ spring:
   application:
     name: child-asset-service
   ai:
+    # 추론 Provider는 하나만 명시적으로 선택한다: ollama | openai | none. 자동 Fallback은 없다.
+    # 두 starter의 자동 설정은 값이 없으면 모두 켜지므로 항상 지정한다.
+    model:
+      chat: ${LLM_PROVIDER:ollama}
+      embedding: none
+      image: none
+      moderation: none
+      audio:
+        speech: none
+        transcription: none
+    chat:
+      client:
+        enabled: false
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
       chat:
@@ -9,6 +22,18 @@ spring:
           model: ${OLLAMA_MODEL:qwen3.5:9b-q4_K_M}
           num-ctx: ${OLLAMA_NUM_CTX:8192}
           think-option: FALSE
+    openai:
+      # 키는 Secrets Manager에서 APP 서버의 backend.env로만 전달한다. 기본값을 두지 않는다.
+      api-key: ${OPENAI_API_KEY:}
+      # 호출당 최대 대기 = timeout x (1 + max-retries). Agent 최대 5회 호출이 작업 Lease 5분 안에 끝나도록 잡는다.
+      timeout: ${OPENAI_TIMEOUT:20s}
+      max-retries: ${OPENAI_MAX_RETRIES:1}
+      chat:
+        model: ${OPENAI_MODEL:gpt-5.4-mini}
+        max-completion-tokens: ${OPENAI_MAX_COMPLETION_TOKENS:2048}
+        reasoning-effort: ${OPENAI_REASONING_EFFORT:none}
+        parallel-tool-calls: false
+        store: false
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:woori_child_asset}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
     username: ${DB_USERNAME:woori}
@@ -29,6 +54,17 @@ spring:
 server:
   address: ${SERVER_ADDRESS:0.0.0.0}
   port: ${SERVER_PORT:8080}
+
+llm:
+  guard:
+    # 외부 Provider에만 적용한다. APP 서버(프로세스)별 값이다.
+    daily-token-limit: ${LLM_DAILY_TOKEN_LIMIT:300000}
+    max-concurrent-calls: ${LLM_MAX_CONCURRENT_CALLS:4}
+    acquire-timeout: ${LLM_ACQUIRE_TIMEOUT:10s}
+    max-prompt-chars: ${LLM_MAX_PROMPT_CHARS:24000}
+    # 비용 추정 로그용 단가(USD / 1M tokens). 비우면 estimatedUsd=n/a.
+    input-usd-per-million: ${LLM_INPUT_USD_PER_MILLION:}
+    output-usd-per-million: ${LLM_OUTPUT_USD_PER_MILLION:}
 
 household-finance:
   analysis:
