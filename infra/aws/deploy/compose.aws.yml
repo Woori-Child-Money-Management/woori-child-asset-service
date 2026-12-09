@@ -38,6 +38,16 @@ services:
       BE2_GOAL_ENABLED: "true"
       BE2_DASHBOARD_ENABLED: "true"
 
+      # AI review provider: none | openai | ollama. Selected explicitly per release,
+      # identical on every APP server; no automatic fallback. openai also needs the
+      # cmm/prod/ai/openai secret, otherwise the backend refuses to start.
+      LLM_PROVIDER: "openai"
+      OPENAI_MODEL: "gpt-5.4-mini"
+      LLM_INPUT_USD_PER_MILLION: "0.75"
+      LLM_OUTPUT_USD_PER_MILLION: "4.50"
+      LLM_DAILY_TOKEN_LIMIT: "300000"
+      LLM_MAX_CONCURRENT_CALLS: "4"
+
     expose:
       - "8080"
 

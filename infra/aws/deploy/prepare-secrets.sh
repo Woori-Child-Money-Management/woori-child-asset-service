@@ -38,8 +38,33 @@ def get_secret(name):
     )
     return json.loads(result)
 
+def get_optional_secret(name):
+    # Optional secrets may not exist yet, or the role may not be granted yet.
+    # Both mean "absent": the backend then refuses LLM_PROVIDER=openai at startup.
+    # Other errors fail the deployment. AWS CLI error text is not printed.
+    result = subprocess.run(
+        [
+            "aws", "secretsmanager", "get-secret-value",
+            "--secret-id", name,
+            "--query", "SecretString",
+            "--output", "text",
+            "--no-cli-pager"
+        ],
+        text=True,
+        capture_output=True
+    )
+    if result.returncode == 0:
+        return json.loads(result.stdout)
+    if "ResourceNotFoundException" in result.stderr or "AccessDeniedException" in result.stderr:
+        print(f"CMM_OPTIONAL_SECRET_ABSENT {name}")
+        return None
+    raise RuntimeError(f"Could not read optional secret {name}.")
+
 db = get_secret("cmm/prod/db/app")
 auth = get_secret("cmm/prod/auth/jwt")
+# External LLM key for LLM_PROVIDER=openai. Absent until approved; the backend
+# refuses to start with openai selected and no key, so nothing falls back silently.
+llm = get_optional_secret("cmm/prod/ai/openai")
 
 host = str(db["host"])
 port = int(db["port"])
@@ -60,6 +85,12 @@ if username != "cmm_app":
 
 if len(base64.b64decode(jwt_secret, validate=True)) < 32:
     raise ValueError("JWT signing key is too short.")
+
+openai_api_key = None
+if llm is not None:
+    openai_api_key = llm["OPENAI_API_KEY"]
+    if not re.fullmatch(r"sk-[A-Za-z0-9_-]{20,}", openai_api_key):
+        raise ValueError("Unexpected OpenAI API key format.")
 
 tls_options = (
     "sslMode=VERIFY_IDENTITY"
@@ -94,7 +125,7 @@ def write_env(filename, values):
         if os.path.exists(temp_path):
             os.unlink(temp_path)
 
-write_env("backend.env", {
+backend_env = {
     "DB_HOST": host,
     "DB_PORT": port,
     "DB_NAME": "woori_child_asset",
@@ -104,7 +135,11 @@ write_env("backend.env", {
     "JWT_SECRET": jwt_secret,
     "AUTH_COOKIE_SECURE": "true",
     "MOCK_MYDATA_BASEURL": "http://mock-finance:8081",
-})
+}
+if openai_api_key is not None:
+    backend_env["OPENAI_API_KEY"] = openai_api_key
+
+write_env("backend.env", backend_env)
 
 write_env("mock-finance.env", {
     "MOCK_DB_URL": jdbc_url("mock_mydata"),

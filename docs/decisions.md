@@ -17,6 +17,7 @@
 | DEC-BE1-002 | 2026-12-03 | 모의 전송요구 재인증·가족/공유 접근 권한 | BE1 / BE2 / BE4 / FE | BE1 설계 기준 · 연동 협의 필요 | 미등록 |
 | DEC-BE1-003 | 2026-12-03 | 로그인 보류 기간의 BE1 구현 기준(데모 헤더 인증, 재확인 제거, 명시적 허용 키) | BE1 / BE2 / FE / 인프라 | BE1 구현 반영 · 팀 리뷰 필요 | 미등록 |
 | DEC-BE1-BE2-002 | 2026-12-03 | 원천 수집·검증·정규화·저장 책임 BE2 이관 및 DB 경계 | BE1 / BE2 / DB | R&R 변경 반영 · FK/Flyway 협의 필요 | 미등록 |
+| DEC-BE4-003 | 2026-12-09 | GPU 할당량 지연 대비 외부 LLM API(OpenAI) Provider 추가와 명시적 전환 | BE4 / 인프라 | 실호출 검증 · IAM·secret 적용 · 배포 대기 | 미등록 |
 
 ## DEC-BE3-001. 저축성 보험 추천 편입
 
@@ -304,3 +305,11 @@ P2 테이블은 후속 구현을 위한 설계이며 현재 필수 구현 범위
 - `BE4_SINGLE_GUARDIAN=true`인 시연은 한 명 확정으로 적용한다. 기본값 false와 기존 공통 공동 확인 명세는 유지하며 운영 정책은 BE1·BE3·BE4 협의 대상이다.
 - 실제 계약·보유 잔액·보험 조정·FCM 수신은 미연동이다. 미실행 PLANNED 계획만 기존 옵션·기간으로 감액 비교한다.
 - R05 제안 경로/DTO와 현재 BE4 구현의 차이는 [로컬 통합 문서](features/plan-review/local-integration.md)에 기록했다. 현재 경로는 호환 유지하며 BE4·FE2가 공개 계약을 확정해야 한다.
+
+## DEC-BE4-003 외부 LLM API Provider 추가와 명시적 전환
+
+- 결정일: 2026-12-09. 근거: 서울 리전 GPU(G and VT) vCPU 할당량 승인이 발표 전에 끝난다는 보장이 없어, GPU 승인과 관계없이 AI Agent를 시연할 수 있어야 함. 담당자가 계획을 승인함.
+- `LLM_PROVIDER`(= `spring.ai.model.chat`)로 `ollama`, `openai`, `none` 중 하나를 명시적으로 고른다. 자동 Fallback은 구현하지 않는다. 필요해지면 데이터 전송 정책과 비용 상한을 먼저 검토하고 승인을 받는다.
+- BE4 Agent 로직, DB 작업 선점·Lease, 사용자 승인 전 계획 불변 정책은 바꾸지 않는다. `GuardedChatModel`이 외부 Provider 호출에만 전송 데이터 검사, 일일 토큰 상한, 동시 호출 제한을 적용한다.
+- API 키는 Secrets Manager `cmm/prod/ai/openai`에 두고 backend 컨테이너에만 전달한다. 운영 compose는 `LLM_PROVIDER: "openai"`로 설정한다(2026-12-09 IAM 적용과 secret 생성 완료, 배포는 PR 병합 후).
+- 실제 유료 호출, secret 생성, Terraform 적용, 운영 배포는 각각 사용자 승인 후 진행한다. 상세는 [LLM Provider 전환](features/plan-review/llm-provider.md)에 있다.
