@@ -41,12 +41,19 @@ services:
       # AI review provider: none | openai | ollama. Selected explicitly per release,
       # identical on every APP server; no automatic fallback. openai also needs the
       # cmm/prod/ai/openai secret, otherwise the backend refuses to start.
-      LLM_PROVIDER: "openai"
+      # LLM_TARGET labels where inference runs: ollama -> local | onprem | aws, openai -> external.
+      # Current: Option A, private AWS GPU EC2 (terraform output aws_ai_ollama_base_url).
+      # Rollback to the external API: LLM_PROVIDER "openai", LLM_TARGET "external",
+      # LLM_MAX_CONCURRENT_CALLS "4" (the OpenAI values below are kept for that).
+      LLM_PROVIDER: "ollama"
+      LLM_TARGET: "aws"
+      OLLAMA_BASE_URL: "http://10.0.11.144:11434"
       OPENAI_MODEL: "gpt-5.4-mini"
       LLM_INPUT_USD_PER_MILLION: "0.75"
       LLM_OUTPUT_USD_PER_MILLION: "4.50"
       LLM_DAILY_TOKEN_LIMIT: "300000"
-      LLM_MAX_CONCURRENT_CALLS: "4"
+      # GPU runs OLLAMA_NUM_PARALLEL=1: one call per APP server keeps the GPU queue at most 2.
+      LLM_MAX_CONCURRENT_CALLS: "1"
 
     expose:
       - "8080"
