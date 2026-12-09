@@ -183,12 +183,17 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
     const message = text.trim();
     if (!message || busyOrPreparing) return;
     if (!chatChild) { setError("상담할 자녀를 먼저 선택해 주세요."); return; }
+    // 짧은 대화 기억: 화면에 있는 최근 대화 6줄을 같이 보내요. 서버에는 저장하지 않아요.
+    const history = messages.slice(-6).map((item) => ({
+      role: item.role,
+      text: item.trace?.budget != null ? `${item.text} (만든 맞춤안: 월 ${item.trace.budget.toLocaleString("ko-KR")}원)` : item.text,
+    }));
     push("user", message); setDraft("");
     void execute(async () => {
       let answer: ReviewChatReply;
       setTyping(true);
       try {
-        answer = await api.chat(eventId, chatChild, message);
+        answer = await api.chat(eventId, chatChild, message, history);
       } catch (reason) {
         await reply(reason instanceof Error ? reason.message : "답변을 만들지 못했어요. 다시 말씀해 주세요.");
         return;
@@ -197,7 +202,7 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
       const started = answer.action === "REDUCE" && answer.monthlyBudgetKrw != null;
       const chips: ChipKey[] | undefined = answer.action === "KEEP" ? ["keepConfirm", "keepCancel"]
         : started ? undefined : ["reduce", "keep"];
-      const anchor = await reply(answer.reply, chips, { tools: answer.tools ?? [], by: answer.interpretedBy });
+      const anchor = await reply(answer.reply, chips, { tools: answer.tools ?? [], by: answer.interpretedBy, budget: started ? answer.monthlyBudgetKrw : null });
       if (!started) return;
       setCalcAnchor(anchor); setSelected(""); setEdits({}); setDecision(undefined);
       setChild(chatChild); setAmount(String(answer.monthlyBudgetKrw)); setRetry((n) => n + 1);
@@ -468,7 +473,7 @@ const strategyName: Record<string, string> = { AI_ALLOCATION: "AI 맞춤안", KE
 
 type ChipKey = "reduce" | "keep" | "keepConfirm" | "keepCancel" | "preview" | "otherAmount" | "manual" | `amount:${number}` | `ask:${string}`;
 type ChatMessage = { id: string; role: "user" | "agent"; text: string; time: string; chips?: ChipKey[];
-  trace?: { tools: string[]; by: "MODEL" | "RULES" } };
+  trace?: { tools: string[]; by: "MODEL" | "RULES"; budget?: number | null } };
 const TYPING_MS = 1500;
 /** 첫 화면 단계별 등장 시각(ms): 인사 → 가용금액 카드 → 질문 → 빠른 답장 */
 const INTRO_DELAYS = [1500, 3300, 5300, 6300];

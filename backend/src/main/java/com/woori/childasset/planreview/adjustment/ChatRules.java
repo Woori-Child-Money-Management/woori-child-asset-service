@@ -66,6 +66,15 @@ public final class ChatRules {
         };
     }
 
+    private static final Pattern AGREE = Pattern.compile(
+            "^(그래|응|어|네|예|좋아|좋아요|ㅇㅇ|오케이|ok|okay|그렇게|그걸로|그거로|해\\s*줘|해\\s*주세요)(\\s*(해|해줘|해\\s*주세요|할게|하자|요))?[\\s!.~요]*$",
+            Pattern.CASE_INSENSITIVE);
+
+    /** "그래", "응", "그렇게 해줘"처럼 짧게 동의만 했는지. */
+    public static boolean agrees(String text) {
+        return text != null && text.strip().length() <= 12 && AGREE.matcher(text.strip()).matches();
+    }
+
     /** 안전망용: 보호자가 그대로 두라고 한 자산군. 주식형·채권형 펀드 하나만 말하면 그 펀드만, 아니면 펀드 전체. */
     public static String fixedGroup(String text) {
         if (preference(text) != Preference.RETURN_SUPPORT) return null;

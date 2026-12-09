@@ -139,6 +139,49 @@ class ReviewChatServiceTest {
         assertThat(com.woori.childasset.planreview.adjustment.ReductionStrategies.assetClassesOf("EQUITY_FUND"))
                 .containsExactly("EQUITY_FUND");
         assertThat(ReviewChatTools.groupName(java.util.Set.of("EQUITY_FUND"))).isEqualTo("주식형 펀드");
+        assertThat(com.woori.childasset.planreview.adjustment.ReductionStrategies.assetClassesOf("EQUITY_FUND,BOND_FUND"))
+                .containsExactlyInAnyOrder("EQUITY_FUND", "BOND_FUND");
+        assertThat(com.woori.childasset.planreview.adjustment.ReductionStrategies.assetClassesOf("EQUITY_FUND, BOND")).isEmpty();
+        assertThat(ReviewChatTools.groupName(java.util.Set.of("EQUITY_FUND", "BOND_FUND"))).isEqualTo("펀드");
+    }
+
+    @Test
+    void shortMemoryKeepsRecentTurnsAndEarlierConditions() {
+        var history = new ArrayList<ReviewChatService.Turn>();
+        for (int i = 1; i <= 8; i++) history.add(new ReviewChatService.Turn(i % 2 == 1 ? "user" : "agent", "말 " + i));
+        history.add(new ReviewChatService.Turn("system", "무시"));
+        var recent = ReviewChatService.recent(history);
+        assertThat(recent).hasSize(6);
+        assertThat(recent.get(0).text()).isEqualTo("말 3");
+        assertThat(ReviewChatService.conversation(List.of())).isEmpty();
+        assertThat(ReviewChatService.conversation(List.of(new ReviewChatService.Turn("user", "주식펀드 빼고 20만원으로"),
+                new ReviewChatService.Turn("agent", "주식형 펀드는 그대로 두고 나눴어요."))))
+                .contains("이전 대화", "보호자: 주식펀드 빼고 20만원으로", "상담: 주식형 펀드는 그대로 두고 나눴어요.");
+        String said = ReviewChatService.userSaid("그래", List.of(new ReviewChatService.Turn("user", "주식펀드 빼고 20만원으로"),
+                new ReviewChatService.Turn("agent", "채권형 펀드도 줄일까요?")));
+        assertThat(ChatRules.mentionsGroup(said, "EQUITY_FUND")).isTrue();
+        assertThat(said).doesNotContain("채권형 펀드도 줄일까요");
+        assertThat(ReviewChatService.recent(null)).isEmpty();
+        assertThat(ChatRules.agrees("그래")).isTrue();
+        assertThat(ChatRules.agrees("응 그렇게 해줘")).isFalse();
+        assertThat(ChatRules.agrees("그렇게 해줘")).isTrue();
+        assertThat(ChatRules.agrees("그래도 20만원은 너무 적어")).isFalse();
+        assertThat(ReviewChatService.suggestedBudget(List.of(new ReviewChatService.Turn("user", "20만원?"),
+                new ReviewChatService.Turn("agent", "펀드는 그대로 두고 줄이면 상품별 최소 납입액 때문에 월 211,000원까지만 줄일 수 있어요(최대 189,000원 감액). 어떻게 할까요?"))))
+                .isEqualTo(211_000L);
+        assertThat(ReviewChatService.suggestedBudget(List.of(new ReviewChatService.Turn("agent", "얼마로 줄일까요?")))).isNull();
+        assertThat(ReviewChatService.historyBudget(List.of(new ReviewChatService.Turn("user", "주식펀드 빼고 20만원으로 줄이면?"),
+                new ReviewChatService.Turn("agent", "주식형 펀드는 그대로 두고 나눴어요. (만든 맞춤안: 월 200,000원)")))).isEqualTo(200_000L);
+        assertThat(ReviewChatService.historyBudget(List.of(new ReviewChatService.Turn("user", "25만원으로 해줘")))).isEqualTo(250_000L);
+        assertThat(ReviewChatService.historyBudget(List.of())).isNull();
+        assertThat(ReviewChatService.withoutDoneClaims("채권 펀드와 주식 펀드는 그대로 두고 20만 원으로 줄인 맞춤형 계획을 만들겠습니다.")).isEmpty();
+        assertThat(ChatRules.fixedGroup("주식펀드 빼고 20만원으로\n채권펀드랑 주식펀드만 유지하면?\n그래")).isEqualTo("FUND");
+        assertThat(ReviewChatService.withoutProgressTalk("두 펀드를 유지할게요. 지금부터 다시 계산해 볼게요."))
+                .isEqualTo("두 펀드를 유지할게요.");
+        assertThat(ReviewChatService.withoutDoneClaims("네, 두 펀드를 그대로 두고 월납입액을 줄였어요. 어떻게 할까요?"))
+                .isEqualTo("어떻게 할까요?");
+        assertThat(ReviewChatService.withoutProgressTalk("채권형 펀드도 그대로 둘게요. (만든 맞춤안: 월 200,000원)"))
+                .isEqualTo("채권형 펀드도 그대로 둘게요.");
     }
 
     @Test

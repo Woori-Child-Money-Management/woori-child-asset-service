@@ -11,7 +11,8 @@ import java.util.UUID;
 @RestController
 @RequestMapping({"", "/api/v1"})
 public class ReviewChatController {
-    public record Chat(UUID childId, String message) {}
+    /** history: 화면이 들고 있는 최근 대화. 서버는 저장하지 않고 이번 답변에만 쓴다. */
+    public record Chat(UUID childId, String message, java.util.List<ReviewChatService.Turn> history) {}
 
     private final ReviewChatService chat;
 
@@ -22,7 +23,7 @@ public class ReviewChatController {
     @PostMapping("/review-events/{eventId}/chat")
     public ReviewResponses.Data<ReviewChatService.ChatReply> chat(
             Principal principal, @PathVariable UUID eventId, @RequestBody Chat body) {
-        return new ReviewResponses.Data<>(chat.chat(user(principal), eventId, body.childId(), body.message()));
+        return new ReviewResponses.Data<>(chat.chat(user(principal), eventId, body.childId(), body.message(), body.history()));
     }
 
     private static UUID user(Principal principal) {

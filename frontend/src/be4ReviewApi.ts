@@ -45,7 +45,8 @@ export function reviewApi(family: ServerFamily) {
     calculate: (event: string, childId: string, amount: number) => request(`/review-events/${event}/calculate`, { childId, revisedMonthlyBudgetKrw: amount }),
     preview: (event: string, reviewId: string, allocations: Record<string, number>) => request<{ optionId: string }>(`/review-events/${event}/options/preview`, { reviewId, allocations }),
     apply: (event: string, optionId: string, key: string) => request<ReviewDecision>(`/review-events/${event}/apply`, { optionId }, key),
-    chat: (event: string, childId: string, message: string) => request<ReviewChatReply>(`/review-events/${encodeURIComponent(event)}/chat`, { childId, message }),
+    /** history: 화면에 있는 최근 대화. 서버는 저장하지 않고 이번 답변에만 써요. */
+    chat: (event: string, childId: string, message: string, history: { role: "user" | "agent"; text: string }[] = []) => request<ReviewChatReply>(`/review-events/${encodeURIComponent(event)}/chat`, { childId, message, history }),
     keep: (event: string) => request(`/review-events/${event}/keep`, {}),
     history: (goal: string, cursor?: string, signal?: AbortSignal) => request<ChangeHistory>(`/goals/${goal}/plan-changes?limit=10${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, undefined, undefined, signal),
   };

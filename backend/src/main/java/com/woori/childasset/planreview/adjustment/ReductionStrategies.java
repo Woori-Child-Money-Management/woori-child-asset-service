@@ -79,6 +79,16 @@ public final class ReductionStrategies {
 
     /** 자산군 묶음: FUND(채권·주식 펀드), DEPOSIT(입출금·적금). */
     public static Set<String> assetClassesOf(String group) {
+        // "EQUITY_FUND,BOND_FUND"처럼 여러 개를 함께 고정할 수 있다. 하나라도 모르는 값이면 빈 집합.
+        if (group != null && group.strip().matches(".*[,+/&\\s].*")) {
+            var union = new java.util.HashSet<String>();
+            for (String part : group.strip().split("[,+/&\\s]+")) {
+                var classes = assetClassesOf(part);
+                if (classes.isEmpty()) return Set.of();
+                union.addAll(classes);
+            }
+            return Set.copyOf(union);
+        }
         return switch (group == null ? "" : group.strip().toUpperCase(java.util.Locale.ROOT)) {
             case "FUND", "펀드" -> FUNDS;
             case "EQUITY_FUND", "주식형", "주식펀드" -> Set.of("EQUITY_FUND");
