@@ -1,4 +1,10 @@
 # GitHub Actions OIDC Provider
+locals {
+  # Read from the repository's OIDC customization API and confirmed by CloudTrail.
+  # Immutable subject IDs bind trust to this repository, including after renames.
+  github_oidc_subject_prefix = "repo:Woori-Child-Money-Management@360947439/woori-child-asset-service@1471264460"
+}
+
 resource "aws_iam_openid_connect_provider" "github" {
   url = "https://token.actions.githubusercontent.com"
 
@@ -32,7 +38,7 @@ resource "aws_iam_role" "github_build" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub" = "repo:Woori-Child-Money-Management/woori-child-asset-service:ref:refs/heads/main"
+            "token.actions.githubusercontent.com:sub" = "${local.github_oidc_subject_prefix}:ref:refs/heads/main"
           }
         }
       }
@@ -91,6 +97,15 @@ resource "aws_iam_role_policy" "github_build" {
         ]
 
         Resource = "${aws_s3_bucket.deployment_artifacts.arn}/releases/*"
+      },
+      {
+        # S3 returns AccessDenied for a missing GetObject without ListBucket.
+        # Optional candidate reads must distinguish absence from authorization
+        # failure. This bucket holds deployment files, not Terraform/DB state.
+        Sid      = "DistinguishMissingReleaseObjects"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.deployment_artifacts.arn
       },
       {
         Sid    = "ReadCurrentRelease"
