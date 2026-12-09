@@ -1008,18 +1008,23 @@ export function AgentProgress({ ratio, left, right }: { ratio: number; left: str
 }
 
 /** 상품 한 줄 (이름·보조설명 / 금액) */
-export function AgentProductRow({ name, description, tag, before, after, accent = false }: {
+export function AgentProductRow({ name, description, tag, before, after, accent = false, comparison = false }: {
   name: string; description?: string; tag?: string; before?: string; after: string; accent?: boolean;
+  comparison?: boolean;
 }) {
   return (
-    <div className="agent-product">
+    <div className={`agent-product${comparison ? " agent-product-comparison" : ""}`}>
       <span className="agent-product-name">
         <span>{name}{tag && <AgentTag>{tag}</AgentTag>}</span>
         {description && <small>{description}</small>}
       </span>
-      <span className={`agent-product-amount${accent ? " is-accent" : ""}`}>
+      {comparison ? <div className={`agent-product-values${accent ? " is-accent" : ""}`}>
+        {before ? <><span><span className="sr-only">현재 </span>{before}</span><span aria-hidden="true">→</span></>
+          : <small>유지</small>}
+        <b><span className="sr-only">변경 후 </span>{after}</b>
+      </div> : <span className={`agent-product-amount${accent ? " is-accent" : ""}`}>
         {before && `${before} → `}{after}
-      </span>
+      </span>}
     </div>
   );
 }

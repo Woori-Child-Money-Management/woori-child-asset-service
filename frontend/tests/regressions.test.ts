@@ -6,6 +6,20 @@ import { createUuid } from "../src/uuid";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { backendDevCookies, devAuthCookieName, scopeDevSetCookie } from "../src/dev-auth-cookies";
+import { previousReviewStage, reviewPreviewOrigin } from "../src/review-navigation";
+
+test('review preview returns to its entry screen, including after editing product amounts', () => {
+  const fromChat = reviewPreviewOrigin('surplus-proposal', 'replan-products', 'replan-compare');
+  assert.equal(fromChat, 'surplus-proposal');
+  assert.equal(previousReviewStage('replan-products', fromChat), 'surplus-proposal');
+  assert.equal(previousReviewStage('replan-adjust', fromChat), 'replan-products');
+  assert.equal(reviewPreviewOrigin('replan-adjust', 'replan-products', fromChat), fromChat);
+  const fromForm = reviewPreviewOrigin('replan-compare', 'replan-products', fromChat);
+  assert.equal(fromForm, 'replan-compare');
+  assert.equal(previousReviewStage('replan-products', fromForm), 'replan-compare');
+  assert.equal(reviewPreviewOrigin('replan-products', 'replan-adjust', fromForm), fromForm);
+  assert.equal(previousReviewStage('replan-compare', fromForm), 'surplus-proposal');
+});
 import { availableForSecurities, childAge, createSecuritiesAccount, readSecuritiesAccount, recommendedSecuritiesAmount,
   saveSecuritiesAccount, securitiesAccountKey, validSecuritiesAccount, validateSecuritiesSavings } from "../src/securities-account";
 

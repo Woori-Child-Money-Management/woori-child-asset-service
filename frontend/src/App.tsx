@@ -1,7 +1,8 @@
 import { createUuid } from "./uuid";
 import { loadSavedFamilyPlan } from "./saved-family-plan";
 import ServerReviewFlow, { type ServerReviewStage } from "./ServerReviewFlow";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { previousReviewStage, reviewPreviewOrigin, type ReviewPreviewOrigin } from "./review-navigation";
 import { createPortal } from "react-dom";
 import {
   Button,
@@ -179,6 +180,9 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const [savedPlanCheckError, setSavedPlanCheckError] = useState("");
   const [savedPlanCheckAttempt, setSavedPlanCheckAttempt] = useState(0);
   const [serverReviewStage, setServerReviewStage] = useState<ServerReviewStage>("surplus-proposal");
+  const [serverReviewPreviewFrom, setServerReviewPreviewFrom] = useState<ReviewPreviewOrigin>("surplus-proposal");
+  const mainRef = useRef<HTMLElement>(null);
+  const reviewChatScroll = useRef(0);
   const [serverReviewEvent, setServerReviewEvent] = useState<string>();
   const [serverDetail, setServerDetail] = useState<string>();
   const [serverPlanBusy, setServerPlanBusy] = useState(false);
@@ -201,6 +205,17 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
   const screen = s.screen;
   const displayScreen = serverFamily && screen === "portfolio" ? serverPlanStage
     : serverFamily && screen === "surplus-proposal" ? serverReviewStage : screen;
+  function changeServerReviewStage(next: ServerReviewStage) {
+    if (serverReviewStage === "surplus-proposal" && next !== serverReviewStage) {
+      reviewChatScroll.current = mainRef.current?.scrollTop ?? 0;
+    }
+    setServerReviewPreviewFrom(reviewPreviewOrigin(serverReviewStage, next, serverReviewPreviewFrom));
+    setServerReviewStage(next);
+  }
+  useLayoutEffect(() => {
+    if (!serverFamily || screen !== "surplus-proposal") return;
+    mainRef.current?.scrollTo({ top: serverReviewStage === "surplus-proposal" ? reviewChatScroll.current : 0, behavior: "instant" });
+  }, [serverFamily, screen, serverReviewStage]);
   useEffect(() => {
     if (!serverFamily || (initialDashboard && savedPlanCheckAttempt === 0)) return;
     const controller = new AbortController();
@@ -286,9 +301,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       else if (screen === "surplus-proposal") {
         if (serverPlanBusy && serverReviewStage !== "surplus-proposal") return;
         if (serverReviewStage !== "surplus-proposal") {
-          setServerReviewStage(serverReviewStage === "replan-adjust" ? "replan-products"
-            : serverReviewStage === "replan-products" ? "replan-compare" : "surplus-proposal");
-          window.scrollTo(0, 0);
+          changeServerReviewStage(previousReviewStage(serverReviewStage, serverReviewPreviewFrom));
         } else {
           setServerPlanBusy(false);
           go("home");
@@ -789,6 +802,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         </div>
       )}
       <main
+        ref={mainRef}
         key={screen}
         onScroll={screen === "home" ? (event) => {
           const element = event.currentTarget;
@@ -823,7 +837,7 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         )}
         {screen === "home" && !serverFamily && <Home {...props} />}
         {serverFamily && (screen === "home" || screen === "dashboard") && (
-          <ServerDashboard openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
+          <ServerDashboard openReview={(id) => { setServerReviewEvent(id); setServerReviewStage("surplus-proposal"); setServerReviewPreviewFrom("surplus-proposal"); reviewChatScroll.current = 0; go("surplus-proposal"); }} footer={footer} family={serverFamily} childId={screen === "dashboard" ? serverDetail : undefined}
             openChild={(id) => { setServerDetail(id); go("dashboard"); }} openGoal={selectServerGoal} pendingChildren={pendingChildren}
             followUpDraft={followUpDraft} onFollowUpDraft={setFollowUpDraft} reviewWaitUntil={reviewWaitUntil}
             openFollowUp={() => { setOpeningFollowUp(true); go("household-analysis"); }}
@@ -853,7 +867,8 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
           onServerViewPlan={(childId) => { setServerDetail(childId); go("dashboard"); }} />}
         {serverFamily && screen === "surplus-proposal" && serverReviewEvent && (
           <ServerReviewFlow key={serverReviewEvent} family={serverFamily} eventId={serverReviewEvent} footer={footer}
-            stage={serverReviewStage} setStage={setServerReviewStage} onBusyChange={setServerPlanBusy} back={() => go("home")} />
+            stage={serverReviewStage} setStage={changeServerReviewStage} previewFrom={serverReviewPreviewFrom}
+            onBusyChange={setServerPlanBusy} back={() => go("home")} />
         )}
         {!serverFamily && ["surplus-proposal", "replan-compare", "replan-products", "replan-adjust", "replan-complete"].includes(
           screen,

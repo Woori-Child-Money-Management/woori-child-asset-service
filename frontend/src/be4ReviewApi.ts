@@ -45,8 +45,22 @@ export function reviewApi(family: ServerFamily) {
     calculate: (event: string, childId: string, amount: number) => request(`/review-events/${event}/calculate`, { childId, revisedMonthlyBudgetKrw: amount }),
     preview: (event: string, reviewId: string, allocations: Record<string, number>) => request<{ optionId: string }>(`/review-events/${event}/options/preview`, { reviewId, allocations }),
     apply: (event: string, optionId: string, key: string) => request<ReviewDecision>(`/review-events/${event}/apply`, { optionId }, key),
-    /** history: 화면에 있는 최근 대화. 서버는 저장하지 않고 이번 답변에만 써요. */
-    chat: (event: string, childId: string, message: string, history: { role: "user" | "agent"; text: string }[] = []) => request<ReviewChatReply>(`/review-events/${encodeURIComponent(event)}/chat`, { childId, message, history }),
+    /** history: 최근 대화는 이번 답변에만 전달하며 서버에 저장하지 않아요. */
+    chat: async (event: string, childId: string, message: string, history: { role: "user" | "agent"; text: string }[] = []) => {
+      const controller = new AbortController();
+      // Local tool-calling models may need several turns for a valid proposal.
+      const timer = setTimeout(() => controller.abort(), 240_000);
+      try {
+        return await request<ReviewChatReply>(`/review-events/${encodeURIComponent(event)}/chat`, { childId, message, history }, undefined, controller.signal);
+      } catch (reason) {
+        if (controller.signal.aborted) {
+          throw new Error("상담 응답이 지연되고 있어요. 계산이 진행 중일 수 있으니, 홈에서 계획 상태를 확인한 뒤 다시 시도해 주세요.");
+        }
+        throw reason;
+      } finally {
+        clearTimeout(timer);
+      }
+    },
     keep: (event: string) => request(`/review-events/${event}/keep`, {}),
     history: (goal: string, cursor?: string, signal?: AbortSignal) => request<ChangeHistory>(`/goals/${goal}/plan-changes?limit=10${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, undefined, undefined, signal),
   };
