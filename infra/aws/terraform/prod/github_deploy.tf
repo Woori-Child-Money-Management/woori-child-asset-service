@@ -38,7 +38,9 @@ resource "aws_ssm_document" "app_release" {
       }
       ManifestVersion = {
         type              = "String"
-        allowedPattern    = "^[A-Za-z0-9._-]{1,1024}$"
+        # SSM's regexp engine rejects repeat counts above 1000. The runtime
+        # independently enforces the S3 version length limit of 1024 bytes.
+        allowedPattern    = "^[A-Za-z0-9._-]+$"
         interpolationType = "ENV_VAR"
       }
     }
