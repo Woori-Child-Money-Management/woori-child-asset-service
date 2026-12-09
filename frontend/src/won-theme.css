@@ -318,3 +318,99 @@ body { letter-spacing: -0.01em; }
 :root .auth-session > .auth-page .auth-card:has(.received-invitation):not(:has(.auth-form)) > :is(.auth-description, .button) {
   display: none;
 }
+
+/* 홈 1B안 (2026-12-09): 연하늘 그라데이션 + 흰 요약 카드 하나에 달성률·기어가는 아기·목표 연도·3칸 숫자 */
+:root .home-hero.home-a-hero {
+  background: linear-gradient(180deg, var(--color-accent) 0%, #e4f0f9 60%, var(--color-gray-bg) 100%);
+  padding-bottom: 44px;
+  gap: 18px;
+}
+:root .app-shell:has(.main.screen-home) .main.screen-home { background: var(--color-gray-bg); }
+:root .app-shell .home-a-hero .home-a-title b { color: var(--color-primary); }
+:root .app-shell .home-a-hero .home-bell { background: #ffffffb3; }
+:root .home-a-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 18px 16px;
+  border-radius: 24px;
+  background: var(--color-surface);
+  box-shadow: 0 10px 28px #0067ac1a;
+}
+:root .home-a-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .home-a-summary .home-a-chip {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+:root .app-shell .home-a-summary .home-a-percent {
+  margin: 0;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--color-primary);
+}
+:root .home-a-summary .home-a-percent span { font-size: 20px; font-weight: 700; }
+:root .home-a-summary .walking-track { margin-top: 0; gap: 6px; }
+:root .home-a-summary .walking-lane { height: 58px; }
+:root .home-a-summary .walking-bar { height: 10px; background: var(--color-primary-soft); }
+:root .home-a-summary .walking-bar span { background: linear-gradient(90deg, var(--color-brand), var(--color-chart-4)); }
+:root .home-a-summary .walking-goal { color: var(--color-muted); }
+:root .home-a-summary .walking-kid {
+  --walk-kid-left: clamp(-8px, calc(var(--walk-now) - 46px), calc(100% - 92px));
+  transform: scale(0.85);
+  transform-origin: 50% 100%;
+}
+:root .home-a-summary .timeline-labels { font-size: 12px; color: var(--color-muted); }
+:root .home-a-summary .timeline-labels b { color: var(--color-primary); }
+:root .home-a-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-primary-soft);
+}
+:root .home-a-stats > div { display: flex; flex-direction: column; gap: 4px; }
+:root .home-a-stats span { font-size: 12px; color: var(--color-muted); }
+:root .home-a-stats b { font-size: 15px; color: var(--color-ink); }
+:root .app-shell .home-a-hero .home-a-plan-detail {
+  border: 0;
+  background: var(--color-surface);
+  box-shadow: 0 4px 14px #0067ac14;
+}
+
+/* 1안 아래 카드: 부드러운 그림자, 서비스별 파스텔 색, 타임캡슐 분홍빛 */
+:root .home-a-sheet { background: var(--color-gray-bg); }
+:root .app-shell .home-a-todo,
+:root .home-a-card { box-shadow: 0 8px 24px #0067ac14; }
+:root .home-a-todo.is-ai .home-a-todo-icon { background: linear-gradient(135deg, var(--color-brand), var(--color-primary-mid)); }
+:root .app-shell .home-a-service svg {
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+:root .app-shell .home-a-service:nth-child(1) { background: var(--color-sky); }
+:root .app-shell .home-a-service:nth-child(2) { background: #fff3e6; }
+:root .app-shell .home-a-service:nth-child(2) svg { color: #e07a12; }
+:root .app-shell .home-a-service:nth-child(3) { background: #e3f6ef; }
+:root .app-shell .home-a-service:nth-child(3) svg { color: #178a64; }
+:root .app-shell .home-a-capsule { background: linear-gradient(120deg, #fff1f4, #fff8ec); }
+:root .app-shell .home-a-capsule > svg:first-child {
+  box-sizing: content-box;
+  padding: 11px;
+  border-radius: 16px;
+  background: var(--color-surface);
+  color: #d9577a;
+}

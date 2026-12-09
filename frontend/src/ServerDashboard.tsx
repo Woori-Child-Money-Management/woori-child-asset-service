@@ -256,16 +256,21 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
           </div>
           <h1 className="home-a-title">{featured.displayName}의 미래,<br />
             <b>{ratio != null && ratio >= 1 ? "순조롭게" : "차근차근"}</b> 준비되고 있어요</h1>
-          <div className="home-a-figure">
-            <p className="home-a-percent">{ratio == null ? "—" : (ratio * 100).toFixed(1)}<span>% 예상</span></p>
-            <p className="home-a-goal">{goalMonth} 기준<br />/ 목표 {money(target)}</p>
+          <div className="home-a-summary">
+            <div className="home-a-summary-head">
+              <span>{goalMonth} 목표 달성 예상</span>
+              {ratio != null && <span className="home-a-chip">{ratio >= 1 ? "순조로워요" : "조금 더 필요해요"}</span>}
+            </div>
+            <p className="home-a-percent">{ratio == null ? "—" : Math.round(ratio * 100).toLocaleString("ko-KR")}<span>%</span></p>
+            <WalkingTrack ratio={ratio ?? 0}
+              label={ratio == null ? "예상 달성률을 계산하고 있어요" : `목표 ${money(target)}의 ${Math.round(ratio * 100)}% 예상 달성`}
+              start="지금" end={<b>{goalMonth} 목표</b>} />
+            <div className="home-a-stats">
+              <div><span>매달 모으는 돈</span><b>{featured.confirmedMonthlyContributionKrw == null ? "—" : money(featured.confirmedMonthlyContributionKrw)}</b></div>
+              <div><span>목표</span><b>{money(target)}</b></div>
+              <div><span>예상</span><b>{expected == null ? "—" : money(expected)}</b></div>
+            </div>
           </div>
-          <WalkingTrack ratio={ratio ?? 0}
-            label={ratio == null ? "예상 달성률을 계산하고 있어요" : `목표 ${money(target)}의 ${Math.round(ratio * 100)}% 예상 달성`} />
-          {expected != null && <div className="home-a-forecast">
-            <Icon name="trend" size={20} />
-            <p>이대로면 {goalMonth}에 <b>{money(expected)}</b> 예상</p>
-          </div>}
         </> : <div className="home-welcome">
           <span className="eyebrow">WON FAMILY · 우리 가족의 자산</span>
           <h1>우리 아이의 내일,<br />함께 준비하고 있어요.</h1>
