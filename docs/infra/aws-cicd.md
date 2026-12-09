@@ -28,6 +28,7 @@ flowchart TD
 - GitHub Build Role: ECR 조회·업로드, `releases/*` 생성, `current.json` 읽기만 수행한다. 서버·Secret·상태 쓰기 권한은 없다.
 - GitHub Deploy Role: 전용 Document로 APP ASG 인스턴스에만 명령을 보낸다. 지정 TG 등록·해제, 지정 ASG 프로세스 일시 중단·복구, 릴리스 조회와 상태 CAS 쓰기만 수행한다.
 - APP Role: ECR pull, 아티팩트와 성공 상태 읽기, 기존 SSM·DB/JWT Secret 조회를 유지한다. Secret은 APP 안에서 준비한다.
+- 이 저장소는 GitHub의 immutable subject를 사용한다. OIDC prefix는 `repo:Woori-Child-Money-Management@360947439/woori-child-asset-service@1471264460`이며 Build는 `:ref:refs/heads/main`, Deploy는 `:environment:production`을 정확히 붙인다. 이름만 있는 구형 subject로 바꾸거나 wildcard를 사용하지 않는다. 저장소 OIDC API와 CloudTrail의 실제 subject를 대조한다.
 - `lifecycle.ignore_changes`는 추가하지 않았다. 릴리스 값을 Terraform에서 떼어냈기 때문에 서로 같은 속성을 덮어쓰지 않는다. 기존 `release.auto.tfvars`는 미추적 상태로 보존하고, 기존 변수는 선택적 호환 입력으로만 남겼다.
 - LT 변경에는 `instance_refresh`가 없다. 기존 EC2를 교체하지 않고 다음 장애 복구용 인스턴스부터 새 user data를 사용한다. gzip user data와 SSM Document의 크기를 Plan에서 확인한다.
 
@@ -44,6 +45,8 @@ schema v1을 유지하고 `database`, `previous_success`, `github`, 생성·성�
 | `state/pending.json` | 잠금 소유 Run ID, 이전·후보 Manifest, 대상·명령·drain·복구·검증 기록 | 최초 조건부 생성, 이후 ETag CAS; 완료해도 삭제하지 않음 |
 
 S3 Bucket Policy도 릴리스의 무조건 쓰기와 상태의 무조건 쓰기를 거부한다. `aws s3 cp`로 기존 릴리스를 덮어쓰는 수동 절차는 사용할 수 없다. 버전 고정된 이전 아티팩트는 유지한다.
+
+Build/Deploy Role은 아티팩트 버킷 한 곳의 `s3:ListBucket`도 가진다. S3는 이 권한이 없으면 존재하지 않는 키의 GetObject에도 403을 반환하므로, 최초 release.json/pending.json의 부재와 실제 권한 오류를 안전하게 구분하는 데 필요하다. 이 버킷에는 Terraform State나 금융 데이터가 없다. 권한 오류를 미존재로 취급하지 않으며 Build Role의 current/pending 쓰기는 허용하지 않는다.
 
 `pending.active=true`는 TTL만 보고 해제하지 않는다. 다음 배포는 중단하고 복구를 요구한다. 완료 상태는 `SUCCEEDED` 또는 `ROLLED_BACK`, 미해결 상태는 `RECOVERY_REQUIRED`다. S3 상태 쓰기 응답을 잃었을 때도 자동으로 새 current를 추측해서 덮어쓰지 않는다.
 
@@ -136,4 +139,5 @@ Ollama/GPU는 이 절차의 성공 조건에서 제외한다. 향후 AI 서버�
 - [ASG 프로세스 중단 영향](https://docs.aws.amazon.com/autoscaling/ec2/userguide/understand-how-suspending-processes-affects-other-processes.html)
 - [SSM 권한 표](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ssm.html), [ASG 권한 표](https://docs.aws.amazon.com/service-authorization/latest/reference/list_autoscaling.html)
 - [GitHub AWS OIDC 및 Environment 보호](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
+- [GitHub OIDC subject 형식](https://docs.github.com/en/actions/reference/security/oidc), [S3 누락 키와 ListBucket 권한](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html)
 - [Flyway checksum 원리](https://github.com/flyway/flyway/blob/main/flyway-core/src/main/java/org/flywaydb/core/internal/resolver/ChecksumCalculator.java)

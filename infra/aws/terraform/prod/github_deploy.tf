@@ -11,7 +11,7 @@ resource "aws_iam_role" "github_deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:Woori-Child-Money-Management/woori-child-asset-service:environment:production"
+          "token.actions.githubusercontent.com:sub" = "${local.github_oidc_subject_prefix}:environment:production"
         }
       }
     }]
@@ -37,7 +37,7 @@ resource "aws_ssm_document" "app_release" {
         interpolationType = "ENV_VAR"
       }
       ManifestVersion = {
-        type              = "String"
+        type = "String"
         # SSM's regexp engine rejects repeat counts above 1000. The runtime
         # independently enforces the S3 version length limit of 1024 bytes.
         allowedPattern    = "^[A-Za-z0-9._-]+$"
@@ -117,6 +117,13 @@ resource "aws_iam_role_policy" "github_deploy" {
         Effect   = "Allow"
         Action   = "ecr:DescribeImages"
         Resource = [for service in ["backend", "frontend", "mock-finance"] : aws_ecr_repository.services[service].arn]
+      },
+      {
+        # Missing pending.json must return 404, while real AccessDenied is fatal.
+        Sid      = "DistinguishMissingJournal"
+        Effect   = "Allow"
+        Action   = "s3:ListBucket"
+        Resource = aws_s3_bucket.deployment_artifacts.arn
       },
       {
         Sid    = "ReadReleasesAndJournal"
