@@ -1,0 +1,47 @@
+:root .invest-label { align-self: flex-start; font-size: var(--text-description); color: var(--color-primary); background: var(--color-sky); padding: 4px var(--space-small); border-radius: var(--radius-button); }
+:root .invest-monthly { display: grid; gap: var(--space-small); }
+:root .invest-monthly > span { color: var(--color-muted); font-size: var(--text-description); }
+:root .invest-monthly > strong { font-size: var(--text-amount); font-weight: 700; color: var(--color-primary); line-height: 1.4; }
+:root .invest-monthly small { margin-left: var(--space-small); color: var(--color-muted); font-size: var(--text-description); font-weight: 400; }
+:root .app-shell .invest-product h2 { font-size: var(--text-body); overflow-wrap: anywhere; }
+:root .app-shell .invest-product-provider { margin: 0; color: var(--color-muted); font-size: var(--text-description); }
+:root .invest-product-amount { display: flex; justify-content: space-between; gap: var(--space-small); padding-block: var(--space-medium); border-block: 1px solid var(--color-border); font-size: var(--text-description); }
+:root .invest-product-amount > span { color: var(--color-muted); }
+:root .invest-product-amount > strong { color: var(--color-ink); font-weight: 700; }
+:root .invest-empty-plan > svg { color: var(--color-primary); }
+:root .invest-learning-progress { display: flex; justify-content: space-between; padding: var(--space-medium); border-radius: var(--radius-input); background: var(--color-sky); color: var(--color-primary); font-size: var(--text-description); }
+:root .invest-lesson { border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); overflow: hidden; }
+:root .invest-lesson > summary { display: flex; align-items: center; gap: var(--space-small); min-height: 64px; padding: var(--space-medium); list-style: none; cursor: pointer; }
+:root .invest-lesson > summary::-webkit-details-marker { display: none; }
+:root .invest-lesson > summary > strong { flex: 1; min-width: 0; font-size: var(--text-body); font-weight: 700; line-height: 1.6; word-break: keep-all; }
+:root .invest-lesson > summary > svg { flex: none; transform: rotate(90deg); }
+:root .invest-lesson[open] > summary > svg { transform: rotate(-90deg); }
+:root .invest-lesson-number { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-button); background: var(--color-sky); color: var(--color-primary); font-size: var(--text-description); }
+:root .invest-lesson-body { display: grid; gap: var(--space-medium); padding: 0 var(--space-medium) var(--space-medium); }
+:root .app-shell .invest-lesson-body > p { margin: 0; font-size: var(--text-description); line-height: 1.8; color: var(--color-muted); word-break: keep-all; }
+:root .app-shell .invest-lesson-body .invest-question { font-size: var(--text-body); color: var(--color-ink); font-weight: 700; padding-top: var(--space-medium); border-top: 1px solid var(--color-border); }
+:root .invest-quiz { display: flex; gap: var(--space-medium); }
+:root .app-shell .invest-quiz button { display: grid; gap: var(--space-small); place-items: center; flex: 1; min-height: 80px; padding: var(--space-medium); border: 1px solid var(--color-border); border-radius: var(--radius-input); background: var(--color-gray-bg); color: var(--color-muted); }
+:root .invest-quiz button > strong { font-size: var(--text-page); font-weight: 700; }
+:root .invest-quiz button > span { font-size: var(--text-description); }
+:root .app-shell .invest-quiz [aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-sky); color: var(--color-primary); }
+:root .invest-feedback { padding: var(--space-medium); border-radius: var(--radius-input); background: var(--color-gray-bg); color: var(--color-ink); font-size: var(--text-description); line-height: 1.7; }
+:root .invest-feedback.is-correct { background: var(--color-sky); color: var(--color-primary); }
+:root .invest-feedback strong { font-weight: 700; }
+:root .app-shell .invest-feedback p { margin: var(--space-small) 0; color: var(--color-muted); font-size: var(--text-description); line-height: 1.7; }
+:root .invest-sources { color: var(--color-muted); font-size: var(--text-description); }
+:root .invest-sources summary { min-height: 44px; padding-block: var(--space-small); cursor: pointer; }
+:root .invest-sources a { display: block; min-height: 44px; color: var(--color-primary); line-height: 1.7; }
+:root .invest-rule-options { display: grid; gap: var(--space-medium); }
+:root .invest-rule-options label { display: flex; align-items: flex-start; gap: var(--space-small); min-height: 44px; padding-block: var(--space-small); cursor: pointer; }
+:root .invest-rule-options input { flex: none; width: 20px; height: 20px; accent-color: var(--color-primary); margin-top: 2px; }
+:root .invest-rule-options span { font-size: var(--text-body); line-height: 1.7; word-break: keep-all; }
+:root .app-shell .invest-principles { align-items: center; padding-block: var(--space-section); }
+:root .invest-principles-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--radius-card); background: var(--color-sky); color: var(--color-primary); }
+:root .app-shell .invest-principles h2 { font-size: var(--text-section); text-align: center; }
+:root .invest-principles ul { display: grid; gap: var(--space-medium); padding: var(--space-medium) 0; margin: 0; width: 100%; border-block: 1px solid var(--color-border); list-style: none; }
+:root .invest-principles li { display: flex; gap: var(--space-small); font-size: var(--text-body); line-height: 1.8; }
+:root .invest-principles li > svg { flex: none; color: var(--color-primary); margin-top: 5px; }
+:root .app-shell .invest-completion { display: flex; gap: var(--space-small); align-items: flex-start; margin: 0; color: var(--color-muted); font-size: var(--text-description); line-height: 1.7; }
+:root .invest-completion > svg { flex: none; margin-top: 4px; }
+:root .invest-lesson > summary:focus-visible, :root .invest-quiz button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -3px; }

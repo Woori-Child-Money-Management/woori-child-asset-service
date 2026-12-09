@@ -284,12 +284,15 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         } else go("survey-result");
       }
       else if (screen === "surplus-proposal") {
-        if (serverPlanBusy) return;
+        if (serverPlanBusy && serverReviewStage !== "surplus-proposal") return;
         if (serverReviewStage !== "surplus-proposal") {
           setServerReviewStage(serverReviewStage === "replan-adjust" ? "replan-products"
             : serverReviewStage === "replan-products" ? "replan-compare" : "surplus-proposal");
           window.scrollTo(0, 0);
-        } else go("home");
+        } else {
+          setServerPlanBusy(false);
+          go("home");
+        }
       }
       else if (screen === "start") go("splash");
       else if (screen === "invite") go("splash");
@@ -743,7 +746,8 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       <header className={`header ${["home", "start"].includes(screen) ? "start-header" : ""} ${screen === "home" && homeHeaderHidden ? "home-header-hidden" : ""}`}
         aria-hidden={screen === "home" && homeHeaderHidden ? true : undefined}>
         {!["home", "start"].includes(screen) && (
-          <button className="icon-button" aria-label="뒤로 가기" onClick={back} disabled={serverPlanBusy}>
+          <button className="icon-button" aria-label="뒤로 가기" onClick={back}
+            disabled={serverPlanBusy && !(serverFamily && screen === "surplus-proposal" && serverReviewStage === "surplus-proposal")}>
             <Icon name="back" />
           </button>
         )}
@@ -828,7 +832,8 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
             openCapsule={(id) => { setCapsuleChild(id); go("capsule"); }}
             back={() => go("home")} />
         )}
-        {screen === "won-service" && <WonServiceGuide {...props} />}
+        {screen === "won-service" && <WonServiceGuide {...props} family={serverFamily}
+          viewPlan={(childId) => { setServerDetail(childId); go("dashboard"); }} />}
         {serverFamily && screen === "capsule" && <ServerCapsule family={serverFamily} selectedChildId={capsuleChild}
           footer={footer} notify={notify} back={() => go("home")} />}
         {serverFamily && screen === "products" &&
@@ -986,11 +991,11 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
               맞춤 계획을 만들어볼까요?
             </h2>
             <p>
-              확정한 가구 분석을 보면서 목표와 월 납입액을 정하면,
+              확정한 가구 분석을 바탕으로 목표를 정하면,
               <br />
               선호도에 맞는 포트폴리오를 추천해드려요.
               <br />
-              나중에 홈의 자녀별 카드에서 다시 시작할 수 있어요.
+              추후 홈의 자녀별 카드에서 다시 설정 가능해요.
             </p>
             <Button
               onClick={() => {
