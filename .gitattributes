@@ -2,6 +2,7 @@
 *.service text eol=lf
 
 infra/aws/deploy/* text eol=lf
+infra/aws/demo/* text eol=lf
 infra/aws/scripts/*.py text eol=lf
 infra/aws/terraform/prod/*.tf text eol=lf
 .github/workflows/*.yml text eol=lf
