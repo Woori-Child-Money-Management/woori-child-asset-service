@@ -61,6 +61,30 @@ resource "aws_s3_bucket_policy" "deployment_artifacts" {
 
     Statement = [
       {
+        Sid       = "RequireImmutableReleaseCreation"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:PutObject"
+        Resource  = "${aws_s3_bucket.deployment_artifacts.arn}/releases/*"
+        Condition = { Null = { "s3:if-none-match" = "true" } }
+      },
+      {
+        Sid       = "RequireCurrentCompareAndSwap"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:PutObject"
+        Resource  = "${aws_s3_bucket.deployment_artifacts.arn}/state/current.json"
+        Condition = { Null = { "s3:if-match" = "true" } }
+      },
+      {
+        Sid       = "RequireConditionalJournalWrites"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:PutObject"
+        Resource  = "${aws_s3_bucket.deployment_artifacts.arn}/state/pending.json"
+        Condition = { Null = { "s3:if-match" = "true", "s3:if-none-match" = "true" } }
+      },
+      {
         Sid       = "DenyInsecureTransport"
         Effect    = "Deny"
         Principal = "*"

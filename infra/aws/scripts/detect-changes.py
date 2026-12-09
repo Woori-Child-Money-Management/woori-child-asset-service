@@ -103,6 +103,7 @@ def affects_service(service, path):
             or path == DEPLOY_PREFIX + "Dockerfile.frontend"
             or path == DEPLOY_PREFIX + "nginx.conf"
             or path == DEPLOY_PREFIX + "Dockerfile.frontend.dockerignore"
+            or path == DEPLOY_PREFIX + ".dockerignore"
         )
 
     raise ValueError(f"Unknown service: {service}")

@@ -92,6 +92,10 @@ class DetectChangesTest(unittest.TestCase):
             ["frontend"],
         )
 
+    def test_frontend_named_context_ignore(self):
+        self.assert_affected_services(
+            ["infra/aws/deploy/.dockerignore"], ["frontend"])
+
     def test_compose_configuration(self):
         self.assert_affected_services(
             ["infra/aws/deploy/compose.aws.yml"],

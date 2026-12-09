@@ -105,7 +105,8 @@ resource "aws_iam_role_policy" "app_artifacts_read" {
         ]
 
         Resource = [
-          "${aws_s3_bucket.deployment_artifacts.arn}/releases/*"
+          "${aws_s3_bucket.deployment_artifacts.arn}/releases/*",
+          "${aws_s3_bucket.deployment_artifacts.arn}/state/current.json"
         ]
       }
     ]

@@ -2,6 +2,13 @@
 resource "aws_launch_template" "app" {
   name_prefix = "${local.name_prefix}-app-"
 
+  lifecycle {
+    precondition {
+      condition     = var.aws_account_id == "671181606474" && var.aws_region == "ap-northeast-2" && local.name_prefix == "cmm-prod"
+      error_message = "The production release runner is restricted to the reviewed cmm-prod account and region."
+    }
+  }
+
   image_id      = "ami-03104fb5221da4a51"
   instance_type = "t3a.small"
 
@@ -38,16 +45,13 @@ resource "aws_launch_template" "app" {
     cpu_credits = "standard"
   }
 
-  user_data = base64encode(templatefile(
+  # cloud-init accepts gzip user data; keep the embedded trusted runner <16 KiB.
+  user_data = base64gzip(templatefile(
     "${path.module}/templates/app-user-data.sh",
     {
-      aws_region          = var.aws_region
-      artifact_bucket     = aws_s3_bucket.deployment_artifacts.id
-      release_sha         = var.app_release_sha
-      image_tag           = var.app_image_tag
-      artifact_version_id = var.app_artifact_version_id
-      artifact_sha256     = var.app_artifact_sha256
-      ecr_registry        = "${var.aws_account_id}.dkr.ecr.${var.aws_region}.amazonaws.com"
+      aws_region      = var.aws_region
+      protocol_base64 = filebase64("${path.module}/../../deploy/release_protocol.py")
+      runtime_base64  = filebase64("${path.module}/../../deploy/release-runtime.py")
     }
   ))
 
@@ -86,8 +90,10 @@ resource "aws_autoscaling_group" "app" {
   ]
 
   launch_template {
-    id      = aws_launch_template.app.id
-    version = tostring(var.app_launch_template_version)
+    id = aws_launch_template.app.id
+    # Terraform owns infrastructure versions. CD never updates this attribute.
+    # No instance_refresh: changing future-launch configuration keeps existing EC2s.
+    version = tostring(aws_launch_template.app.latest_version)
   }
 
   target_group_arns = [

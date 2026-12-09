@@ -21,6 +21,14 @@ curl --fail --silent --show-error \
   "$CA_URL" \
   -o "$WORK_DIR/rds-ca-bundle.pem"
 
+# Keep a valid existing truststore when the CA input is unchanged. Rebuilding
+# PKCS12 generates different bytes and must not cause an unrelated redeploy.
+if [[ -s "$TLS_DIR/rds-truststore.p12" ]] \
+   && cmp -s "$WORK_DIR/rds-ca-bundle.pem" "$TLS_DIR/rds-ca-bundle.pem"; then
+  echo "CMM_RDS_TLS_REUSED"
+  exit 0
+fi
+
 docker run --rm \
   --network none \
   --mount "type=bind,source=$WORK_DIR,target=/work" \

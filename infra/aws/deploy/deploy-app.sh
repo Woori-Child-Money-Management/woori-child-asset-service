@@ -44,7 +44,7 @@ echo "CMM_APP_DEPLOY_START"
 
 # 2. Validate required commands
 
-for cmd in aws docker curl python3 flock stat sed; do
+for cmd in aws docker curl python3 flock stat sed grep sha256sum seq; do
   command -v "$cmd" >/dev/null
 done
 
@@ -116,6 +116,20 @@ declare -A IMAGES=(
   [frontend]="$ECR_REGISTRY/cmm-prod-frontend:$FRONTEND_IMAGE_TAG"
   [mock-finance]="$ECR_REGISTRY/cmm-prod-mock-finance:$MOCK_FINANCE_IMAGE_TAG"
 )
+
+declare -A DIGESTS=(
+  [backend]="$(read_release_value BACKEND_IMAGE_DIGEST)"
+  [frontend]="$(read_release_value FRONTEND_IMAGE_DIGEST)"
+  [mock-finance]="$(read_release_value MOCK_FINANCE_IMAGE_DIGEST)"
+)
+
+for service in "${SERVICES[@]}"; do
+  digest="${DIGESTS[$service]}"
+  if [[ -n "$digest" && ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+    echo "Invalid image digest: $service" >&2
+    exit 1
+  fi
+done
 
 # 4. Validate deployment files
 
@@ -209,6 +223,8 @@ if [[ "$MODE" == "--deploy" ]]; then
     echo "CMM_ECR_PULL_SKIPPED"
   fi
 
+  TLS_BEFORE=$(sha256sum /opt/cmm/tls/rds-truststore.p12 2>/dev/null || true)
+
   # Prepare RDS TLS certificates
 
   bash "$DEPLOY_DIR/prepare-rds-tls.sh"
@@ -216,6 +232,8 @@ if [[ "$MODE" == "--deploy" ]]; then
   # Prepare application secrets
 
   bash "$DEPLOY_DIR/prepare-secrets.sh"
+
+  TLS_AFTER=$(sha256sum /opt/cmm/tls/rds-truststore.p12)
 
 else
 
@@ -227,6 +245,14 @@ fi
 
 for service in "${SERVICES[@]}"; do
   docker image inspect "${IMAGES[$service]}" >/dev/null
+  if [[ -n "${DIGESTS[$service]}" ]]; then
+    expected="$ECR_REGISTRY/cmm-prod-$service@${DIGESTS[$service]}"
+    if ! docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+        "${IMAGES[$service]}" | grep -Fxq "$expected"; then
+      echo "CMM_IMAGE_DIGEST_MISMATCH: $service" >&2
+      exit 1
+    fi
+  fi
 done
 
 echo "CMM_LOCAL_IMAGES_CHECK_SUCCESS"
@@ -257,6 +283,11 @@ compose config --quiet
 echo "CMM_COMPOSE_UP_START"
 
 compose up -d --no-build --pull never
+
+if [[ "$MODE" == "--deploy" && "$TLS_BEFORE" != "$TLS_AFTER" ]]; then
+  echo "CMM_TLS_CHANGED: recreating backend and mock-finance"
+  compose up -d --no-deps --no-build --pull never --force-recreate mock-finance backend
+fi
 
 # 10. Verify application readiness
 
