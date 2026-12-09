@@ -88,7 +88,9 @@ public class ReviewChatTools {
         text.append("상품:\n");
         for (Item item : conditions.items()) {
             text.append("- ").append(names.getOrDefault(item.itemId(), item.assetClass()))
-                    .append(" [").append(group(item)).append("] 현재·최대 ").append(won(item.currentKrw()));
+                    .append(" [").append(group(item))
+                    .append("EQUITY_FUND".equals(item.assetClass()) ? "·주식형" : "BOND_FUND".equals(item.assetClass()) ? "·채권형" : "")
+                    .append("] 현재·최대 ").append(won(item.currentKrw()));
             if (fixed(item)) text.append(", 변경 불가");
             else text.append(", 최소 ").append(won(item.minimumKrw())).append(", ").append(won(item.stepKrw())).append(" 단위");
             text.append('\n');
@@ -109,21 +111,22 @@ public class ReviewChatTools {
             description = "지정한 자산군은 지금 금액 그대로 두고, 나머지 상품만 최초 투자성향 비율대로 줄여 월 납입 총액에 맞춘다. 서버가 계산하고 검증한다. 실패하면 사유와 가능한 범위를 돌려준다.")
     public String calculateWithFixed(
             @ToolParam(description = "줄인 뒤 매달 넣을 총액(원). 예: '펀드는 그대로 두고 5만 원 줄여줘' → 지금 총액 - 50000") long monthlyTotalKrw,
-            @ToolParam(description = "그대로 둘 자산군. FUND(펀드) 또는 DEPOSIT(예적금)") String fixedGroup) {
+            @ToolParam(description = "그대로 둘 자산군. FUND(펀드 전체), EQUITY_FUND(주식형 펀드만), BOND_FUND(채권형 펀드만), DEPOSIT(예적금). '주식펀드 빼고'처럼 펀드 하나만 말하면 그 펀드만 고른다") String fixedGroup) {
         used.add("calculateWithFixed");
         return out(fixed(monthlyTotalKrw, fixedGroup));
     }
 
     private String fixed(long monthlyTotalKrw, String fixedGroup) {
         var fixedClasses = ReductionStrategies.assetClassesOf(fixedGroup);
-        if (fixedClasses.isEmpty()) return "실패: fixedGroup은 FUND 또는 DEPOSIT 중 하나예요. 다시 호출하세요.";
+        if (fixedClasses.isEmpty()) return "실패: fixedGroup은 FUND, EQUITY_FUND, BOND_FUND, DEPOSIT 중 하나예요. 다시 호출하세요.";
+        String name = groupName(fixedClasses);
         // 가드레일: 보호자가 말하지 않은 고정 조건을 LLM이 지어내지 못하게 한다. 계산 횟수에는 넣지 않는다.
         if (!ChatRules.mentionsGroup(message, fixedGroup)) {
             log.info("BE4 custom compare rejected invented fixed group {}", fixedGroup);
-            return "실패: 보호자가 " + (fixedClasses.contains("BOND_FUND") ? "펀드" : "예적금")
-                    + "를 그대로 두라고 말하지 않았어요. 금액만 말했으면 calculateByProfileRatio를 쓰세요.";
+            return "실패: 보호자가 " + name + (name.equals("예적금") ? "을" : "를")
+                    + " 그대로 두라고 말하지 않았어요. 금액만 말했으면 calculateByProfileRatio를 쓰세요.";
         }
-        String label = fixedClasses.contains("BOND_FUND") ? "펀드는 그대로 두고" : "예적금은 그대로 두고";
+        String label = name + (name.equals("예적금") ? "은" : "는") + " 그대로 두고";
         return calculate(monthlyTotalKrw, fixedClasses, label);
     }
 
@@ -236,6 +239,12 @@ public class ReviewChatTools {
         if (fixed(item)) return item.currentKrw();
         long room = Math.max(0, item.currentKrw() - item.minimumKrw());
         return item.currentKrw() - room / item.stepKrw() * item.stepKrw();
+    }
+
+    static String groupName(Set<String> classes) {
+        if (classes.equals(Set.of("EQUITY_FUND"))) return "주식형 펀드";
+        if (classes.equals(Set.of("BOND_FUND"))) return "채권형 펀드";
+        return classes.contains("BOND_FUND") ? "펀드" : "예적금";
     }
 
     static String group(Item item) {

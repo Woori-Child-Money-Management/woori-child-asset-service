@@ -15,13 +15,15 @@ public final class ChatRules {
     private static final Pattern MAN = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*만(?:\\s*(\\d+)\\s*천)?");
     private static final Pattern CHEON = Pattern.compile("(\\d+)\\s*천");
     private static final Pattern WON = Pattern.compile("(\\d{1,3}(?:,\\d{3})+|\\d{4,})\\s*원?");
-    private static final Pattern REDUCE_BY = Pattern.compile("만큼|씩|더\\s*줄|덜\\s*넣|덜\\s*내|빼");
+    private static final Pattern REDUCE_BY = Pattern.compile("만큼|씩|더\\s*줄|덜\\s*넣|덜\\s*내|빼(?!고)");
     private static final Pattern REDUCE = Pattern.compile("줄|낮|감액|덜|부담");
     private static final Pattern KEEP = Pattern.compile("유지|그대로|지금\\s*대로|이대로|안\\s*바꿀|안\\s*바꿔|바꾸지\\s*않|안\\s*줄|괜찮");
-    private static final Pattern FUND = Pattern.compile("펀드|수익|투자");
+    private static final Pattern FUND = Pattern.compile("펀드|수익|투자|주식|채권|코스피|KOSPI");
+    private static final Pattern EQUITY = Pattern.compile("주식|코스피|KOSPI|인덱스");
+    private static final Pattern BOND = Pattern.compile("채권");
     private static final Pattern RATIO = Pattern.compile("비율|원래\\s*대로|처음\\s*대로|안정|골고루");
     private static final Pattern QUESTION = Pattern.compile("\\?|왜|뭐|무엇|어떻게|얼마나|언제|설명|알려\\s*줘|궁금");
-    private static final Pattern PROTECT = Pattern.compile("유지|그대로|지키|살리|남기|줄이지\\s*말|건드리지\\s*말");
+    private static final Pattern PROTECT = Pattern.compile("유지|그대로|지키|살리|남기|줄이지\\s*말|건드리지\\s*말|빼고|제외");
 
     private static final Pattern WHY_ALERT = Pattern.compile(
             "(왜|이유|무슨|어째서).*(알림|안내)|(알림|안내).*(왜|이유|뭐야|뭔데|무슨)");
@@ -57,9 +59,20 @@ public final class ChatRules {
         if (text == null || group == null) return false;
         return switch (group.strip().toUpperCase(java.util.Locale.ROOT)) {
             case "FUND", "펀드" -> FUND.matcher(text).find();
+            case "EQUITY_FUND" -> EQUITY.matcher(text).find();
+            case "BOND_FUND" -> BOND.matcher(text).find();
             case "DEPOSIT", "예적금" -> DEPOSIT.matcher(text).find();
             default -> false;
         };
+    }
+
+    /** 안전망용: 보호자가 그대로 두라고 한 자산군. 주식형·채권형 펀드 하나만 말하면 그 펀드만, 아니면 펀드 전체. */
+    public static String fixedGroup(String text) {
+        if (preference(text) != Preference.RETURN_SUPPORT) return null;
+        boolean equity = EQUITY.matcher(text).find(), bond = BOND.matcher(text).find();
+        if (equity && !bond) return "EQUITY_FUND";
+        if (bond && !equity) return "BOND_FUND";
+        return "FUND";
     }
 
     public static boolean mentionsPreference(String text) {

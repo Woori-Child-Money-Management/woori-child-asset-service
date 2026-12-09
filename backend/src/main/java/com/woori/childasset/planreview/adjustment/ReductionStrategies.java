@@ -81,6 +81,8 @@ public final class ReductionStrategies {
     public static Set<String> assetClassesOf(String group) {
         return switch (group == null ? "" : group.strip().toUpperCase(java.util.Locale.ROOT)) {
             case "FUND", "펀드" -> FUNDS;
+            case "EQUITY_FUND", "주식형", "주식펀드" -> Set.of("EQUITY_FUND");
+            case "BOND_FUND", "채권형", "채권펀드" -> Set.of("BOND_FUND");
             case "DEPOSIT", "예적금" -> DEPOSITS;
             default -> Set.of();
         };

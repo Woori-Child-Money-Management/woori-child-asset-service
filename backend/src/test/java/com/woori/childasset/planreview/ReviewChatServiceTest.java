@@ -87,7 +87,7 @@ class ReviewChatServiceTest {
         assertThat(tools.calculateByProfileRatio(40)).contains("원 단위 정수", "260000");
         assertThat(tools.calculateByProfileRatio(600_000)).contains("50만 원보다 적은");
         assertThat(tools.calculateByProfileRatio(480_000)).contains("5만 원 단위", "월 45만 원");
-        assertThat(tools.calculateWithFixed(450_000, "BOND")).contains("FUND 또는 DEPOSIT");
+        assertThat(tools.calculateWithFixed(450_000, "BOND")).contains("FUND, EQUITY_FUND, BOND_FUND, DEPOSIT");
     }
 
     @Test
@@ -122,6 +122,23 @@ class ReviewChatServiceTest {
         assertThat(ReviewChatService.alertReason(trend, 400_000)).isEqualTo(
                 "월 가용금액이 처음 기준 50만 원에서 12월 45만 원, 1월 380,100원, 2월 357,100원으로 3개월 연속 줄었어요."
                         + " 지금 매달 넣는 40만 원보다 적어져서, 납입액을 다시 볼 수 있게 안내를 드렸어요.");
+    }
+
+    @Test
+    void keepingOnlyTheStockFundIsUnderstood() {
+        var intent = ChatRules.interpret("주식펀드 빼고 20만원으로 줄이면?", 400_000);
+        assertThat(intent.action()).isEqualTo(Action.REDUCE);
+        assertThat(intent.targetBudget(400_000)).isEqualTo(200_000L);
+        assertThat(ChatRules.fixedGroup("주식펀드 빼고 20만원으로 줄이면?")).isEqualTo("EQUITY_FUND");
+        assertThat(ChatRules.fixedGroup("채권펀드는 그대로 두고 5만원 줄여줘")).isEqualTo("BOND_FUND");
+        assertThat(ChatRules.fixedGroup("펀드는 그대로 두고 5만원 줄여줘")).isEqualTo("FUND");
+        assertThat(ChatRules.fixedGroup("월 25만원으로 줄여줘")).isNull();
+        assertThat(ChatRules.mentionsGroup("주식펀드 빼고 20만원으로", "EQUITY_FUND")).isTrue();
+        assertThat(ChatRules.mentionsGroup("월 25만원으로 줄여줘", "EQUITY_FUND")).isFalse();
+        assertThat(ChatRules.interpret("3만원 빼줘", 400_000).targetBudget(400_000)).isEqualTo(370_000L);
+        assertThat(com.woori.childasset.planreview.adjustment.ReductionStrategies.assetClassesOf("EQUITY_FUND"))
+                .containsExactly("EQUITY_FUND");
+        assertThat(ReviewChatTools.groupName(java.util.Set.of("EQUITY_FUND"))).isEqualTo("주식형 펀드");
     }
 
     @Test

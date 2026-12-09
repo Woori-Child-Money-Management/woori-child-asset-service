@@ -50,6 +50,7 @@ public class ReviewChatService {
             4. 계산이 성공하면 결과를 한두 문장으로 설명한다.
             금액을 말하지 않았으면 계산하지 말고 얼마로 줄일지 물어본다. 질문에는 조회 결과를 바탕으로 답한다.
             숫자는 도구 결과에 있는 값만 쓴다. 계획 확정·유지는 보호자가 화면 버튼으로 한다.
+            'X 빼고', 'X는 건드리지 말고'는 X를 그대로 두라는 뜻이다. 주식형·채권형 펀드 하나만 말하면 fixedGroup에 EQUITY_FUND·BOND_FUND를 쓴다.
             calculateWithFixed로 만든 안은 '목표 비율을 유지했다'고 말하지 않는다.
             '안심하셔도 돼요', '괜찮아요'처럼 보호자 대신 판단하지 않고, 사실만 말한다. '보호자'라고 부르지 말고 직접 말한다.
             도구, 서버, 계산 시작 같은 내부 진행 상황은 말하지 않는다. 한국어 존댓말 '~요'체로 세 문장 이내, 마크다운 없이 쓴다.
@@ -113,8 +114,8 @@ public class ReviewChatService {
                 org.slf4j.LoggerFactory.getLogger(ReviewChatService.class)
                         .info("BE4 custom compare safety net: model did not calculate, running tools for {}", target);
             if (!tools.lookedUp) tools.getPlanConditions();
-            String result = intent.preference() == Preference.RETURN_SUPPORT
-                    ? tools.calculateWithFixed(target, "FUND") : tools.calculateByProfileRatio(target);
+            String group = ChatRules.fixedGroup(text);
+            String result = group != null ? tools.calculateWithFixed(target, group) : tools.calculateByProfileRatio(target);
             reply = result.startsWith("실패:") ? firstSentences(result.substring(3)) + " 어떻게 할까요?"
                     : savedReply(current, tools);
             if (answer.isPresent()) by = "MODEL+RULES";
