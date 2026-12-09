@@ -1,17 +1,19 @@
 """Exercise node validation with Docker/HTTP adapters replaced, including on Windows."""
 import copy
+import contextlib
 import importlib.util
 import json
 import os
 import sys
 import tempfile
 import types
+import io
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "deploy"))
-from release_protocol import REGISTRY, SERVICES
+from release_protocol import BUCKET, REGISTRY, SERVICES
 
 spec = importlib.util.spec_from_file_location("release_runtime", Path(__file__).resolve().parents[1] / "deploy/release-runtime.py")
 runtime = importlib.util.module_from_spec(spec)
@@ -103,6 +105,50 @@ class NodeInspectTest(unittest.TestCase):
                 self.assertEqual(runtime.command([sys.executable, "-c", program, str(lock.fileno()), lock.name]).strip(), b"LOCK_HELD")
             finally:
                 runtime.LOCK_FD = previous
+
+
+@unittest.skipIf(os.name == "nt", "Bootstrap uses Linux root/flock; tested in isolated Linux and CI")
+class BootstrapTest(unittest.TestCase):
+    def manifest(self, commit, status="SUCCEEDED"):
+        return {"schema_version": 1, "environment": "prod", "status": status,
+                "release_sha": commit, "ecr_registry": REGISTRY,
+                "images": {name: {"tag": commit, "digest": "sha256:" + "d" * 64} for name in SERVICES},
+                "artifact": {"bucket": BUCKET, "key": f"releases/{commit}/deployment.tar.gz",
+                             "version_id": "v1", "sha256": "f" * 64}}
+
+    def invoke(self, downloads, apply):
+        with tempfile.TemporaryDirectory() as directory:
+            real_open = open
+            previous = runtime.LOCK_FD
+            try:
+                with patch.object(sys, "argv", ["release-runtime.py", "bootstrap"]), \
+                     patch.object(runtime.os, "geteuid", return_value=0), \
+                     patch.object(runtime, "open", side_effect=lambda *_: real_open(Path(directory) / "lock", "w"), create=True), \
+                     patch.object(runtime, "download", side_effect=downloads) as download, \
+                     patch.object(runtime, "apply", side_effect=apply) as applied, \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    runtime.main()
+                    return download, applied
+            finally:
+                runtime.LOCK_FD = previous
+
+    def test_bootstrap_tracks_success_change_during_install_and_never_reads_pending(self):
+        old, new = self.manifest("a" * 40), self.manifest("b" * 40)
+        download, applied = self.invoke([
+            (json.dumps(old).encode(), {"ETag": "old"}), (b"", {"ETag": "new"}),
+            (json.dumps(new).encode(), {"ETag": "new"}), (b"", {"ETag": "new"})], lambda _: {})
+        self.assertEqual([call.args[0]["release_sha"] for call in applied.call_args_list], ["a" * 40, "b" * 40])
+        self.assertTrue(all(call.args[0] == "state/current.json" for call in download.call_args_list))
+
+    def test_uncommitted_candidate_cannot_bootstrap(self):
+        value = self.manifest("a" * 40, status="CANDIDATE")
+        with self.assertRaises(ValueError):
+            self.invoke([(json.dumps(value).encode(), {"ETag": "candidate"})], lambda _: self.fail("Candidate was applied"))
+
+    def test_repeated_current_changes_are_bounded(self):
+        value = json.dumps(self.manifest("a" * 40)).encode()
+        downloads = [(value, {"ETag": str(index)}) for index in range(6)]
+        with self.assertRaises(RuntimeError): self.invoke(downloads, lambda _: {})
 
 
 if __name__ == "__main__":

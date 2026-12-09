@@ -8,7 +8,7 @@
 
 - 작업 브랜치: `feature/infra-aws-terraform`; 시작 HEAD `f7c856ee6a507cf8f7d1c85ad791cb0069d35d38`, 원격 일치, clean.
 - 기존 변경 감지·독립 태그 지원의 5개 파일 모두 이 커밋에 포함되어 있음을 `git show --stat`, `git ls-files`로 확인했다.
-- 이번 구현 커밋: `55e7876e98f0adc9d97795d177139c5cd80bd718` (`infra: implement guarded AWS selective release and recovery pipeline`). 기능 브랜치에만 로컬 커밋했으며 push하지 않았다. 시작 HEAD는 develop의 모든 커밋을 포함하고 인프라 커밋 20개가 추가된 상태였다.
+- 이번 구현 커밋: `55e7876e98f0adc9d97795d177139c5cd80bd718` (`infra: implement guarded AWS selective release and recovery pipeline`). 기능 브랜치에 커밋하고 PR #65로 push했다. 시작 HEAD는 develop의 모든 커밋을 포함하고 인프라 커밋 20개가 추가된 상태였다.
 - 후속 수정: `49f6e34`(서비스·배포·DB context 안의 README-only 변경도 skip), `f7a9b96`(실제 SSM 정규식 엔진 호환성).
 - 원격 develop: `9e336552823a38d9803eebf5b1f9b5c891753c1e`; main: `6ab1732a95504f43bc3ba92e58f6fe370c24bca7`. main은 앱과 Workflow가 없는 초기 문서 트리다.
 - 기존 변경 감지 30개 테스트 재실행 성공. 실제 current 기준 HEAD 변경 감지는 세 이미지 모두 재사용, Compose·deploy script 때문에 artifact만 변경 필요, DB review false였다.
@@ -110,7 +110,11 @@ Windows 최종 전체 테스트는 **88개 실행, 87개 통과, Linux 전용 1�
 
 실제 ASG의 향후 LT 참조는 **v5**, 기존 두 인스턴스는 **v4 그대로 Healthy/InService**다. `AWS_RELEASE_DOCUMENT_VERSION=1`을 production 변수로 등록했고, 기존 승인 규칙은 유지했다.
 
-구현 커밋에서 실제 아티팩트를 생성해 허용 파일 8개·LF·안전 목록 검사와 반복 생성 bytes 일치를 확인했다. 크기 **11,228 bytes**, SHA256 `a66ff58f21f37ac163f7e951b45e2ef12578c1386baf9c841a36d854c71f11ef`다. S3에 업로드하지 않았다. 동일 커밋의 실제 변경 감지도 세 이미지 재사용·artifact 변경·migration review 불필요로 확인했다.
+구현 커밋에서 실제 아티팩트를 생성해 허용 파일 8개·LF·안전 목록 검사와 반복 생성 bytes 일치를 확인했다. 크기 **11,228 bytes**, SHA256 `a66ff58f21f37ac163f7e951b45e2ef12578c1386baf9c841a36d854c71f11ef`다. 동일 커밋의 실제 변경 감지도 세 이미지 재사용·artifact 변경·migration review 불필요로 확인했다.
+
+이후 운영자 CLI 자격 증명으로 `releases/e0382f86563d3b3d0535d699a37e336374ee2bdb/deployment.tar.gz`와 checksum을 실제 조건부 업로드했다. Version ID **`R2e6paTMEdWCqx2l6p9HuwKa4e_IFT.T`**, 고정 Version 다운로드 checksum 일치, 동일 bytes 재실행 시 **같은 Version ID 유지**를 확인했다. 이 검증은 Build Role OIDC 실행과 구분한다. current/pending과 실행 서버는 바꾸지 않았고 이전 아티팩트도 유지했다.
+
+Deploy Role 정책 시뮬레이션은 지정 Document 및 APP ASG/Role 태그 조건에서 allowed, 다른 ASG 조건의 인스턴스는 implicitDeny였다. 실제 OIDC 토큰 인증은 아직 수행하지 않았다. 부트스트랩 Compose v5.6.0의 공식 `.sha256` 다운로드 경로도 실제 확인했다.
 
 ## 실제 SSM·DB 점검
 
@@ -126,6 +130,25 @@ Windows 최종 전체 테스트는 **88개 실행, 87개 통과, Linux 전용 1�
 APP-A에서 두 DB에 SELECT 연결하고 **서비스 DB 이력 11개·Mock DB 이력 6개**를 조회했다. 모든 필수 migration 적용과 script/checksum/success가 기존 release commit의 소스와 일치했다. Mock HTTP가 존재하지 않는 모의 scope를 DB 조회 후 404로 처리하는 연결 검사도 통과했다. 마이그레이션·데이터 수정·baseline/repair는 하지 않았다.
 
 SSM Command ID: APP-A inspect `c1d7a46b-e90c-446b-9bea-f097a4c6a38e`, APP-C inspect `765f9169-f09d-461e-a666-4b110e8650e2`, DB inspect `b8ad9122-06cb-4b95-af01-38002b946f6e`.
+
+## 실제 GitHub Actions와 PR
+
+[인프라 PR #65](https://github.com/Woori-Child-Money-Management/woori-child-asset-service/pull/65)를 생성했다. 검증한 최초 PR head는 `e0382f86563d3b3d0535d699a37e336374ee2bdb`다.
+
+| Workflow | 실제 Run | 결과·소요 시간 |
+| --- | --- | --- |
+| Backend CI | [48230885787](https://github.com/Woori-Child-Money-Management/woori-child-asset-service/actions/runs/48230885787) | 성공, 3분 10초. 단위 170개 모두 통과. 통합 95개 중 91개 통과·4개 skip·실패 0. Mock Docker build 성공 |
+| Frontend CI | [48230885692](https://github.com/Woori-Child-Money-Management/woori-child-asset-service/actions/runs/48230885692) | 성공, 14초. lint·회귀·typecheck/build |
+| Mock DB CI | [48230885856](https://github.com/Woori-Child-Money-Management/woori-child-asset-service/actions/runs/48230885856) | 성공, 32초. 격리 MySQL migration·재실행 검증 |
+| AWS Release CI | [48230886303](https://github.com/Woori-Child-Money-Management/woori-child-asset-service/actions/runs/48230886303) | 성공, 1분 52초. Linux 테스트 88개(3.518초), 실제 격리 Compose 5항목 |
+
+Backend 통합 skip 4개는 기존 로컬 DB opt-in 2개와 LocalModel 2개다. AI 기능을 검증했다고 보고하지 않는다. 테스트 숫자는 실제 Actions 보고서 집계에서 추출했다.
+
+추가로 신규 EC2 부팅 중 current 변경·후보 기동 거부·반복 변경 시 중단의 Linux 테스트 3개를 보강했다. 최종 `test_node_runtime.py`는 격리 Linux에서 **9개 모두 통과**했다. 이 추가분의 PR CI는 후속 커밋에서 재실행된다.
+
+[최초 main Release 초안 PR #66](https://github.com/Woori-Child-Money-Management/woori-child-asset-service/pull/66)도 준비했다. #65가 develop에 병합된 후 최종 diff/CI를 검토하고 ready 전환·main 리뷰·merge·production 승인의 순서로 진행한다.
+
+develop/main 양쪽은 **다른 리뷰어 승인 1건**을 요구하며 enforce_admins=true다. #65는 `REVIEW_REQUIRED / BLOCKED`다. 저장소 auto-merge도 비활성화돼 있다. 이 규칙을 해제하거나 우회하지 않았다. 사용자 작업 승인은 받았지만 GitHub 리뷰를 대리·위조하지 않으며, 아직 main에 없는 CD Workflow를 임시 신뢰 정책 변경으로 실행하지 않는다.
 
 ## 실제 배포 전 남은 승인·검증
 
