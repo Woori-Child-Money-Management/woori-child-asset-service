@@ -1,17 +1,19 @@
-
 services:
   frontend:
-    image: "${ECR_REGISTRY:?ECR_REGISTRY required}/cmm-prod-frontend:${IMAGE_TAG:?IMAGE_TAG required}"
+    image: "${ECR_REGISTRY:?ECR_REGISTRY required}/cmm-prod-frontend:${FRONTEND_IMAGE_TAG:-${IMAGE_TAG:?IMAGE_TAG required}}"
     restart: unless-stopped
+
     ports:
       - "80:80"
+
     depends_on:
       - backend
+
     networks:
       - web-network
 
   backend:
-    image: "${ECR_REGISTRY:?ECR_REGISTRY required}/cmm-prod-backend:${IMAGE_TAG:?IMAGE_TAG required}"
+    image: "${ECR_REGISTRY:?ECR_REGISTRY required}/cmm-prod-backend:${BACKEND_IMAGE_TAG:-${IMAGE_TAG:?IMAGE_TAG required}}"
     restart: unless-stopped
 
     env_file:
@@ -50,13 +52,12 @@ services:
       - finance-network
 
   mock-finance:
-    image: "${ECR_REGISTRY:?ECR_REGISTRY required}/cmm-prod-mock-finance:${IMAGE_TAG:?IMAGE_TAG required}"
+    image: "${ECR_REGISTRY:?ECR_REGISTRY required}/cmm-prod-mock-finance:${MOCK_FINANCE_IMAGE_TAG:-${IMAGE_TAG:?IMAGE_TAG required}}"
     restart: unless-stopped
 
     env_file:
       - path: /opt/cmm/secrets/mock-finance.env
         format: raw
-
 
     environment:
       MOCK_BIND_ADDRESS: "0.0.0.0"

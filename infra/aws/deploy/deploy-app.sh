@@ -29,6 +29,8 @@ esac
 
 echo "CMM_APP_MODE=$MODE"
 
+# 1. Prevent concurrent deployments
+
 exec 9>/run/lock/cmm-app-deploy.lock
 
 if ! flock -n 9; then
@@ -40,16 +42,16 @@ trap 'echo "CMM_APP_DEPLOY_FAILED line=$LINENO" >&2' ERR
 
 echo "CMM_APP_DEPLOY_START"
 
-# 1. Validate required commands
+# 2. Validate required commands
 
-for cmd in aws docker curl python3 flock; do
+for cmd in aws docker curl python3 flock stat sed; do
   command -v "$cmd" >/dev/null
 done
 
 docker info >/dev/null
 docker compose version
 
-# 2. Validate release configuration
+# 3. Validate release configuration
 
 if [[ ! -f "$RELEASE_FILE" ]]; then
   echo "Release configuration not found." >&2
@@ -61,25 +63,61 @@ if [[ "$(stat -c '%u:%a' "$RELEASE_FILE")" != "0:600" ]]; then
   exit 1
 fi
 
-export ECR_REGISTRY
-export IMAGE_TAG
+read_release_value() {
+  sed -n "s/^$1=//p" "$RELEASE_FILE"
+}
 
-ECR_REGISTRY=$(sed -n 's/^ECR_REGISTRY=//p' "$RELEASE_FILE")
-IMAGE_TAG=$(sed -n 's/^IMAGE_TAG=//p' "$RELEASE_FILE")
+ECR_REGISTRY=$(read_release_value ECR_REGISTRY)
+IMAGE_TAG=$(read_release_value IMAGE_TAG)
+
+BACKEND_IMAGE_TAG=$(read_release_value BACKEND_IMAGE_TAG)
+FRONTEND_IMAGE_TAG=$(read_release_value FRONTEND_IMAGE_TAG)
+MOCK_FINANCE_IMAGE_TAG=$(read_release_value MOCK_FINANCE_IMAGE_TAG)
+
+# Backward compatibility with existing releases
+
+BACKEND_IMAGE_TAG="${BACKEND_IMAGE_TAG:-$IMAGE_TAG}"
+FRONTEND_IMAGE_TAG="${FRONTEND_IMAGE_TAG:-$IMAGE_TAG}"
+MOCK_FINANCE_IMAGE_TAG="${MOCK_FINANCE_IMAGE_TAG:-$IMAGE_TAG}"
 
 if [[ ! "$ECR_REGISTRY" =~ ^[0-9]{12}\.dkr\.ecr\.ap-northeast-2\.amazonaws\.com$ ]]; then
   echo "Invalid ECR registry." >&2
   exit 1
 fi
 
-if [[ ! "$IMAGE_TAG" =~ ^[a-f0-9]{40}$ ]]; then
-  echo "Invalid image commit SHA." >&2
-  exit 1
-fi
+validate_image_tag() {
+  local service="$1"
+  local tag="$2"
 
-echo "RELEASE=$IMAGE_TAG"
+  if [[ ! "$tag" =~ ^[a-f0-9]{40}$ ]]; then
+    echo "Invalid image tag: $service" >&2
+    exit 1
+  fi
+}
 
-# 3. Validate deployment files
+validate_image_tag backend "$BACKEND_IMAGE_TAG"
+validate_image_tag frontend "$FRONTEND_IMAGE_TAG"
+validate_image_tag mock-finance "$MOCK_FINANCE_IMAGE_TAG"
+
+export ECR_REGISTRY
+export IMAGE_TAG
+export BACKEND_IMAGE_TAG
+export FRONTEND_IMAGE_TAG
+export MOCK_FINANCE_IMAGE_TAG
+
+echo "BACKEND_IMAGE_TAG=$BACKEND_IMAGE_TAG"
+echo "FRONTEND_IMAGE_TAG=$FRONTEND_IMAGE_TAG"
+echo "MOCK_FINANCE_IMAGE_TAG=$MOCK_FINANCE_IMAGE_TAG"
+
+SERVICES=(backend frontend mock-finance)
+
+declare -A IMAGES=(
+  [backend]="$ECR_REGISTRY/cmm-prod-backend:$BACKEND_IMAGE_TAG"
+  [frontend]="$ECR_REGISTRY/cmm-prod-frontend:$FRONTEND_IMAGE_TAG"
+  [mock-finance]="$ECR_REGISTRY/cmm-prod-mock-finance:$MOCK_FINANCE_IMAGE_TAG"
+)
+
+# 4. Validate deployment files
 
 for file in \
   compose.aws.yml \
@@ -94,94 +132,14 @@ bash -n "$DEPLOY_DIR/prepare-secrets.sh"
 
 compose() {
   docker compose \
+    --env-file "$RELEASE_FILE" \
     -p "$PROJECT_NAME" \
     -f "$COMPOSE_FILE" "$@"
 }
 
 compose config --no-env-resolution --quiet
 
-if [[ "$MODE" == "--check" ]]; then
-  echo "CMM_APP_DEPLOY_CHECK_SUCCESS"
-  exit 0
-fi
-
-# 4. Prepare release images and configuration
-
-if [[ "$MODE" == "--deploy" ]]; then
-
-  echo "CMM_ECR_PULL_START"
-
-  (
-    trap 'docker logout "$ECR_REGISTRY" >/dev/null 2>&1 || true' EXIT
-
-    aws ecr get-login-password \
-      --region "$AWS_DEFAULT_REGION" \
-      | docker login \
-        --username AWS \
-        --password-stdin "$ECR_REGISTRY"
-
-    for repo in \
-      cmm-prod-backend \
-      cmm-prod-frontend \
-      cmm-prod-mock-finance
-    do
-      docker pull "$ECR_REGISTRY/$repo:$IMAGE_TAG"
-    done
-  )
-
-  echo "CMM_ECR_PULL_SUCCESS"
-
-  # Prepare RDS TLS certificates
-
-  bash "$DEPLOY_DIR/prepare-rds-tls.sh"
-
-  # Prepare application secrets
-
-  bash "$DEPLOY_DIR/prepare-secrets.sh"
-
-else
-
-  echo "CMM_APP_RESUME_START"
-
-fi
-
-# 5. Verify required local images
-
-for repo in \
-  cmm-prod-backend \
-  cmm-prod-frontend \
-  cmm-prod-mock-finance
-do
-  docker image inspect \
-    "$ECR_REGISTRY/$repo:$IMAGE_TAG" >/dev/null
-done
-
-echo "CMM_LOCAL_IMAGES_CHECK_SUCCESS"
-
-# 6. Verify TLS and secret files
-
-test -s /opt/cmm/tls/rds-ca-bundle.pem
-test -s /opt/cmm/tls/rds-truststore.p12
-
-for file in \
-  /opt/cmm/secrets/backend.env \
-  /opt/cmm/secrets/mock-finance.env
-do
-  test -s "$file"
-
-  if [[ "$(stat -c '%u:%a' "$file")" != "0:600" ]]; then
-    echo "Invalid secret file permissions." >&2
-    exit 1
-  fi
-done
-
-echo "CMM_LOCAL_CONFIGURATION_CHECK_SUCCESS"
-
-# 7. Validate and start services
-
-compose config --quiet
-
-# Verify initialization settings before starting containers
+# 5. Verify initialization safety
 
 compose config --no-env-resolution --format json | python3 -c '
 import json
@@ -205,11 +163,102 @@ for key in required:
 print("CMM_INITIALIZATION_GUARD_SUCCESS")
 '
 
+if [[ "$MODE" == "--check" ]]; then
+  echo "CMM_APP_DEPLOY_CHECK_SUCCESS"
+  exit 0
+fi
+
+# 6. Prepare required release images
+
+if [[ "$MODE" == "--deploy" ]]; then
+
+  MISSING_IMAGES=()
+
+  for service in "${SERVICES[@]}"; do
+    image="${IMAGES[$service]}"
+
+    if docker image inspect "$image" >/dev/null 2>&1; then
+      echo "CMM_IMAGE_REUSE: $service"
+    else
+      echo "CMM_IMAGE_PULL_REQUIRED: $service"
+      MISSING_IMAGES+=("$image")
+    fi
+  done
+
+  if [[ "${#MISSING_IMAGES[@]}" -gt 0 ]]; then
+
+    echo "CMM_ECR_PULL_START"
+
+    (
+      trap 'docker logout "$ECR_REGISTRY" >/dev/null 2>&1 || true' EXIT
+
+      aws ecr get-login-password \
+        --region "$AWS_DEFAULT_REGION" \
+        | docker login \
+          --username AWS \
+          --password-stdin "$ECR_REGISTRY"
+
+      for image in "${MISSING_IMAGES[@]}"; do
+        docker pull "$image"
+      done
+    )
+
+    echo "CMM_ECR_PULL_SUCCESS"
+
+  else
+    echo "CMM_ECR_PULL_SKIPPED"
+  fi
+
+  # Prepare RDS TLS certificates
+
+  bash "$DEPLOY_DIR/prepare-rds-tls.sh"
+
+  # Prepare application secrets
+
+  bash "$DEPLOY_DIR/prepare-secrets.sh"
+
+else
+
+  echo "CMM_APP_RESUME_START"
+
+fi
+
+# 7. Verify required local images
+
+for service in "${SERVICES[@]}"; do
+  docker image inspect "${IMAGES[$service]}" >/dev/null
+done
+
+echo "CMM_LOCAL_IMAGES_CHECK_SUCCESS"
+
+# 8. Verify TLS and secret files
+
+test -s /opt/cmm/tls/rds-ca-bundle.pem
+test -s /opt/cmm/tls/rds-truststore.p12
+
+for file in \
+  /opt/cmm/secrets/backend.env \
+  /opt/cmm/secrets/mock-finance.env
+do
+  test -s "$file"
+
+  if [[ "$(stat -c '%u:%a' "$file")" != "0:600" ]]; then
+    echo "Invalid secret file permissions." >&2
+    exit 1
+  fi
+done
+
+echo "CMM_LOCAL_CONFIGURATION_CHECK_SUCCESS"
+
+# 9. Validate and reconcile containers
+
+compose config --quiet
+
 echo "CMM_COMPOSE_UP_START"
 
 compose up -d --no-build --pull never
 
-# 8. Verify application readiness
+# 10. Verify application readiness
 
 http_status() {
   curl --silent --show-error \
@@ -225,13 +274,13 @@ containers_running() {
   local cid
   local state
 
-  for service in frontend backend mock-finance; do
-    cid=$(compose ps -q "$service")
+  for service in "${SERVICES[@]}"; do
+    cid=$(compose ps -q "$service") || return 1
 
     [[ -n "$cid" ]] || return 1
 
     state=$(docker inspect \
-      --format '{{.State.Status}}' "$cid")
+      --format '{{.State.Status}}' "$cid") || return 1
 
     [[ "$state" == "running" ]] || return 1
   done
@@ -240,8 +289,12 @@ containers_running() {
 READY=false
 
 for attempt in $(seq 1 60); do
+
   NGINX_STATUS=$(http_status \
     "http://127.0.0.1/healthz")
+
+  API_STATUS=$(http_status \
+    "http://127.0.0.1/api/health")
 
   CSRF_STATUS=$(http_status \
     "http://127.0.0.1/api/v1/auth/csrf")
@@ -250,6 +303,7 @@ for attempt in $(seq 1 60); do
     "http://127.0.0.1/api/v1/me")
 
   if [[ "$NGINX_STATUS" == "200" \
+     && "$API_STATUS" == "200" \
      && "$CSRF_STATUS" == "200" \
      && "$AUTH_STATUS" == "401" ]] \
      && containers_running; then
@@ -269,7 +323,28 @@ if [[ "$READY" != "true" ]]; then
   exit 1
 fi
 
-# 9. Verify initialization is disabled
+# 11. Verify running image versions
+
+for service in "${SERVICES[@]}"; do
+
+  cid=$(compose ps -q "$service")
+
+  expected_image_id=$(docker image inspect \
+    --format '{{.Id}}' "${IMAGES[$service]}")
+
+  actual_image_id=$(docker inspect \
+    --format '{{.Image}}' "$cid")
+
+  if [[ "$expected_image_id" != "$actual_image_id" ]]; then
+    echo "CMM_IMAGE_VERSION_MISMATCH: $service" >&2
+    exit 1
+  fi
+
+  echo "CMM_IMAGE_VERSION_VERIFIED: $service"
+
+done
+
+# 12. Verify initialization is disabled
 
 BACKEND_ID=$(compose ps -q backend)
 
@@ -289,4 +364,4 @@ done
 
 compose ps
 
-echo "CMM_APP_DEPLOY_SUCCESS RELEASE=$IMAGE_TAG"
+echo "CMM_APP_DEPLOY_SUCCESS"
