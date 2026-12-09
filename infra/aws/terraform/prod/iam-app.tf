@@ -86,6 +86,27 @@ resource "aws_iam_role_policy" "app_jwt_secret" {
   })
 }
 
+# Optional external LLM API key (LLM_PROVIDER=openai). Referenced by name pattern
+# so this permission can be applied before the secret is created. The suffix is
+# the six-character random part Secrets Manager appends to secret ARNs.
+resource "aws_iam_role_policy" "app_openai_secret" {
+  name = "${local.name_prefix}-app-openai-secret"
+  role = aws_iam_role.app.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Sid      = "ReadApplicationOpenAiSecret"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = "arn:aws:secretsmanager:${var.aws_region}:${var.aws_account_id}:secret:${local.project_secret_prefix}/ai/openai-??????"
+      }
+    ]
+  })
+}
+
 # Read-only access to application deployment artifacts
 resource "aws_iam_role_policy" "app_artifacts_read" {
   name = "${local.name_prefix}-app-artifacts-read"

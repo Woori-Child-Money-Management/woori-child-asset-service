@@ -125,3 +125,5 @@ BE4는 가족의 월 가용금액 변화를 감지해 보호자에게 알리고,
 ## 8. 로컬 통합 시연
 
 실제 DB·Ollama 연결, 시연 기간 선택, 단독 확정 예외와 검증 범위는 [로컬 통합 시연](local-integration.md)을 따른다. 운영 공통 승인 정책을 변경하는 문서는 아니다.
+
+추론 Provider(Ollama·OpenAI·none) 선택, 외부 API 전송 데이터와 비용 제한, GPU 승인 후 Ollama 복귀 절차는 [LLM Provider 전환](llm-provider.md)을 따른다.
