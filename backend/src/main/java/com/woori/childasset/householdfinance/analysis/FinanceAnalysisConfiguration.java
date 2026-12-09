@@ -22,14 +22,16 @@ import tools.jackson.databind.ObjectMapper;
 @ConditionalOnProperty(name = "household-finance.analysis.jdbc-enabled", havingValue = "true")
 class FinanceAnalysisConfiguration {
     @Bean
-    EphemeralAnalysisDrafts ephemeralAnalysisDrafts(Clock clock) {
-        return new EphemeralAnalysisDrafts(clock);
+    JdbcFinanceAnalysisDrafts jdbcFinanceAnalysisDrafts(JdbcClient jdbc, ObjectMapper json,
+                                                        PlatformTransactionManager transactions, Clock clock) {
+        return new JdbcFinanceAnalysisDrafts(jdbc, json, transactions, clock);
     }
 
     @Bean
     FinanceAnalysisService jdbcFinanceAnalysisService(FinanceAnalysisService.Access access, CollectionAccess grants,
             JdbcClient jdbc, ObjectMapper json, PlatformTransactionManager transactions, Clock clock, Environment environment,
-            EphemeralAnalysisDrafts drafts, org.springframework.beans.factory.ObjectProvider<LocalAnalysisPeriod> periods, MockMyDataClient mockClient) {
+            JdbcFinanceAnalysisDrafts drafts, org.springframework.beans.factory.ObjectProvider<LocalAnalysisPeriod> periods,
+            MockMyDataClient mockClient) {
         var businessClock = clock.withZone(ZoneId.of("Asia/Seoul"));
         if (environment.acceptsProfiles(Profiles.of("local"))) {
             var demo = environment.getProperty("mock.analysis.instant", Instant.class);

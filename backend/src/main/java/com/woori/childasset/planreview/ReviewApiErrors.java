@@ -14,7 +14,7 @@ import java.util.Map;
 
 /** Keep domain failures in the BE4 API instead of forwarding to the protected /error route. */
 @RestControllerAdvice(assignableTypes = {ReviewController.class, LocalFollowUpDemoController.class,
-        IncreaseRecommendationController.class})
+        IncreaseRecommendationController.class, ReviewChatController.class})
 public class ReviewApiErrors {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<?> status(ResponseStatusException e,HttpServletRequest request){

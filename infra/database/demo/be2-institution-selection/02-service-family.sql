@@ -1,11 +1,22 @@
 -- Optional local scenario. The invitation and consent are issued through the application.
 SET NAMES utf8mb4;
+CREATE TEMPORARY TABLE demo_family_email_check (
+    conflicts INT NOT NULL,
+    CONSTRAINT chk_demo_family_email_owner CHECK (conflicts = 0)
+);
 START TRANSACTION;
 SET @family='d2be2612-0000-4000-8000-000000000001', @mom='d2be2612-0000-4000-8000-000000000011', @dad='d2be2612-0000-4000-8000-000000000012', @now=UTC_TIMESTAMP(6);
 
+SET @mom_email = 'mom@example.test', @dad_email = 'dad@example.test';
+
+SELECT id FROM users WHERE email IN (@mom_email, @dad_email) FOR UPDATE;
+INSERT INTO demo_family_email_check (conflicts)
+SELECT COUNT(*) FROM users
+WHERE (email = @mom_email AND id <> @mom) OR (email = @dad_email AND id <> @dad);
+
 INSERT INTO users (id,email,password_hash,display_name,status,created_at) VALUES
-  (@mom, 'standard-be2-mom@example.test', NULL, '이서윤', 'ACTIVE', @now),
-  (@dad, 'standard-be2-dad@example.test', NULL, '김도현', 'ACTIVE', @now)
+  (@mom, @mom_email, NULL, '이서윤', 'ACTIVE', @now),
+  (@dad, @dad_email, NULL, '김도현', 'ACTIVE', @now)
 ON DUPLICATE KEY UPDATE id=users.id;
 
 INSERT INTO families (id,created_at) VALUES
@@ -29,3 +40,4 @@ INSERT INTO finance_connections (id,user_id,institution_code,sector,subject_key,
 ON DUPLICATE KEY UPDATE id=finance_connections.id;
 
 COMMIT;
+DROP TEMPORARY TABLE demo_family_email_check;

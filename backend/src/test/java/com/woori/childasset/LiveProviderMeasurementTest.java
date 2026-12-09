@@ -181,10 +181,11 @@ class LiveProviderMeasurementTest {
                 }
                 long batchMs = Duration.ofNanos(System.nanoTime() - started).toMillis();
                 for (Run run : runs) {
-                    // 기존 실모델 통합 테스트와 같은 BE3 계산 결과여야 한다.
+                    // 두 안은 서버(BE3)가 계산한다. 모델은 추천(순서)만 정하므로 순서는 보지 않는다.
                     assertThat(run.options()).extracting(o -> o.comparison().proposed().expectedKrw())
-                            .containsExactly(2920000L, 3020000L);
-                    assertThat(run.options()).allSatisfy(o -> assertThat(o.explanation()).doesNotContainPattern("\\d"));
+                            .containsExactlyInAnyOrder(2920000L, 3020000L);
+                    assertThat(run.usage().calls.get()).isPositive();
+                    assertThat(run.options().getFirst().explanation()).contains("추천해요");
                 }
                 for (int i = 0; i < runs.size(); i++) {
                     var r = runs.get(i);

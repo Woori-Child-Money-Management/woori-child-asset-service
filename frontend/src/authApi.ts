@@ -1,3 +1,5 @@
+import { devAuthCookieName } from "./dev-auth-cookies";
+
 export const authEnabled = import.meta.env.VITE_AUTH_ENABLED === "true";
 
 export type Account = {
@@ -16,6 +18,7 @@ export class AuthError extends Error {
 }
 
 let accessToken: string | undefined;
+let activeGuardianId: string | undefined;
 let refreshInFlight: Promise<void> | undefined;
 let sessionVersion = 0;
 let signingOut = false;
@@ -28,6 +31,7 @@ export function onSessionExpired(listener: () => void) {
 
 function endSession() {
   accessToken = undefined;
+  activeGuardianId = undefined;
   sessionVersion++;
   expiredListeners.forEach((listener) => listener());
 }
@@ -45,9 +49,11 @@ async function authPost(path: string, body?: object) {
   if (!csrf.ok) {
     throw new AuthError(csrf.status, "로그인 요청을 준비하지 못했어요. 다시 시도해 주세요.");
   }
-  const cookie = document.cookie.split("; ").find((entry) => entry.startsWith("XSRF-TOKEN="));
+  const cookieName = import.meta.env.DEV && ["localhost", "127.0.0.1"].includes(window.location.hostname)
+    ? devAuthCookieName("XSRF-TOKEN", window.location.port) : "XSRF-TOKEN";
+  const cookie = document.cookie.split("; ").find((entry) => entry.startsWith(`${cookieName}=`));
   if (!cookie) throw new AuthError(403, "브라우저에서 쿠키를 허용한 뒤 다시 시도해 주세요.");
-  const headers = new Headers({ "X-XSRF-TOKEN": decodeURIComponent(cookie.slice("XSRF-TOKEN=".length)) });
+  const headers = new Headers({ "X-XSRF-TOKEN": decodeURIComponent(cookie.slice(cookieName.length + 1)) });
   if (body) headers.set("Content-Type", "application/json");
   return fetch(`/api/v1/auth/${path}`, {
     method: "POST", cache: "no-store", credentials: "same-origin", headers,
@@ -61,8 +67,15 @@ function refreshAccess() {
   refreshInFlight = (async () => {
     const response = await authPost("refresh");
     if (response.status === 401 && version === sessionVersion) endSession();
-    const result = await authData<{ accessToken: string }>(response);
-    if (version === sessionVersion) accessToken = result.accessToken;
+    const result = await authData<{ accessToken: string; guardianId: string }>(response);
+    if (version === sessionVersion) {
+      if (activeGuardianId && activeGuardianId !== result.guardianId) {
+        endSession();
+        throw new AuthError(401, "로그인한 보호자가 변경됐어요. 다시 로그인해 주세요.");
+      }
+      accessToken = result.accessToken;
+      activeGuardianId = result.guardianId;
+    }
   })().finally(() => { refreshInFlight = undefined; });
   return refreshInFlight;
 }
@@ -115,9 +128,10 @@ export async function restoreAccount() {
 export async function signIn(email: string, password: string) {
   const response = await authPost("login", { email, password });
   if (response.status === 401) throw new AuthError(401, "이메일과 비밀번호를 확인해 주세요.");
-  const result = await authData<{ accessToken: string }>(response);
+  const result = await authData<{ accessToken: string; guardianId: string }>(response);
   sessionVersion++;
   accessToken = result.accessToken;
+  activeGuardianId = result.guardianId;
   return readAccount();
 }
 

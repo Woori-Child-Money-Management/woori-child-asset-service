@@ -90,7 +90,7 @@ export default function Registration({ s, update, go, footer, notify, fail }: Fl
             <section className="manual-asset">
               <Field
                 label="자산 이름"
-                placeholder="예: 아이 교육자금 통장"
+                placeholder="예: 아이 저축 통장"
                 maxLength={30}
                 value={s.assetEntry.name}
                 onChange={(e) => update({ assetEntry: { ...s.assetEntry, name: e.target.value } })}

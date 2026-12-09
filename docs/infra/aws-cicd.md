@@ -111,6 +111,8 @@ Migration 소스가 바뀌면 빌드/배포가 중단된다. 다음 사항을 BE
 4. TLS를 사용하는 통제된 단일 migrator에서 한 번만 migrate/validate. APP 두 대에서 실행하지 않음.
 5. 이력·소스 fingerprint·백업 참조·호환성 검토를 독립 DB 기준으로 등록하고 새 배포 계획 생성. **그 기준 등록도 current 조건부 상태 변경이므로 별도 승인 필요.**
 
+서비스 DB 앱 계정에는 `woori_child_asset.*`에 대한 `SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, REFERENCES, INDEX, ALTER, CREATE TEMPORARY TABLES` 권한이 필요하다. `CREATE TEMPORARY TABLES`는 V12처럼 검증용 임시 테이블을 만드는 마이그레이션에 쓴다. 적용 사례와 DB 기준 등록 방법은 [V12~V15 적용 기록](aws-db-migration-v12-v15-2026-12-09.md)을 참고한다.
+
 이 문서는 자동 migration 승인·실행·DB 기준 등록 도구를 제공하지 않는다. 기존 Mock 개발용 `migrate.sh`는 TLS가 꺼져 있으므로 RDS에서 사용하지 않는다. `clean`, `repair`, 기존 migration 수정, 전체 초기화는 허용하지 않는다. DB 복원은 이미지 롤백과 별개의 작업이다.
 
 ## 최초 도입과 팀 사용 방법

@@ -161,10 +161,19 @@
   font-size: 15px;
 }
 :root .agent-row-label {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--color-muted);
 }
 :root .agent-row-value {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 4px;
   text-align: right;
+}
+:root .agent-row-value > * {
   white-space: nowrap;
 }
 :root .agent-row-before {
@@ -202,15 +211,26 @@
 }
 :root .agent-bar {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
 }
 :root .agent-bar > strong {
-  font-size: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-end;
+  width: 100%;
+  min-height: 2.8em;
+  font-size: var(--text-description);
+  line-height: 1.4;
   font-weight: 700;
   color: var(--color-ink);
+}
+:root .agent-bar > strong > span {
+  white-space: pre;
 }
 :root .agent-bar > i {
   width: 100%;
@@ -307,7 +327,8 @@
   min-width: 0;
 }
 :root .agent-product-name > span {
-  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 :root .agent-product-name > small {
   font-size: 13px;
@@ -315,6 +336,7 @@
   color: var(--color-muted);
 }
 :root .agent-product-amount {
+  flex-shrink: 0;
   white-space: nowrap;
 }
 :root .agent-product-amount.is-accent {
@@ -484,6 +506,35 @@
   background: var(--color-gray-bg);
 }
 
+/* 월 가용금액 카드: 기존 금액 표기를 유지하는 세로 계산식 */
+:root .availability-calculation {
+  display: grid;
+  gap: var(--space-medium);
+  margin: 0;
+}
+:root .availability-calculation > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-small);
+  font-size: var(--text-description);
+}
+:root .availability-calculation dt { color: var(--color-muted); }
+:root .availability-calculation dd {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+:root .availability-calculation > .availability-calculation-total {
+  padding-top: var(--space-medium);
+  border-top: 1px solid var(--color-border);
+}
+:root .availability-calculation-total :is(dt, dd) {
+  color: var(--color-primary);
+  font-weight: 700;
+}
 /* 쓸 수 있는 돈 식: 90만원 − 30만원 = 60만원 */
 :root .agent-equation {
   display: flex;
@@ -526,7 +577,8 @@
 
 /* 막대그래프 작게 (1번 화면 한 화면에 맞추기) */
 :root .agent-bars.is-compact {
-  height: 92px;
+  height: auto;
+  min-height: calc(var(--space-section) * 4);
 }
 
 /* 금액 직접 조정 (P01-2 틀) */
@@ -677,3 +729,243 @@
 /* 원 단위 금액 조정칸: 숫자가 줄바꿈되지 않게 */
 :root .app-shell .agent-stepper .server-goal-amount { flex: 1; min-width: 0; margin-inline: 8px; padding: 0 10px; }
 :root .agent-stepper .server-goal-amount b { font-size: 28px; white-space: nowrap; }
+
+/* 감액 상담 채팅 (메신저형) */
+:root .review-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding-bottom: 12px;
+}
+:root .chat-date {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--color-muted, #6b7684);
+  font-size: 14px;
+}
+:root .chat-date::before,
+:root .chat-date::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--color-line, #dfe3e8);
+}
+:root .chat-status {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--color-muted, #6b7684);
+  font-size: 13px;
+}
+:root .chat-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+:root .chat-bot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  animation: chat-in 0.35s ease-out both;
+}
+:root .chat-bot-body > *,
+:root .chat-bot > .chat-chips,
+:root .chat-bot > time {
+  animation: chat-in 0.35s ease-out both;
+}
+:root .chat-avatar {
+  display: inline-flex;
+}
+:root .review-chat,
+:root .chat-bot,
+:root .chat-bot-body > * {
+  min-width: 0;
+  max-width: 100%;
+}
+:root .chat-bot-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+:root .chat-greeting {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.4;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+:root .chat-lead {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+:root .chat-bubble {
+  max-width: 92%;
+  padding: 16px 18px;
+  border-radius: 6px 22px 22px 22px;
+  background: var(--color-surface);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  color: var(--color-ink);
+}
+:root .chat-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--color-placeholder);
+}
+:root .chat-chips {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-small);
+}
+:root .app-shell .chat-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-medium);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: left;
+  word-break: keep-all;
+  cursor: pointer;
+}
+:root .app-shell .chat-chip::after {
+  content: "›";
+  flex: none;
+  font-size: var(--text-section);
+}
+:root .app-shell .chat-chip:not(:disabled):hover,
+:root .app-shell .chat-chip:not(:disabled):active {
+  background: var(--color-primary-soft);
+}
+:root .app-shell .chat-chip:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+:root .app-shell .chat-chip:disabled {
+  opacity: 1;
+  border-color: var(--color-border);
+  background: var(--color-disabled);
+  color: var(--color-muted);
+  cursor: default;
+}
+:root .chat-bot > time,
+:root .chat-user > time {
+  font-size: 13px;
+  color: var(--color-placeholder);
+}
+:root .chat-user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  animation: chat-in 0.25s ease-out both;
+}
+:root .chat-user p {
+  margin: 0;
+  max-width: 85%;
+  text-align: right;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .chat-trace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-placeholder);
+}
+:root .chat-trace-label {
+  margin-right: 4px;
+}
+:root .chat-trace code {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(61, 111, 232, 0.1);
+  color: var(--color-primary);
+  font-family: inherit;
+  font-weight: 600;
+}
+:root .app-shell .agent-flow .agent-link-button.chat-form-link {
+  min-height: 40px;
+  align-self: center;
+  background: transparent;
+  font-size: 14px;
+  color: var(--color-muted);
+  text-decoration: underline;
+}
+:root .chat-end {
+  height: 1px;
+}
+@keyframes chat-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .chat-bot, :root .chat-user, :root .chat-bot-body > *, :root .chat-bot > .chat-chips, :root .chat-bot > time { animation: none; }
+}
+:root .bottom-bar.chat-bar {
+  background: var(--color-surface);
+}
+:root .chat-bar form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+:root .chat-bar input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: var(--space-small) 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 400 var(--text-body) / 1.5 var(--font-sans);
+  letter-spacing: normal;
+  appearance: none;
+  outline: none;
+}
+:root .chat-bar button {
+  flex: 0 0 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-ink);
+}
+:root .chat-bar button:disabled {
+  color: var(--color-placeholder);
+}

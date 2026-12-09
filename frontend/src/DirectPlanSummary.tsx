@@ -15,7 +15,7 @@ import {
   Button,
   Card,
   colors,
-  DonutChart,
+  RatioBar,
   Icon,
   KeyValueRow,
   Pill,
@@ -214,11 +214,11 @@ export default function DirectPlanSummary({
                 <ProductRow
                   color={
                     [
-                      "var(--color-primary)",
-                      "var(--color-primary-mid)",
-                      "var(--color-level-below)",
-                      "var(--color-primary-soft)",
-                      "var(--color-primary-strong)",
+                      "var(--color-chart-1)",
+                      "var(--color-chart-2)",
+                      "var(--color-chart-3)",
+                      "var(--color-chart-4)",
+                      "var(--color-chart-5)",
                     ][i % 5]
                   }
                   name={product?.name ?? line.productId}
@@ -328,7 +328,6 @@ export function PlanDashboard({
     <>
       <div className="dash-pills">
         <span className="dash-pill is-strong">확정한 계획</span>
-        <span className="dash-pill">모의 저장됨</span>
       </div>
       <h1 className="dash-title">
         {childName}의 <span>{goalName}</span>
@@ -361,16 +360,12 @@ export function PlanDashboard({
       </section>
       <section className="dash-card">
         <span className="dash-label">매달 나눠 넣는 금액</span>
-        <div className="dash-split">
-          <DonutChart
+        <div className="dash-split dash-split-bar">
+          <BigNumber value={(p.monthly / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })} unit="만 원 / 월" />
+          <RatioBar
             parts={parts}
-            size={132}
-            thickness={16}
             label={parts.map((part) => `${part.label} ${money(part.value)}`).join(", ")}
-          >
-            <strong>{(p.monthly / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}</strong>
-            <small>만 원 / 월</small>
-          </DonutChart>
+          />
           <ul className="dash-legend">
             {parts.map((part) => (
               <li key={part.label}>

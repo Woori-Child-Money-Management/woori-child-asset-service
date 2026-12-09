@@ -107,7 +107,7 @@ export default function Onboarding({
     }
     try {
       await navigator.share({
-        title: "우리 아이 WON해 · 보호자 초대",
+        title: "우리 아이 첫 WON · 보호자 초대",
         text: `${s.child.name || "우리 아이"}의 내일을 함께 준비해 주세요. (모의 초대)`,
         url: invitationLink,
       });

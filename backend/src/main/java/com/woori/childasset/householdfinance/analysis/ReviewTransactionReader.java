@@ -5,6 +5,7 @@ import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -14,17 +15,26 @@ import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.Fai
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.ReviewTransaction;
 import com.woori.childasset.householdfinance.analysis.FinanceAnalysisService.ReviewTransactionPage;
 import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.SourceRef;
+import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.Entry;
+import com.woori.childasset.householdfinance.collection.CollectionAccess.Grant;
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Result;
 
 final class ReviewTransactionReader {
-    private record Detail(YearMonth attributionMonth, LocalDate date, String label, Long amountKrw) {}
+    record Detail(SourceRef source, YearMonth attributionMonth, LocalDate date, String label, Long amountKrw) {}
+    record Snapshot(Set<Grant> grants, List<Detail> details) {}
 
-    ReviewTransactionPage page(Result collection, List<ReviewItem> items, List<String> reasons,
+    ReviewTransactionPage page(Snapshot snapshot, List<ReviewItem> items, List<String> reasons,
                                UUID cursor, int limit) {
         int start = startIndex(items, cursor);
         int end = start + Math.min(limit, items.size() - start);
         var page = items.subList(start, end);
-        var details = detailsFor(collection, page);
+        var requested = page.stream().map(ReviewItem::source).collect(Collectors.toSet());
+        var details = new HashMap<SourceRef, Detail>();
+        for (var detail : snapshot.details()) {
+            if (requested.contains(detail.source())) {
+                details.put(detail.source(), detail);
+            }
+        }
         var response = page.stream().map(item -> {
             var detail = details.get(item.source());
             if (detail == null) {
@@ -49,14 +59,14 @@ final class ReviewTransactionReader {
         throw new AnalysisFailure(FailureCode.INVALID_INPUT);
     }
 
-    private static Map<SourceRef, Detail> detailsFor(Result collection, List<ReviewItem> page) {
-        var requested = page.stream().map(ReviewItem::source).collect(Collectors.toSet());
-        var details = new HashMap<SourceRef, Detail>();
+    static Snapshot snapshot(Result collection, List<Entry> entries) {
+        var requested = entries.stream().map(Entry::source).collect(Collectors.toSet());
+        Map<SourceRef, Detail> details = new HashMap<>();
         for (var bank : collection.bank()) {
             var source = TransactionPreprocessor.bankRef(bank);
             if (requested.contains(source)) {
                 var row = bank.transaction();
-                details.put(source, new Detail(YearMonth.from(row.transactionDate()), row.transactionDate(),
+                details.put(source, new Detail(source, YearMonth.from(row.transactionDate()), row.transactionDate(),
                         row.memo(), krw(row.currencyCode(), row.amountKrw())));
             }
         }
@@ -64,12 +74,13 @@ final class ReviewTransactionReader {
             for (var row : card.items()) {
                 var source = TransactionPreprocessor.cardRef(card, row);
                 if (requested.contains(source)) {
-                    details.put(source, new Detail(card.statement().billingMonth(), row.usedOn(), row.merchantName(),
+                    details.put(source, new Detail(source, card.statement().billingMonth(), row.usedOn(), row.merchantName(),
                             krw(row.currencyCode(), row.billedAmountKrw())));
                 }
             }
         }
-        return details;
+        var grants = collection.quality().stream().map(quality -> quality.scope()).collect(Collectors.toUnmodifiableSet());
+        return new Snapshot(grants, List.copyOf(details.values()));
     }
 
     private static Long krw(String currencyCode, Long amount) {

@@ -7,13 +7,13 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Availability;
-import com.woori.childasset.householdfinance.collection.FinanceCollectionService.Result;
 import com.woori.childasset.householdfinance.analysis.TransactionPreprocessor.Entry;
 
 public record AnalysisDraft(UUID analysisId, UUID familyId, int draftVersion, Availability availabilityCode,
                             List<YearMonth> analysisMonths, ScopeSummary scopeSummary,
                             List<ReviewGroup> reviewGroups, List<String> warnings,
-                            Result collection, List<GroupMembership> memberships, List<Entry> entries) {
+                            ReviewTransactionReader.Snapshot sourceSnapshot, List<GroupMembership> memberships,
+                            List<Entry> entries) {
     public enum Category {
         INCOME, FIXED_EXPENSE;
 
@@ -51,6 +51,6 @@ public record AnalysisDraft(UUID analysisId, UUID familyId, int draftVersion, Av
         var visibleGroups = reviewGroups.stream()
                 .map(group -> hiddenGroups.contains(group.groupId()) ? group.withoutDetails() : group).toList();
         return new AnalysisDraft(analysisId, familyId, draftVersion, availabilityCode, analysisMonths, scopeSummary,
-                visibleGroups, warnings, collection, memberships, entries);
+                visibleGroups, warnings, sourceSnapshot, memberships, entries);
     }
 }

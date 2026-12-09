@@ -67,8 +67,8 @@ public final class FinanceAnalysisService {
             var items = preprocessor.prepare(collected, current.guardianNames());
             var review = classify(items);
             return new Draft(new AnalysisDraft(UUID.randomUUID(), familyId, 1, collected.availability(),
-                    collected.commonMonths(), scope, review.groups(), review.warnings(), collected, review.memberships(),
-                    items));
+                    collected.commonMonths(), scope, review.groups(), review.warnings(),
+                    ReviewTransactionReader.snapshot(collected, items), review.memberships(), items));
         });
         requireSameAccess(actorId, familyId, current);
         if (outcome instanceof Unavailable unavailable) {
@@ -228,7 +228,7 @@ public final class FinanceAnalysisService {
         }
         var reasons = draft.reviewGroups().stream().filter(group -> group.groupId().equals(groupId)).findFirst()
                 .orElseThrow(() -> new AnalysisFailure(FailureCode.UPSTREAM_UNAVAILABLE)).reasonCodes();
-        var page = transactionReader.page(draft.collection(), visible, reasons, cursor, limit);
+        var page = transactionReader.page(draft.sourceSnapshot(), visible, reasons, cursor, limit);
         requireSameDraftAccess(actorId, familyId, current);
         if (!allowed.equals(access.requireTransactionRead(actorId, familyId))) {
             throw new AnalysisFailure(FailureCode.STALE_CONTEXT);
@@ -269,7 +269,7 @@ public final class FinanceAnalysisService {
             }
             return new AnalysisDraft(draft.analysisId(), draft.familyId(), draft.draftVersion() + 1,
                     draft.availabilityCode(), draft.analysisMonths(), draft.scopeSummary(), review.groups(),
-                    List.copyOf(warnings), draft.collection(), review.memberships(), entries);
+                    List.copyOf(warnings), draft.sourceSnapshot(), review.memberships(), entries);
         });
         return visibleDraft(actorId, familyId, updated, current);
     }

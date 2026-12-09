@@ -54,8 +54,8 @@ class DemoAccountLoginIntegrationTests {
     private static final String MOM_ID = "d2be2612-0000-4000-8000-000000000011";
     private static final String DAD_ID = "d2be2612-0000-4000-8000-000000000012";
     private static final String FAMILY_ID = "d2be2612-0000-4000-8000-000000000001";
-    private static final String MOM = "standard-be2-mom@example.test";
-    private static final String DAD = "standard-be2-dad@example.test";
+    private static final String MOM = "mom@example.test";
+    private static final String DAD = "dad@example.test";
     private static final String PASSWORD = UUID.randomUUID().toString();
     private static final byte[] JWT_KEY = new SecureRandom().generateSeed(32);
 
@@ -123,6 +123,8 @@ class DemoAccountLoginIntegrationTests {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
         login("unknown@example.test", PASSWORD)
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        login("standard-be2-mom@example.test", PASSWORD).andExpect(status().isUnauthorized());
+        login("standard-be2-dad@example.test", PASSWORD).andExpect(status().isUnauthorized());
         assertThat(sessionCount()).isEqualTo(before);
     }
 

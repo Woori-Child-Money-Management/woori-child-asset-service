@@ -142,7 +142,7 @@ export default function SurveyFlow({ s, update, go, footer, fail, onResultContin
                 <div className="survey-head is-left">
                   <span className="survey-eyebrow">1부 · {q.item}</span>
                   <QuestionTitle text={q.question} />
-                  <p className="survey-lead">{q.guidance ?? "정답은 없어요."}</p>
+                  {q.guidance && <p className="survey-lead">{q.guidance}</p>}
                   <DraftBadge />
                 </div>
                 <div className="survey-answers" role="radiogroup" aria-label={q.item}>

@@ -16,11 +16,11 @@ import type { DirectTerms } from "./plan-types";
 import { PlanActions } from "./PlanControls";
 
 export const assetColors = [
-  "var(--color-primary-soft)",
-  "var(--color-primary)",
-  "var(--color-primary-mid)",
-  "var(--color-primary-strong)",
-  "var(--color-level-below)",
+  "var(--color-chart-5)",
+  "var(--color-chart-1)",
+  "var(--color-chart-3)",
+  "var(--color-chart-2)",
+  "var(--color-chart-4)",
 ];
 const catalogProduct = (id: string) => directCatalog.find((p) => p.id === id)!;
 

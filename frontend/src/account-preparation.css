@@ -1,0 +1,45 @@
+:root .account-purpose-list { display: grid; gap: var(--space-medium); }
+:root .app-shell .account-purpose-list > button {
+  display: flex; align-items: center; gap: var(--space-medium); width: 100%;
+  padding: var(--space-medium); text-align: left; color: var(--color-ink);
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card);
+}
+:root .app-shell .account-purpose-list > button[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-sky); }
+:root .account-purpose-icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: var(--radius-input); background: var(--color-gray-bg); color: var(--color-primary); }
+:root .account-purpose-list > button > span:nth-child(2) { display: grid; gap: var(--space-small); flex: 1; min-width: 0; }
+:root .account-purpose-list strong { font-size: var(--text-body); font-weight: 700; }
+:root .account-purpose-list small { font-size: var(--text-description); line-height: 1.6; color: var(--color-muted); word-break: keep-all; }
+:root .account-purpose-check { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-button); }
+:root [aria-pressed="true"] > .account-purpose-check { border-color: var(--color-primary); background: var(--color-primary); color: var(--color-on-primary); }
+:root .account-check-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--space-small); }
+:root .account-check-heading > span { flex: none; font-size: var(--text-description); color: var(--color-primary); font-weight: 700; }
+:root .account-check-progress { width: 100%; height: 8px; overflow: hidden; border-radius: var(--radius-button); background: var(--color-gray-bg); }
+:root .account-check-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--color-primary); }
+:root .account-checks { display: grid; gap: var(--space-medium); }
+:root .account-checks > label { display: flex; align-items: flex-start; gap: var(--space-small); min-height: 44px; padding-block: var(--space-small); cursor: pointer; }
+:root .account-checks input { flex: none; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--color-primary); }
+:root .account-checks label > span { display: grid; gap: var(--space-small); }
+:root .account-checks strong { font-size: var(--text-body); line-height: 1.5; font-weight: 700; }
+:root .account-checks small { font-size: var(--text-description); line-height: 1.7; color: var(--color-muted); word-break: keep-all; }
+:root .app-shell .account-rule { margin: 0; font-size: var(--text-body); line-height: 1.7; color: var(--color-muted); word-break: keep-all; }
+:root .app-shell .account-ready-card { align-items: center; padding-block: var(--space-section); }
+:root .account-ready-icon { display: grid; place-items: center; width: 64px; height: 64px; color: var(--color-primary); background: var(--color-sky); border-radius: var(--radius-card); }
+:root .app-shell .account-ready-card .allowance-eyebrow { margin: 0; }
+:root .app-shell .account-ready-card h2 { font-size: var(--text-section); text-align: center; word-break: keep-all; }
+:root .account-ready-details { display: grid; gap: var(--space-medium); width: 100%; margin: 0; padding-block: var(--space-medium); border-block: 1px solid var(--color-border); }
+:root .account-ready-details > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--space-medium); font-size: var(--text-description); line-height: 1.7; }
+:root .account-ready-details dt { color: var(--color-muted); }
+:root .account-ready-details dd { margin: 0; text-align: right; word-break: keep-all; }
+:root .account-ready-checks { display: grid; gap: var(--space-medium); width: 100%; margin: 0; padding: 0; list-style: none; }
+:root .account-ready-checks li { display: grid; gap: var(--space-small); font-size: var(--text-description); color: var(--color-ink); }
+:root .account-ready-checks li > span { display: flex; gap: var(--space-small); align-items: center; color: var(--color-muted); }
+:root .account-ready-checks .is-checked { color: var(--color-primary); }
+:root .account-ready-rule { display: flex; gap: var(--space-small); padding: var(--space-medium); width: 100%; border-radius: var(--radius-box); background: var(--color-sky); color: var(--color-primary); }
+:root .account-ready-rule > svg { flex: none; margin-top: 3px; }
+:root .account-ready-rule strong { font-size: var(--text-description); font-weight: 700; }
+:root .app-shell .account-ready-rule p { margin: var(--space-small) 0 0; font-size: var(--text-description); line-height: 1.7; color: var(--color-muted); word-break: keep-all; }
+:root .app-shell .account-allowance-link { display: flex; align-items: center; gap: var(--space-medium); padding: var(--space-medium); width: 100%; text-align: left; border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-sky); color: var(--color-primary); }
+:root .account-allowance-link > svg { flex: none; }
+:root .account-allowance-link > span { display: grid; gap: var(--space-small); flex: 1; }
+:root .account-allowance-link strong { font-size: var(--text-body); font-weight: 700; }
+:root .account-allowance-link small { font-size: var(--text-description); line-height: 1.6; color: var(--color-muted); }

@@ -22,7 +22,7 @@ export function BudgetChart({
   const rows = [...groups, "미사용" as const].flatMap((group) =>
     splitDeposits && group === "예·적금"
       ? [
-          { label: "수시입출금", amount: amounts.예금, color: "var(--color-primary-soft)" },
+          { label: "수시입출금", amount: amounts.예금, color: "var(--color-chart-5)" },
           { label: "정기 예·적금", amount: amounts.적금, color: groupColors[group] },
         ]
       : [{ label: group, amount: values[group], color: groupColors[group] }]);
@@ -91,8 +91,8 @@ export function ForecastChart({ expected, target }: { expected: number; target: 
         <PlanDonut
           large
           parts={[
-            { value: fill, color: met ? "#C2DCF3" : "#316FEB" },
-            { value: 100 - fill, color: "#E5E7EB" },
+            { value: fill, color: met ? "var(--color-chart-4)" : "var(--color-chart-1)" },
+            { value: 100 - fill, color: "var(--color-chart-empty)" },
           ]}
           label={`예상 수령액 ${money(expected)}, 목표 대비 ${ratio.toFixed(1)}%`}
         >

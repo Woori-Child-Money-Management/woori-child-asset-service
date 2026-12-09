@@ -1,6 +1,6 @@
 import { demoEnabled } from "./demo-mode";
 import { createUuid } from "./uuid";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Icon, Notice } from "./components";
 import { money } from "./model";
 import { manWon } from "./man-won";
@@ -79,6 +79,12 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   const [openTransactions, setOpenTransactions] = useState<Record<string, boolean>>({});
   const transactionVersion = useRef(0);
   const [reviewing, setReviewing] = useState(false);
+  const reviewStage = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!reviewing) return;
+    // The phone's main area scrolls independently of the browser window.
+    reviewStage.current?.closest<HTMLElement>(".main")?.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [reviewing]);
   const [reviewedGroups, setReviewedGroups] = useState<{ groupId: string; label: string; action: Selection["action"] }[]>([]);
   const [partnerName, setPartnerName] = useState("");
   const [sourceCount, setSourceCount] = useState(0);
@@ -296,7 +302,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   if (readiness && !readiness.owner && onViewPlan) {
     return <>
       <h1 className="analysis-title plan-wait-title"><span>모임장</span>이 <span>계획</span>을<br />준비하고 있어요</h1>
-      <p>모임장이 분석과 포트폴리오 확정을 마치면 저장된 계획을 볼 수 있어요.</p>
+      <p className="plan-wait-description">모임장이 분석과 포트폴리오 확정을 마치면<br />저장된 계획을 볼 수 있어요.</p>
       {error && <div role="alert"><Notice warning>{error}</Notice></div>}
       {footer("확정 포트폴리오 확인", () => void execute(openConfirmedPlan), busy)}
     </>;
@@ -349,7 +355,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
   // R06: 확인이 필요한 내역 검토
   if (draft && reviewing) {
     const autoGroups = draft.reviewGroups.filter((group) => group.classification !== "REVIEW_REQUIRED");
-    return <div className="server-review-stage">
+    return <div className="server-review-stage" ref={reviewStage}>
       <h1 className="signup-title">우리 가족의<br />소득과 지출</h1>
       <div className="review-ask-head">
         <strong>확인이 필요해요</strong>
@@ -413,14 +419,14 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
               <p className="review-ask-q">빼고 계산할까요?</p>
               <p className="review-ask-sub">{reason ?? "중복이나 정정 거래로 보여서 빼는 것만 할 수 있어요."}</p>
             </> : <>
-              <p className="review-ask-q">{income ? "매달 들어오는 돈으로 계산할까요?" : "매달 나가는 고정지출이 맞나요?"}</p>
-              <p className="review-ask-sub">{income ? "한 번만 들어온 돈이면 빼는 게 정확해요." : "맞으면 모을 수 있는 돈에서 빼고 계산해요."}</p>
+              <p className="review-ask-q">{income ? "매달 들어오는 소득이 맞나요?" : "매달 나가는 고정지출이 맞나요?"}</p>
+              <p className="review-ask-sub">{income ? "맞으면 매달 모을 수 있는 돈에 더해 계산해요." : "맞으면 매달 모을 수 있는 돈에서 빼고 계산해요."}</p>
             </>}
           {canSelect && <div className="review-ask-actions" role="group" aria-label={`${group.label} 반영 여부`}>
             {!excludeOnly && <button type="button" aria-pressed={selected === "INCLUDE"} disabled={busy}
-              onClick={() => choose("INCLUDE")}>{income ? "계산에 넣기" : "맞아요"}</button>}
+              onClick={() => choose("INCLUDE")}>맞아요</button>}
             <button type="button" aria-pressed={selected === "EXCLUDE"} disabled={busy}
-              onClick={() => choose("EXCLUDE")}>{excludeOnly || income ? "빼기" : "아니에요"}</button>
+              onClick={() => choose("EXCLUDE")}>{excludeOnly ? "빼기" : "아니에요"}</button>
           </div>}
         </article>;
       })}
@@ -466,7 +472,7 @@ export default function ServerFinanceAnalysis({ guardianId, familyId, footer, re
       )}
       {alertBox}
       {draft && footer(pendingReview.length ? `내역 확인하기 (${pendingReview.length}건)` : "내역 확인하기",
-        () => { setReviewing(true); window.scrollTo(0, 0); }, busy)}
+        () => setReviewing(true), busy)}
       {!draft && confirmed && !onContinue && footer(busy ? "분석 중…" : "가구 재무 분석하기", () => void execute(start), busy || !canStart)}
       {!draft && confirmed && onContinue && footer("다음", () => void execute(async () => {
         const [{ items }, dashboard] = await Promise.all([api.children(), api.dashboard()]);

@@ -253,7 +253,7 @@ export const initialState: State = {
   preferenceDrafts: { A: null, B: null },
   goalMode: "AI 목표 추천",
   goal: {
-    name: "교육자금",
+    name: "장기 저축",
     amount: 20000000,
     months: 120,
     // 서비스 이용 전에 모아둔 돈은 반영하지 않기로 했어요 (신규 납입 기준).
@@ -409,6 +409,15 @@ export function loadState(): State {
     }
     // 자녀별 계획 도입 전에 저장한 계획은 첫 자녀의 계획으로 옮겨요.
     if (!parsed.plans) restored.plans = restored.savedPlan ? [restored.savedPlan] : [];
+    const neutralGoal = (goal: State["goal"]): State["goal"] => ({
+      ...goal,
+      name: goal.name === "교육자금" ? "장기 저축" : goal.name.replace(/교육자금/g, "저축 목표"),
+    });
+    restored.goal = neutralGoal(restored.goal);
+    if (restored.savedPlan) restored.savedPlan = { ...restored.savedPlan, goal: neutralGoal(restored.savedPlan.goal) };
+    restored.plans = restored.plans.map((plan) => ({ ...plan, goal: neutralGoal(plan.goal) }));
+    restored.assetEntry = { ...restored.assetEntry, name: restored.assetEntry.name.replace(/교육자금/g, "저축") };
+    restored.assets = restored.assets.map((asset) => ({ ...asset, name: asset.name.replace(/교육자금/g, "저축") }));
     return restored;
   } catch {
     return structuredClone(initialState);

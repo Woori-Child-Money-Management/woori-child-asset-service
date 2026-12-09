@@ -53,8 +53,8 @@ const titles: Record<Screen, string> = {
   "replan-products": "감액 후 상품 구성",
   "replan-adjust": "금액 직접 조정",
   "replan-complete": "월 납입 조정 완료",
-  splash: "우리아이 첫WON",
-  home: "우리아이 첫WON",
+  splash: "우리 아이 첫 WON",
+  home: "우리 아이 첫 WON",
   start: "가족 등록",
   "child-count": "자녀 등록",
   child: "자녀 등록",
@@ -284,12 +284,15 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
         } else go("survey-result");
       }
       else if (screen === "surplus-proposal") {
-        if (serverPlanBusy) return;
+        if (serverPlanBusy && serverReviewStage !== "surplus-proposal") return;
         if (serverReviewStage !== "surplus-proposal") {
           setServerReviewStage(serverReviewStage === "replan-adjust" ? "replan-products"
             : serverReviewStage === "replan-products" ? "replan-compare" : "surplus-proposal");
           window.scrollTo(0, 0);
-        } else go("home");
+        } else {
+          setServerPlanBusy(false);
+          go("home");
+        }
       }
       else if (screen === "start") go("splash");
       else if (screen === "invite") go("splash");
@@ -705,9 +708,9 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       <div className="app-shell splash-screen">
         <div className="splash-body">
           <h1 className="splash-title">
-            우리아이
+            우리 아이
             <br />
-            <span>첫WON</span>
+            <span>첫 WON</span>
           </h1>
           <p className="splash-lead">
             엄마 아빠가 함께 준비하는
@@ -743,7 +746,8 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
       <header className={`header ${["home", "start"].includes(screen) ? "start-header" : ""} ${screen === "home" && homeHeaderHidden ? "home-header-hidden" : ""}`}
         aria-hidden={screen === "home" && homeHeaderHidden ? true : undefined}>
         {!["home", "start"].includes(screen) && (
-          <button className="icon-button" aria-label="뒤로 가기" onClick={back} disabled={serverPlanBusy}>
+          <button className="icon-button" aria-label="뒤로 가기" onClick={back}
+            disabled={serverPlanBusy && !(serverFamily && screen === "surplus-proposal" && serverReviewStage === "surplus-proposal")}>
             <Icon name="back" />
           </button>
         )}
@@ -828,7 +832,8 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
             openCapsule={(id) => { setCapsuleChild(id); go("capsule"); }}
             back={() => go("home")} />
         )}
-        {screen === "won-service" && <WonServiceGuide {...props} />}
+        {screen === "won-service" && <WonServiceGuide {...props} family={serverFamily}
+          viewPlan={(childId) => { setServerDetail(childId); go("dashboard"); }} />}
         {serverFamily && screen === "capsule" && <ServerCapsule family={serverFamily} selectedChildId={capsuleChild}
           footer={footer} notify={notify} back={() => go("home")} />}
         {serverFamily && screen === "products" &&
@@ -986,11 +991,11 @@ export default function App({ serverFamily, startAtHome = false, startAtRegistra
               맞춤 계획을 만들어볼까요?
             </h2>
             <p>
-              확정한 가구 분석을 보면서 목표와 월 납입액을 정하면,
+              확정한 가구 분석을 바탕으로 목표를 정하면,
               <br />
               선호도에 맞는 포트폴리오를 추천해드려요.
               <br />
-              나중에 홈의 자녀별 카드에서 다시 시작할 수 있어요.
+              추후 홈의 자녀별 카드에서 다시 설정 가능해요.
             </p>
             <Button
               onClick={() => {

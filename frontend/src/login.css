@@ -74,6 +74,29 @@
 }
 
 .family-service-intro .splash-actions { flex: none; }
+/* The service's first page stands alone, like its own launch screen: no bank menu/logout bar. */
+.auth-session:has(> .family-service-intro) > .auth-account-bar { display: none; }
+
+/* 가족 연결: 가족 일러스트 + 안내 + 시작 순서, 버튼은 아래에 고정 */
+:root .auth-page.family-connect { display: flex; flex-direction: column; padding: 0; }
+:root .phone-display .auth-session > .auth-page.family-connect { overflow: hidden; }
+/* 그림 위쪽 색(#fcebe3)으로 여백을 이어서 머리가 화면 끝에 닿지 않게 해요. */
+.family-connect-art { flex: none; position: relative; height: 200px; background-color: #fcebe3; background-position: center 24px; background-size: 100% auto; background-repeat: no-repeat; }
+.family-connect-art::after { content: ""; position: absolute; inset: auto 0 0; height: 64px; background: linear-gradient(#fff0, var(--color-surface)); }
+.family-connect-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; scrollbar-gutter: stable; display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin-top: -4px; padding: 0 var(--page-gutter) 16px; position: relative; }
+.family-connect-body > :is(.received-invitation, .auth-form, [role="alert"]) { align-self: stretch; margin-top: 16px; }
+/* 알약형 칩 대신 제목 위 작은 라벨: 서비스 이름만 우리 파랑으로 */
+.family-connect-tag { color: var(--color-brand); font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+:root .family-connect h1 { margin: 12px 0 0; color: var(--color-ink); font-size: 26px; font-weight: 700; line-height: 1.32; letter-spacing: -0.02em; }
+:root .family-connect .family-connect-lead { margin: 10px 0 0; color: var(--color-muted); font-size: 15px; line-height: 1.55; }
+.family-connect-steps { align-self: stretch; display: grid; gap: 4px; margin: 18px 0 0; padding: 6px; border-radius: 18px; background: var(--color-gray-bg); list-style: none; }
+.family-connect-steps li { display: flex; align-items: center; gap: 12px; padding: 8px 10px; }
+.family-connect-steps b { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--color-surface); color: var(--color-ink); font-size: 13px; font-weight: 700; box-shadow: 0 1px 3px #1f2a3a14; }
+.family-connect-steps span { display: grid; gap: 2px; }
+.family-connect-steps strong { color: var(--color-ink); font-size: 15px; font-weight: 700; }
+.family-connect-steps small { color: var(--color-muted); font-size: 13px; line-height: 1.4; }
+.family-connect-actions { flex: none; display: grid; gap: 8px; padding: 12px var(--page-gutter) var(--bottom-inset); background: var(--color-surface); }
+.family-connect-actions .button { min-height: 52px; }
 
 /* Keep the previous view mounted while the full menu is open. */
 .bank-view-content { display: contents; }

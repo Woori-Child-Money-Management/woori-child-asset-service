@@ -188,4 +188,47 @@ public class ReviewWorkflow {
                         eventId.toString());
         return store.event(eventId, false);
     }
+
+    /**
+     * 내 조건으로 비교하기의 결과 저장. 서버가 계산·검증한 맞춤안 하나를 검토 결과(READY)로 저장해,
+     * 기존 미리보기·확정 화면과 다른 보호자 화면에서 그대로 쓰게 한다. 대화 내용은 저장하지 않는다.
+     */
+    @Transactional
+    public Review saveCustomOption(UUID user, UUID eventId, UUID child, long monthlyBudgetKrw,
+                                   Compared comparison, String explanation,
+                                   com.woori.childasset.planreview.adjustment.SavingsReviewAgent.Evidence evidence) {
+        Event event = store.event(eventId, true);
+        connected(access).requireChild(user, event.familyId(), child, true);
+        checkScope(user, event);
+        requireOpen(event);
+        if (!event.direction().equals("DECREASE")) throw conflict("기존 상품 감액은 하락 안내에서 요청할 수 있습니다.");
+        Plan plan = connected(planning).current(event.familyId(), child);
+        if (monthlyBudgetKrw < 0 || monthlyBudgetKrw >= plan.budgetKrw()) throw conflict("기존 납입액보다 작은 금액이어야 합니다.");
+        var existing = store.latest(eventId, child);
+        UUID review;
+        if (existing.isPresent() && existing.get().planId().equals(plan.planId())
+                && existing.get().baseRevisionNo() == plan.revisionNo()) {
+            review = existing.get().reviewId();
+            store.jdbc().update(
+                    "UPDATE plan_reviews SET status='READY',plan_snapshot=?,revised_monthly_budget_krw=?,requested_by_user_id=?,"
+                        + "worker_token=NULL,lease_until=NULL,completed_at=UTC_TIMESTAMP(6),failure_code=NULL WHERE id=?",
+                    store.mapper().writeValueAsString(plan), monthlyBudgetKrw, user.toString(), review.toString());
+            store.jdbc().update("UPDATE plan_review_options SET active=FALSE WHERE review_id=?", review.toString());
+            invalidateRounds(eventId);
+        } else {
+            review = UUID.randomUUID();
+            store.jdbc().update(
+                    """
+                    INSERT INTO plan_reviews(id,event_id,child_id,plan_id,base_revision_no,requested_by_user_id,plan_snapshot,revised_monthly_budget_krw,status,completed_at)
+                    VALUES(?,?,?,?,?,?,?,?,'READY',UTC_TIMESTAMP(6))
+                    """,
+                    review.toString(), eventId.toString(), child.toString(), plan.planId().toString(), plan.revisionNo(),
+                    user.toString(), store.mapper().writeValueAsString(plan), monthlyBudgetKrw);
+        }
+        int next = store.jdbc().queryForObject(
+                "SELECT COALESCE(MAX(comparison_no),0)+1 FROM plan_review_options WHERE review_id=?",
+                Integer.class, review.toString());
+        store.saveOption(review, next, comparison, explanation, evidence);
+        return store.review(review);
+    }
 }

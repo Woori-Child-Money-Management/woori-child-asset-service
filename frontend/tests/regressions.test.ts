@@ -5,6 +5,83 @@ import demoScenario from "../../infra/database/demo/be2-institution-selection/sc
 import { createUuid } from "../src/uuid";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { backendDevCookies, devAuthCookieName, scopeDevSetCookie } from "../src/dev-auth-cookies";
+import { availableForSecurities, childAge, createSecuritiesAccount, readSecuritiesAccount, recommendedSecuritiesAmount,
+  saveSecuritiesAccount, securitiesAccountKey, validSecuritiesAccount, validateSecuritiesSavings } from "../src/securities-account";
+
+test('automatic securities savings require explicit timing, valid amount and a scheduled day', () => {
+  assert.equal(validateSecuritiesSavings('', '', '', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '0', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '999', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '1500', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '51000', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '-1000', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '1.5', '5', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '10000', '', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '10000', '31', 50000).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '10000', '5', null).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '1000', '5', 0).valid, false);
+  assert.equal(validateSecuritiesSavings('now', '1000', '5', 999).valid, false);
+  assert.deepEqual(validateSecuritiesSavings('now', '50,000', '25', 50000), { valid: true, message: '', amount: 50000, day: 25 });
+  assert.deepEqual(validateSecuritiesSavings('later', 'invalid previous draft', '', null), { valid: true, message: '', amount: 0, day: null });
+  assert.equal(validateSecuritiesSavings('now', '1000', '10', 1000).valid, true);
+});
+
+test('securities settings isolate guardian/family/child storage and retain required consent', () => {
+  const entries = new Map<string, string>();
+  const storage = { getItem: (key: string) => entries.get(key) ?? null, setItem: (key: string, value: string) => { entries.set(key, value); } };
+  const account = createSecuritiesAccount({ alias: '아이의 첫 투자', investmentType: 'GROWTH', monthlyAmount: 10000, agreedTerms: ['account', 'privacy', 'documents'] });
+  assert.equal(validSecuritiesAccount(account), true);
+  saveSecuritiesAccount('mom:family1', 'child1', account, storage);
+  assert.deepEqual(readSecuritiesAccount('mom:family1', 'child1', storage), account);
+  for (const [scope, child] of [['dad:family1', 'child1'], ['mom:family2', 'child1'], ['mom:family1', 'child2']]) {
+    assert.equal(readSecuritiesAccount(scope, child, storage), null);
+  }
+  for (const invalid of [{ ...account, alias: ' ' }, { ...account, monthlyAmount: -1 }, { ...account, investmentType: 'unknown' },
+    { ...account, agreedTerms: ['account', 'privacy'] }, { ...account, agreedTerms: [...account.agreedTerms, 'documents'] }]) {
+    assert.equal(validSecuritiesAccount(invalid), false);
+    assert.throws(() => saveSecuritiesAccount('mom:family1', 'child1', invalid, storage));
+  }
+  entries.set(securitiesAccountKey('mom:family1', 'child1'), '{broken');
+  assert.throws(() => readSecuritiesAccount('mom:family1', 'child1', storage));
+  assert.throws(() => saveSecuritiesAccount('mom:family1', 'child1', account, { setItem: () => { throw new Error('quota'); } }));
+});
+
+test('securities savings respect remaining household capacity and birthdays use completed years', () => {
+  assert.equal(availableForSecurities(395733, -164267), 0);
+  assert.equal(availableForSecurities(500000, 125999), 125999);
+  assert.equal(availableForSecurities(-100000, -200000), 0);
+  assert.equal(availableForSecurities(NaN, 10000), 0);
+  assert.equal(recommendedSecuritiesAmount(125999), 12000);
+  assert.equal(recommendedSecuritiesAmount(0), 0);
+  assert.equal(recommendedSecuritiesAmount(Infinity), 0);
+  assert.equal(childAge('2020-12-10', new Date(2026, 11, 9)), 5);
+  assert.equal(childAge('2020-12-09', new Date(2026, 11, 9)), 6);
+  assert.equal(childAge('2020-02-31'), null);
+});
+
+test("local guardian cookies are isolated by port without changing cookie security attributes", () => {
+  const raw = 'child_asset_refresh=legacy; XSRF-TOKEN=legacy; won_5173_child_asset_refresh=mom; won_5173_XSRF-TOKEN=mom-csrf; won_5174_child_asset_refresh=dad; won_5174_XSRF-TOKEN=dad-csrf';
+  assert.equal(backendDevCookies(raw, '5173'), 'child_asset_refresh=mom; XSRF-TOKEN=mom-csrf');
+  assert.equal(backendDevCookies(raw, '5174'), 'child_asset_refresh=dad; XSRF-TOKEN=dad-csrf');
+  assert.equal(backendDevCookies(raw, '5175'), '');
+  assert.equal(backendDevCookies(undefined, '5173'), '');
+  const attributes = '=token; Path=/api/v1/auth; HttpOnly; SameSite=Lax; Secure; Max-Age=604800';
+  assert.equal(scopeDevSetCookie('child_asset_refresh' + attributes, '5173'), 'won_5173_child_asset_refresh' + attributes);
+  assert.equal(scopeDevSetCookie('XSRF-TOKEN=; Path=/; Max-Age=0', '5174'), 'won_5174_XSRF-TOKEN=; Path=/; Max-Age=0');
+  assert.equal(scopeDevSetCookie('other=keep; Path=/', '5173'), 'other=keep; Path=/');
+  assert.equal(devAuthCookieName('XSRF-TOKEN', '5173'), 'won_5173_XSRF-TOKEN');
+});
+import { investmentBasicsComplete, investmentItems, investmentPrinciplesKey, readInvestmentPrinciples,
+  saveInvestmentPrinciples, type InvestmentPrinciples } from "../src/investment-preparation";
+import type { DashboardDetail } from "../src/be2FinanceApi";
+import { appendFinancialCapsule, capsuleStorageKey, financialCapsuleKey, readFinancialCapsules,
+  snapshotCapsulePlan, validCapsuleDate, type FinancialCapsule } from "../src/server-capsule";
+import { accountPreparationKey, loadAccountPreparation, saveAccountPreparation, validAccountPreparation,
+  type AccountPreparationPlan } from "../src/account-preparation";
+import { allowanceAmounts, allowanceStorageKey, changeAllowanceShare, loadAllowance, saveAllowance, validAllowancePlan,
+  allowancePromises, type AllowancePlan } from "../src/allowance";
 import { restoreConsentSelection, saveConsentSelection } from "../src/server-consents";
 import { childrenWithoutActiveGoal } from "../src/server-goals";
 import { surveyProfileInput } from "../src/server-survey";
@@ -24,6 +101,172 @@ import {
   revisedMonthlyInput,
   type SurplusEvent,
 } from "../src/replan";
+
+test("investment preparation counts only planned funds and requires every quiz answer to be correct", () => {
+  const goal = { goalId: "goal", goalName: "Education", targetAmountKrw: 10000000, targetDate: "2036-12-08", monthlyBudgetKrw: 100000 };
+  const item = (productId: string, assetClass: DashboardDetail['items'][number]['assetClass'], amount: number) => ({
+    productId, assetClass, monthlyAmountKrw: amount, productName: productId, providerName: "provider", allocationPercent: 10, termMonths: 120 });
+  const detail: DashboardDetail = { childId: "child", displayName: "Child", goal, planId: "plan", revision: 1,
+    confirmedMonthlyContributionKrw: 100000, forecast: null, items: [item("bond", "BOND_FUND", 30000), item("equity", "EQUITY_FUND", 20000),
+      item("cash", "CASH", 10000), item("saving", "SAVINGS", 30000), item("insurance", "INSURANCE", 10000), item("zero", "BOND_FUND", 0)] };
+  assert.deepEqual(investmentItems(detail).map((item) => item.productId), ["bond", "equity"]);
+  assert.equal(investmentItems(detail).reduce((sum, item) => sum + item.monthlyAmountKrw, 0), 50000);
+  assert.deepEqual(investmentItems(null), []);
+  assert.deepEqual(investmentItems({ ...detail, planId: null }), []);
+  assert.deepEqual(investmentItems({ ...detail, goal: null }), []);
+  assert.equal(investmentBasicsComplete({}), false);
+  assert.equal(investmentBasicsComplete({ principal: true, changes: true, timing: true }), false);
+  assert.equal(investmentBasicsComplete({ principal: false, changes: true }), false);
+  assert.equal(investmentBasicsComplete({ principal: false, changes: true, timing: true }), true);
+});
+
+test("investment principles isolate account and child storage and reject unfinished learning or invalid rules", () => {
+  const values = new Map<string, string>();
+  const storage = { getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); } };
+  const plan: InvestmentPrinciples = { version: 1, answers: { principal: false, changes: true, timing: true }, rules: ["living", "regular"] };
+  saveInvestmentPrinciples("mom:family", "child", plan, storage);
+  assert.deepEqual(readInvestmentPrinciples("mom:family", "child", storage), plan);
+  for (const [scope, child] of [["dad:family", "child"], ["mom:other", "child"], ["mom:family", "other-child"]]) {
+    assert.equal(readInvestmentPrinciples(scope, child, storage), null);
+  }
+  assert.notEqual(investmentPrinciplesKey("a:b", "c"), investmentPrinciplesKey("a", "b:c"));
+  for (const invalid of [{ ...plan, version: 2 }, { ...plan, answers: {} }, { ...plan, answers: { ...plan.answers, principal: true } },
+    { ...plan, rules: [] }, { ...plan, rules: ["living", "living"] }, { ...plan, rules: ["unknown"] }]) {
+    assert.throws(() => saveInvestmentPrinciples("mom:family", "child", invalid as InvestmentPrinciples, storage));
+    assert.deepEqual(readInvestmentPrinciples("mom:family", "child", storage), plan);
+  }
+  values.set(investmentPrinciplesKey("mom:family", "child"), "broken");
+  assert.throws(() => readInvestmentPrinciples("mom:family", "child", storage));
+  const denied = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("full"); } };
+  assert.throws(() => readInvestmentPrinciples("mom:family", "child", denied));
+  assert.throws(() => saveInvestmentPrinciples("mom:family", "child", plan, denied));
+});
+
+test("financial capsules preserve plan snapshots, old letters and account boundaries", () => {
+  const values = new Map<string, string>();
+  const storage = { getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); } };
+  const family = { guardianId: "mom", familyId: "family" };
+  const old = JSON.stringify({ child: { text: "Old letter", savedAt: "2026-12-08T12:00:00Z" } });
+  values.set(capsuleStorageKey(family), old);
+  const child: DashboardChild = { childId: "child", displayName: "Test child", planId: "plan", revision: 1,
+    goal: { goalId: "goal", goalName: "Education", targetAmountKrw: 10000000, targetDate: "2036-12-08", monthlyBudgetKrw: 100000 },
+    confirmedMonthlyContributionKrw: 90000, forecast: null };
+  const snapshot = snapshotCapsulePlan(child)!;
+  const entry: FinancialCapsule = { id: "first", childId: "child", title: "Future choices", text: "Choose what you love.",
+    savedAt: "2026-12-08T13:00:00Z", openDate: "2036-12-08", snapshot };
+  const saved = appendFinancialCapsule(storage, family, entry);
+  assert.equal(saved.length, 2);
+  assert.equal(saved[0].snapshot, null);
+  assert.equal(saved[0].text, "Old letter");
+  assert.equal(values.get(capsuleStorageKey(family)), old);
+  child.confirmedMonthlyContributionKrw = 50000;
+  child.goal!.targetAmountKrw = 20000000;
+  snapshot.monthlyContributionKrw = 1;
+  const restored = readFinancialCapsules(storage, family);
+  assert.equal(restored[1].snapshot!.monthlyContributionKrw, 90000);
+  assert.equal(restored[1].snapshot!.targetAmountKrw, 10000000);
+  assert.equal(saved[1].snapshot!.monthlyContributionKrw, 90000);
+  appendFinancialCapsule(storage, family, { ...entry, id: "second", childId: "second-child", snapshot: snapshotCapsulePlan(child) });
+  assert.equal(readFinancialCapsules(storage, family).length, 3);
+  assert.equal(readFinancialCapsules(storage, family).filter((item) => item.id === "legacy:child").length, 1);
+  assert.deepEqual(readFinancialCapsules(storage, { ...family, guardianId: "dad" }), []);
+  assert.deepEqual(readFinancialCapsules(storage, { ...family, familyId: "other" }), []);
+  assert.throws(() => appendFinancialCapsule(storage, family, entry));
+  assert.throws(() => appendFinancialCapsule(storage, family, { ...entry, id: "bad", snapshot: null }));
+  assert.throws(() => appendFinancialCapsule(storage, family, { ...entry, id: "bad", openDate: "2030-02-30" }));
+  assert.throws(() => appendFinancialCapsule(storage, family, { ...entry, id: "bad", text: " " }));
+  assert.equal(snapshotCapsulePlan({ ...child, planId: null }), null);
+  assert.equal(snapshotCapsulePlan({ ...child, confirmedMonthlyContributionKrw: null }), null);
+  assert.equal(validCapsuleDate("2030-02-29"), false);
+  assert.equal(validCapsuleDate("2032-02-29"), true);
+  values.set(financialCapsuleKey(family), "broken");
+  assert.throws(() => readFinancialCapsules(storage, family));
+  assert.throws(() => appendFinancialCapsule(storage, family, { ...entry, id: "new" }));
+  assert.equal(values.get(financialCapsuleKey(family)), "broken");
+  const denied = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("full"); } };
+  assert.throws(() => readFinancialCapsules(denied, family));
+  assert.throws(() => appendFinancialCapsule({ ...storage, setItem: denied.setItem }, { ...family, guardianId: "dad" }, entry));
+});
+
+test("account preparation preserves unfinished checklists and isolates accounts, families, children and allowance data", () => {
+  const values = new Map<string, string>();
+  const storage = { getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); } };
+  const plan: AccountPreparationPlan = { version: 1, purpose: "gift", hasAccount: false, checked: ["documents"] };
+  saveAccountPreparation("mom:family", "one", plan, storage);
+  assert.deepEqual(loadAccountPreparation("mom:family", "one", storage), plan);
+  for (const [scope, child] of [["dad:family", "one"], ["mom:other", "one"], ["mom:family", "two"]]) {
+    assert.equal(loadAccountPreparation(scope, child, storage), null);
+  }
+  assert.equal(loadAllowance("mom:family", "one", storage), null);
+  assert.notEqual(accountPreparationKey("a:b", "c"), accountPreparationKey("a", "b:c"));
+  assert.equal(validAccountPreparation({ ...plan, checked: [] }), true);
+  assert.equal(validAccountPreparation({ ...plan, hasAccount: true, checked: ["holder", "purpose", "usage"] }), true);
+  for (const invalid of [{ ...plan, version: 2 }, { ...plan, purpose: "unknown" }, { ...plan, hasAccount: null },
+    { ...plan, hasAccount: true }, { ...plan, checked: ["documents", "documents"] }, { ...plan, checked: ["unknown"] }]) {
+    assert.equal(validAccountPreparation(invalid), false);
+    assert.throws(() => saveAccountPreparation("mom:family", "one", invalid as AccountPreparationPlan, storage));
+    assert.deepEqual(loadAccountPreparation("mom:family", "one", storage), plan);
+  }
+  values.set(accountPreparationKey("mom:family", "one"), "not JSON");
+  assert.throws(() => loadAccountPreparation("mom:family", "one", storage));
+  values.set(accountPreparationKey("mom:family", "one"), JSON.stringify({ ...plan, checked: ["holder"] }));
+  assert.throws(() => loadAccountPreparation("mom:family", "one", storage));
+  const denied = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("full"); } };
+  assert.throws(() => loadAccountPreparation("mom:family", "one", denied));
+  assert.throws(() => saveAccountPreparation("mom:family", "one", plan, denied));
+});
+
+test("allowance sliders preserve 100% and rounding preserves every won without funding a zero-share bucket", () => {
+  for (const shares of [{ spend: 50, save: 40, give: 10 }, { spend: 100, save: 0, give: 0 }, { spend: 0, save: 0, give: 100 }]) {
+    for (const key of ["spend", "save", "give"] as const) {
+      for (const value of [0, 1, 33, 50, 99, 100]) {
+        const next = changeAllowanceShare(shares, key, value);
+        assert.equal(next[key], value);
+        assert.equal(next.spend + next.save + next.give, 100);
+        for (const amount of [1, 2, 101, 30000, 999999]) {
+          const result = allowanceAmounts(amount, next);
+          assert.equal(result.spend + result.save + result.give, amount);
+          for (const bucket of ["spend", "save", "give"] as const) {
+            assert.ok(Number.isInteger(result[bucket]) && result[bucket] >= 0);
+            assert.ok(Math.abs(result[bucket] - amount * next[bucket] / 100) < 1);
+            if (next[bucket] === 0) assert.equal(result[bucket], 0);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("allowance plans restore per account, family and child and reject invalid or unavailable storage", () => {
+  const plan: AllowancePlan = { version: 1, frequency: "weekly", day: 0, amount: 30000,
+    shares: { spend: 50, save: 40, give: 10 }, promises: allowancePromises.slice(0, 2) };
+  const values = new Map<string, string>();
+  const storage = { getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); } };
+  saveAllowance("mom:family", "first", plan, storage);
+  assert.deepEqual(loadAllowance("mom:family", "first", storage), plan);
+  for (const [scope, child] of [["dad:family", "first"], ["mom:other-family", "first"], ["mom:family", "second"]]) {
+    assert.equal(loadAllowance(scope, child, storage), null);
+  }
+  assert.notEqual(allowanceStorageKey("a:b", "c"), allowanceStorageKey("a", "b:c"));
+  for (const invalid of [{ ...plan, amount: 0 }, { ...plan, amount: 1.5 }, { ...plan, amount: 1000001 },
+    { ...plan, day: 7 }, { ...plan, frequency: "monthly", day: 29 }, { ...plan, promises: [] },
+    { ...plan, promises: ["unknown"] }, { ...plan, promises: [plan.promises[0], plan.promises[0]] },
+    { ...plan, shares: { spend: 50, save: 50, give: 1 } }, { ...plan, shares: { spend: 100, save: -1, give: 1 } }]) {
+    assert.equal(validAllowancePlan(invalid), false);
+    assert.throws(() => saveAllowance("mom:family", "first", invalid as AllowancePlan, storage));
+    assert.deepEqual(loadAllowance("mom:family", "first", storage), plan);
+  }
+  assert.equal(validAllowancePlan({ ...plan, frequency: "monthly", day: 28, amount: 1 }), true);
+  values.set(allowanceStorageKey("mom:family", "first"), "broken JSON");
+  assert.throws(() => loadAllowance("mom:family", "first", storage));
+  const denied = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("full"); } };
+  assert.throws(() => loadAllowance("mom:family", "first", denied));
+  assert.throws(() => saveAllowance("mom:family", "first", plan, denied));
+});
 
 test("preview retains summary-shared amounts when the owner reviews their transactions", () => {
   const group = (groupId: string, category: ReviewGroup["category"], classification: ReviewGroup["classification"],
