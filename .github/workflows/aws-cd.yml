@@ -1,0 +1,130 @@
+name: AWS CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Deploy this main SHA, or recover the previous interrupted deployment
+        type: choice
+        required: true
+        default: deploy
+        options: [deploy, recover]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aws-production-release
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-2
+
+jobs:
+  backend-ci:
+    if: github.ref == 'refs/heads/main' && inputs.operation == 'deploy'
+    uses: ./.github/workflows/backend-ci.yml
+    with:
+      build-mock-image: false
+    permissions:
+      contents: read
+  frontend-ci:
+    if: github.ref == 'refs/heads/main' && inputs.operation == 'deploy'
+    uses: ./.github/workflows/frontend-ci.yml
+    permissions:
+      contents: read
+  mock-db-ci:
+    if: github.ref == 'refs/heads/main' && inputs.operation == 'deploy'
+    uses: ./.github/workflows/mock-db-ci.yml
+    permissions:
+      contents: read
+  release-ci:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/aws-release-ci.yml
+    permissions:
+      contents: read
+
+  build:
+    if: github.ref == 'refs/heads/main' && inputs.operation == 'deploy'
+    needs: [backend-ci, frontend-ci, mock-db-ci, release-ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      deployment_required: ${{ steps.plan.outputs.deployment_required }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: arn:aws:iam::671181606474:role/cmm-prod-github-build-role
+          aws-region: ${{ env.AWS_REGION }}
+          allowed-account-ids: '671181606474'
+          role-session-name: build-${{ github.run_id }}
+      - name: Plan against last successful release
+        id: plan
+        run: python infra/aws/scripts/build-release.py plan --directory "$RUNNER_TEMP/release"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        if: steps.plan.outputs.deployment_required == 'true'
+      - name: Build changed services and publish candidate
+        if: steps.plan.outputs.deployment_required == 'true'
+        run: python infra/aws/scripts/build-release.py build --directory "$RUNNER_TEMP/release"
+      - name: Save build plan and candidate
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aws-release-${{ github.sha }}
+          path: ${{ runner.temp }}/release/*.json
+          retention-days: 14
+          if-no-files-found: warn
+
+  deploy:
+    needs: [build, release-ci]
+    if: >-
+      always() && github.ref == 'refs/heads/main' && needs.release-ci.result == 'success' &&
+      ((inputs.operation == 'deploy' && needs.build.result == 'success' &&
+      needs.build.outputs.deployment_required == 'true') || inputs.operation == 'recover')
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: inputs.operation == 'deploy'
+        with:
+          name: aws-release-${{ github.sha }}
+          path: ${{ runner.temp }}/release
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        with:
+          role-to-assume: arn:aws:iam::671181606474:role/cmm-prod-github-deploy-role
+          aws-region: ${{ env.AWS_REGION }}
+          allowed-account-ids: '671181606474'
+          role-duration-seconds: 7200
+          role-session-name: deploy-${{ github.run_id }}
+      - name: Deploy or recover serially
+        env:
+          OPERATION: ${{ inputs.operation }}
+          DOCUMENT_VERSION: ${{ vars.AWS_RELEASE_DOCUMENT_VERSION }}
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python infra/aws/scripts/deploy-release.py "$OPERATION"
+          --directory "$RUNNER_TEMP/release" --document-version "$DOCUMENT_VERSION"
+      - name: Save deployment evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aws-deployment-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release/deployment-report.json
+          retention-days: 30
+          if-no-files-found: warn

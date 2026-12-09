@@ -1,0 +1,164 @@
+DEMO_PRODUCT_OPTIONS_V1:
+  common:
+    payment_cycle: MONTHLY
+  flexible:
+    payment_changeable: true
+    payment_suspendable: true
+    additional_payment_allowed: true
+  fixed:
+    payment_changeable: false
+    payment_suspendable: false
+    additional_payment_allowed: false
+  CASH:
+    payment_type: FLEXIBLE
+    min_initial_amount: 1000
+    min_additional_amount: 1000
+    min_monthly_krw: 1000
+    max_monthly_krw: UNLIMITED
+    max_total_krw: UNLIMITED
+    term_months: N/A
+  SAVINGS:
+    min_monthly_krw: 10000
+  fund:
+    payment_type: FLEXIBLE
+    min_initial_amount: 10000
+    min_additional_amount: 1000
+    min_monthly_krw: 10000
+    max_monthly_krw: UNLIMITED
+    max_total_krw: UNLIMITED
+    term_months: N/A
+    installment_available: true
+  INSURANCE:
+    payment_type: MONTHLY
+  # Overrides apply to these product/option pairs in DEMO only.
+  approvedOptionConditions:
+    P010002352:
+      D01-OPEN:
+        optionId: 36d705c8-64ce-5d62-bba0-c53a7c8cdec1
+        assumeEligibleApplicant: true
+        reuse: [payment_cycle, min_monthly_krw, max_monthly_krw, max_total_krw, term_months]
+        whenUnknown:
+          partial_withdrawal_allowed: true
+          withdrawal_rule:
+            penalty: false
+    P010000110:
+      S02-12:
+        optionId: f2bfce18-96a1-5ef5-bf30-d3e6d58172fc
+        assumeEligibleApplicant: true
+        reuse: [min_monthly_krw]
+        whenUnknown:
+          settlement_days: 0
+          partial_withdrawal_allowed: false
+        override:
+          # Use monthly contributions and an early-termination penalty in the demo calculation.
+          payment_cycle: MONTHLY
+          early_termination_rate_rule:
+            penalty: true
+      S02-24:
+        optionId: a026b36e-21b1-595e-9f46-4d1cd5b4c7a6
+        assumeEligibleApplicant: true
+        reuse: [min_monthly_krw]
+        whenUnknown:
+          settlement_days: 0
+          partial_withdrawal_allowed: false
+        override:
+          payment_cycle: MONTHLY
+          early_termination_rate_rule:
+            penalty: true
+      S02-36:
+        optionId: 36929d47-0f4e-5bc5-b5e4-dec9e9bccdc3
+        assumeEligibleApplicant: true
+        reuse: [min_monthly_krw]
+        whenUnknown:
+          settlement_days: 0
+          partial_withdrawal_allowed: false
+        override:
+          payment_cycle: MONTHLY
+          early_termination_rate_rule:
+            penalty: true
+    P010002494:
+      S03-12:
+        optionId: f249164a-e515-57b1-860e-9aa541f32583
+        assumeEligibleApplicant: true
+        reuse: [min_monthly_krw]
+        whenUnknown:
+          settlement_days: 0
+          partial_withdrawal_allowed: false
+        override:
+          payment_cycle: MONTHLY
+          early_termination_rate_rule:
+            penalty: true
+    LOCAL-S07:
+      S07-7:
+        optionId: bc56893c-ebd2-564b-adf6-5ea3908cfef7
+        assumeEligibleApplicant: true
+        reuse: [payment_changeable, payment_suspendable, additional_payment_allowed]
+        whenUnknown:
+          settlement_days: 0
+          partial_withdrawal_allowed: false
+        override:
+          payment_cycle: MONTHLY
+          early_termination_rate_rule:
+            penalty: true
+    BB040:
+      F01-OPEN:
+        optionId: 249de143-1960-56b6-a630-46939b4c21f0
+        assumeEligibleApplicant: true
+        reuse: [payment_cycle, min_monthly_krw, max_monthly_krw, max_total_krw, term_months]
+        whenUnknown:
+          partial_redemption_allowed: false
+    CB334:
+      F09-OPEN:
+        optionId: 085a8fdb-653d-5cb6-9a7a-de7190c9058e
+        assumeEligibleApplicant: true
+        reuse: [payment_cycle, min_monthly_krw, max_monthly_krw, max_total_krw, term_months]
+        whenUnknown:
+          partial_redemption_allowed: false
+DEMO_ELIGIBILITY_V1:
+  productCodes:
+    - P010002352
+    - P010000110
+    - P010002494
+    - LOCAL-S07
+    - BB040
+    - CB334
+    - LOCAL-I01
+    - LOCAL-I02
+  demoSaleAvailable: true
+  minimumAge: 19
+  relationship: SELF
+  insuredAge: 30
+DEMO_INSURANCE_CONDITIONS_V1:
+  approvedQuoteOptions:
+    d2ae3d2b-a1ad-5928-a507-3b52d9cc825d: DEMO_TEST_V1
+    f4bfefb0-385a-5d98-9a16-5c72c5492be1: DEMO_TEST_V1
+  dailyQuoteOptions:
+    - d2ae3d2b-a1ad-5928-a507-3b52d9cc825d
+    - f4bfefb0-385a-5d98-9a16-5c72c5492be1
+    - 872868f7-3a4c-5e0a-a44a-f322a6619a0e
+    - e2666da8-fb9d-57b0-bfe0-c59eeed0d779
+  conditions:
+    deposit_protected: true
+    payment_changeable: false
+    payment_suspendable: false
+    additional_payment_allowed: false
+    partial_withdrawal_allowed: false
+    early_termination_allowed: true
+    settlement_days: 0
+    withdrawal_penalty: REFUND_LOSS
+DEMO_FUND_RETURNS_V1:
+  source: SYNTHETIC_DEMO
+  asOf: '2026-12-02'
+  dataMode: DEMO
+  returnBasis: ANNUAL_EFFECTIVE
+  feeIncluded: true
+  taxIncluded: false
+  # Decimal annual returns. For example, 0.03 represents 3%.
+  BOND_FUND:
+    pessimistic: -0.02
+    base: 0.03
+    optimistic: 0.05
+  EQUITY_FUND:
+    pessimistic: -0.15
+    base: 0.06
+    optimistic: 0.15

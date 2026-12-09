@@ -1,0 +1,40 @@
+name: AWS Release CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+    paths:
+      - 'infra/aws/**'
+      - '.github/workflows/aws-*.yml'
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: AWS release verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Test release and failure recovery without AWS credentials
+        run: python -m unittest discover -s infra/aws/scripts -p 'test_*.py'
+      - name: Check shell syntax and committed LF
+        run: |
+          find infra/aws/deploy -name '*.sh' -exec bash -n {} \;
+          bash -n infra/aws/terraform/prod/templates/app-user-data.sh
+          python -c "from pathlib import Path; paths=list(Path('infra/aws/deploy').iterdir()); assert all(b'\r' not in p.read_bytes() for p in paths if p.is_file())"
+      - name: Verify selective Compose changes and rollback with isolated fixtures
+        run: python infra/aws/scripts/test-compose-isolated.py --output "$RUNNER_TEMP/compose-fixture-report.json"
+      - name: Save isolated Compose evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aws-compose-fixtures
+          path: ${{ runner.temp }}/compose-fixture-report.json
+          if-no-files-found: warn

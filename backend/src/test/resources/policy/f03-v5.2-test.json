@@ -1,0 +1,53 @@
+{
+  "assetAllocation": {
+    "weights": {
+      "CONSERVATIVE": {
+        "STABILITY_FIRST": {"CASH":20,"SAVINGS":80,"BOND_FUND":0,"EQUITY_FUND":0,"INSURANCE":0},
+        "FLEXIBILITY_FIRST": {"CASH":20,"SAVINGS":80,"BOND_FUND":0,"EQUITY_FUND":0,"INSURANCE":0},
+        "RETURN_FIRST": {"CASH":20,"SAVINGS":80,"BOND_FUND":0,"EQUITY_FUND":0,"INSURANCE":0},
+        "LIQUIDITY_FIRST": {"CASH":35,"SAVINGS":65,"BOND_FUND":0,"EQUITY_FUND":0,"INSURANCE":0},
+        "BALANCED": {"CASH":20,"SAVINGS":80,"BOND_FUND":0,"EQUITY_FUND":0,"INSURANCE":0}
+      },
+      "MODERATE_CONSERVATIVE": {
+        "STABILITY_FIRST": {"CASH":20,"SAVINGS":75,"BOND_FUND":5,"EQUITY_FUND":0,"INSURANCE":0},
+        "FLEXIBILITY_FIRST": {"CASH":20,"SAVINGS":65,"BOND_FUND":15,"EQUITY_FUND":0,"INSURANCE":0},
+        "RETURN_FIRST": {"CASH":20,"SAVINGS":60,"BOND_FUND":15,"EQUITY_FUND":0,"INSURANCE":5},
+        "LIQUIDITY_FIRST": {"CASH":35,"SAVINGS":50,"BOND_FUND":15,"EQUITY_FUND":0,"INSURANCE":0},
+        "BALANCED": {"CASH":20,"SAVINGS":60,"BOND_FUND":15,"EQUITY_FUND":0,"INSURANCE":5}
+      },
+      "BALANCED_RISK": {
+        "STABILITY_FIRST": {"CASH":20,"SAVINGS":55,"BOND_FUND":20,"EQUITY_FUND":5,"INSURANCE":0},
+        "FLEXIBILITY_FIRST": {"CASH":20,"SAVINGS":45,"BOND_FUND":20,"EQUITY_FUND":15,"INSURANCE":0},
+        "RETURN_FIRST": {"CASH":20,"SAVINGS":35,"BOND_FUND":20,"EQUITY_FUND":15,"INSURANCE":10},
+        "LIQUIDITY_FIRST": {"CASH":35,"SAVINGS":30,"BOND_FUND":20,"EQUITY_FUND":15,"INSURANCE":0},
+        "BALANCED": {"CASH":20,"SAVINGS":35,"BOND_FUND":20,"EQUITY_FUND":15,"INSURANCE":10}
+      },
+      "GROWTH": {
+        "STABILITY_FIRST": {"CASH":15,"SAVINGS":40,"BOND_FUND":25,"EQUITY_FUND":20,"INSURANCE":0},
+        "FLEXIBILITY_FIRST": {"CASH":15,"SAVINGS":30,"BOND_FUND":25,"EQUITY_FUND":30,"INSURANCE":0},
+        "RETURN_FIRST": {"CASH":15,"SAVINGS":20,"BOND_FUND":25,"EQUITY_FUND":30,"INSURANCE":10},
+        "LIQUIDITY_FIRST": {"CASH":30,"SAVINGS":15,"BOND_FUND":25,"EQUITY_FUND":30,"INSURANCE":0},
+        "BALANCED": {"CASH":15,"SAVINGS":20,"BOND_FUND":25,"EQUITY_FUND":30,"INSURANCE":10}
+      },
+      "AGGRESSIVE": {
+        "STABILITY_FIRST": {"CASH":10,"SAVINGS":30,"BOND_FUND":20,"EQUITY_FUND":40,"INSURANCE":0},
+        "FLEXIBILITY_FIRST": {"CASH":10,"SAVINGS":20,"BOND_FUND":20,"EQUITY_FUND":50,"INSURANCE":0},
+        "RETURN_FIRST": {"CASH":10,"SAVINGS":5,"BOND_FUND":20,"EQUITY_FUND":60,"INSURANCE":5},
+        "LIQUIDITY_FIRST": {"CASH":25,"SAVINGS":5,"BOND_FUND":20,"EQUITY_FUND":50,"INSURANCE":0},
+        "BALANCED": {"CASH":10,"SAVINGS":15,"BOND_FUND":20,"EQUITY_FUND":50,"INSURANCE":5}
+      }
+    },
+    "investorCaps": {
+      "CONSERVATIVE": {"investmentPercent":0,"equityPercent":0,"insurancePercent":0,"combinedPercent":0},
+      "MODERATE_CONSERVATIVE": {"investmentPercent":20,"equityPercent":0,"insurancePercent":5,"combinedPercent":20},
+      "BALANCED_RISK": {"investmentPercent":45,"equityPercent":25,"insurancePercent":10,"combinedPercent":45},
+      "GROWTH": {"investmentPercent":65,"equityPercent":45,"insurancePercent":10,"combinedPercent":65},
+      "AGGRESSIVE": {"investmentPercent":85,"equityPercent":70,"insurancePercent":5,"combinedPercent":85}
+    },
+    "periodCaps": [
+      {"throughMonths":36,"investmentPercent":0,"equityPercent":0,"insurancePercent":0,"combinedPercent":0},
+      {"throughMonths":59,"investmentPercent":20,"equityPercent":10,"insurancePercent":0,"combinedPercent":20},
+      {"throughMonths":119,"investmentPercent":50,"equityPercent":30,"insurancePercent":0,"combinedPercent":50}
+    ]
+  }
+}

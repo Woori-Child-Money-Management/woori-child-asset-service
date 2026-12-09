@@ -1,0 +1,5950 @@
+/* Shared presentation rules, loaded after screen layouts. */
+@layer base {
+  body {
+    background: #e9edef;
+    font-size: var(--text-body);
+    line-height: 1.5;
+    letter-spacing: 0;
+    font-synthesis: none;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  button,
+  strong,
+  b {
+    font-weight: 700;
+  }
+  h1 {
+    font-size: var(--text-page);
+  }
+  h2,
+  h3 {
+    font-size: var(--text-section);
+  }
+  p,
+  input,
+  select,
+  textarea {
+    font-weight: 400;
+  }
+  p {
+    line-height: 1.5;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font-size: var(--text-body);
+  }
+  button,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    min-height: 52px;
+    border-radius: var(--radius-control);
+  }
+  button {
+    border-radius: var(--radius-button);
+  }
+}
+
+.app-shell {
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+:root .main {
+  padding: 0 var(--page-gutter) 32px;
+  background: var(--color-soft);
+}
+:root .header {
+  height: auto;
+  min-height: calc(72px + env(safe-area-inset-top, 0px));
+  padding-inline: var(--page-gutter);
+  gap: var(--space-small);
+  background: var(--color-accent);
+}
+:root .header strong {
+  position: static;
+  transform: none;
+  flex: 1;
+  white-space: normal;
+  font-size: var(--text-body);
+  line-height: 1.5;
+  min-width: 0;
+  color: var(--color-ink);
+}
+:root .header :is(.brand-mark, .icon-button) {
+  flex-shrink: 0;
+}
+:root .header .brand-mark {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-control);
+}
+:root .header .icon-button {
+  width: 44px;
+  min-height: 52px;
+  margin: 0;
+}
+:root .demo-pill {
+  font-size: var(--text-description);
+  min-height: 36px;
+  padding: 8px;
+}
+:root :is(.page-intro, .compact-intro, .dashboard-welcome) {
+  margin: 0 calc(-1 * var(--page-gutter)) var(--space-section);
+  padding: 24px var(--page-gutter) 32px;
+  border-radius: 0 0 28px 28px;
+  background: var(--color-accent);
+}
+:root .app-shell h1 {
+  font-size: var(--text-page);
+  line-height: 1.5;
+  letter-spacing: -0.5px;
+  max-width: 100%;
+  color: var(--color-ink);
+}
+:root .app-shell h2 {
+  font-size: var(--text-section);
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: var(--color-ink);
+}
+:root .app-shell :is(h1, h2) span {
+  color: inherit;
+}
+:root :is(.page-intro, .compact-intro, .dashboard-welcome) p {
+  font-size: var(--text-body);
+  margin-top: 16px;
+  line-height: 1.5;
+}
+:root .app-shell :is(p, small, .small) {
+  line-height: 1.5;
+}
+:root .app-shell p {
+  font-size: var(--text-body);
+  font-weight: 400;
+}
+:root .app-shell .small,
+:root .app-shell small {
+  font-size: var(--text-description);
+}
+:root :is(.eyebrow, .text-link, .purple) {
+  color: var(--color-primary);
+}
+:root .eyebrow {
+  font-size: var(--text-description);
+  letter-spacing: 0;
+  font-weight: 700;
+}
+:root .app-shell :is(.muted, .disclaimer) {
+  color: var(--color-muted);
+}
+:root
+  :is(
+    .row,
+    .summary-line,
+    .section-heading,
+    .product-actions,
+    .readonly-product-amount,
+    .option-monthly
+  ) {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+:root :is(.row, .summary-line) > * {
+  min-width: 0;
+}
+:root .section-heading {
+  margin: 32px 0 16px;
+}
+:root .summary-line {
+  padding-block: 16px;
+  font-size: var(--text-body);
+}
+:root .summary-line :is(strong, b),
+:root .row strong {
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+:root .app-shell :is(.card, .choice, .setup-card, .portfolio-option, .asset-choice) {
+  padding: 20px;
+  border-radius: var(--radius-card);
+  border: 2px solid transparent;
+  background: var(--color-surface);
+  box-shadow: none;
+}
+:root .card {
+  margin-block: 16px;
+}
+:root .main > .card + .card {
+  margin-top: 32px;
+}
+:root
+  .app-shell
+  :is(
+    .selected,
+    .choice.selected,
+    .asset-choice.selected,
+    .portfolio-option.selected,
+    .direct-editable-product.selected
+  ) {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+  box-shadow: none;
+}
+:root :is(.choice.selected .radio, .radio.checked) {
+  background: var(--color-primary);
+  color: white;
+  border-color: var(--color-primary);
+}
+:root .app-shell button,
+:root .bottom-bar button {
+  min-height: 52px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  letter-spacing: 0;
+}
+:root .button {
+  border-radius: var(--radius-button);
+  padding: 12px 16px;
+  height: auto;
+  box-shadow: none;
+}
+:root .button.primary {
+  min-height: 56px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .button.secondary {
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  border: 0;
+}
+:root .button.text {
+  background: transparent;
+  color: var(--color-primary);
+}
+:root .button:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+:root button:focus-visible,
+:root input:focus-visible,
+:root select:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+:root button:disabled,
+:root .button:disabled {
+  background: var(--color-disabled);
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+:root
+  :is(
+    .tabs button.active,
+    .switcher button.active,
+    .select-button.on,
+    .direct-quick-amounts button.active,
+    .direct-term-buttons button.active
+  ) {
+  background: var(--color-soft);
+  border: 2px solid var(--color-primary);
+  color: var(--color-primary);
+}
+:root .tabs button.active {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+:root .app-shell .field {
+  margin: 16px 0;
+}
+:root .app-shell :is(.field > span, .direct-select-label, .check-label, .direct-product-check) {
+  font-size: var(--text-body);
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+:root .app-shell .field > span {
+  margin-bottom: 8px;
+  font-weight: 400;
+}
+:root .input-wrap {
+  min-height: 52px;
+  border-radius: var(--radius-control);
+  border-color: var(--color-border);
+}
+:root .app-shell .input-wrap input {
+  min-height: 52px;
+  height: auto;
+  font-size: var(--text-body);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-ink);
+  padding: 12px 16px;
+  letter-spacing: 0;
+}
+:root .app-shell select,
+:root .app-shell textarea {
+  min-height: 52px;
+  font-size: var(--text-body);
+  font-weight: 400;
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+}
+:root .app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  min-height: 52px;
+  border-radius: var(--radius-control);
+  font-size: var(--text-body);
+}
+:root .app-shell input:disabled,
+:root .app-shell select:disabled {
+  background: var(--color-disabled);
+  color: var(--color-muted);
+}
+:root input:is([type="checkbox"], [type="radio"]) {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  accent-color: var(--color-primary);
+}
+:root .check-label {
+  gap: 16px;
+  margin-block: 16px;
+}
+:root .check-label small {
+  margin-top: 8px;
+}
+:root
+  :is(
+    .notice,
+    .scope-details,
+    .own-summary,
+    .direct-parent-status,
+    .direct-product-projection,
+    .direct-investment-summary
+  ) {
+  padding: 16px;
+  background: var(--color-soft);
+  border-radius: var(--radius-card);
+  color: var(--color-ink);
+  font-size: var(--text-description);
+}
+:root .notice {
+  gap: 16px;
+  margin-block: 16px;
+}
+:root .notice.warning {
+  background: #fff5eb;
+  color: #7a3900;
+  border: 1px solid #edc89d;
+}
+:root .notice.warning svg {
+  color: #7a3900;
+}
+:root .badge {
+  font-size: var(--text-description);
+  white-space: normal;
+  line-height: 1.5;
+  border-radius: 8px;
+  padding: 8px;
+  color: var(--color-primary);
+  background: var(--color-soft);
+}
+:root .badge.green,
+:root .direct-forecast-status.met {
+  color: var(--color-success);
+  background: #eaf6ef;
+}
+:root .badge.red,
+:root .error-message {
+  color: var(--color-error);
+  background: #fff1f0;
+  border: 1px solid #edc2bd;
+}
+:root .error-message {
+  font-size: var(--text-description);
+  width: min(calc(100% - 40px), 350px);
+}
+:root .warning-text {
+  color: #7a3900 !important;
+  font-size: var(--text-description) !important;
+}
+:root .direct-parent-status {
+  margin-block: 16px;
+}
+:root .switcher,
+:root .invite-share {
+  flex-wrap: wrap;
+  gap: 16px;
+}
+:root .direct-quick-amounts,
+:root .direct-term-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 32px;
+}
+:root .direct-term-buttons button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+:root .stepper {
+  padding: 16px 20px 24px;
+  background: var(--color-accent);
+  border-bottom: 0;
+}
+:root .stepper > div {
+  gap: 16px;
+}
+:root .stepper span {
+  font-size: var(--text-description);
+}
+:root .stepper .done {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+:root .stepper .done i {
+  background: var(--color-primary);
+}
+:root
+  .app-shell
+  :is(.direct-assets-amount, .asset-summary-card > h2, .progress-card h2, .option-monthly strong) {
+  font-size: var(--text-amount);
+  color: var(--color-ink);
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+:root :is(.direct-chart-row, .chart-row) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  margin: 32px 0;
+}
+:root :is(.donut, .direct-donut, .direct-donut.large) {
+  width: 264px;
+  height: 264px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  padding: 16px;
+}
+:root .donut > div {
+  box-shadow: none;
+}
+:root .app-shell .donut :is(strong, b) {
+  font-size: var(--text-amount);
+  color: var(--color-ink);
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+:root .app-shell .donut small {
+  font-size: var(--text-description);
+  color: var(--color-muted);
+}
+:root :is(.direct-chart-side, .legend) {
+  width: 100%;
+  gap: 16px;
+}
+:root .legend > div {
+  flex-wrap: wrap;
+  font-size: var(--text-body);
+  gap: 8px;
+}
+:root .legend strong {
+  font-size: var(--text-body);
+  white-space: normal;
+}
+:root .direct-allocation-legend {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+:root .direct-allocation-legend > div {
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  gap: 8px;
+  font-size: var(--text-body);
+}
+:root .direct-allocation-legend strong {
+  font-size: var(--text-body);
+  white-space: normal;
+  color: var(--color-ink);
+}
+:root .direct-allocation-legend i,
+:root .dot {
+  width: 12px;
+  height: 12px;
+}
+:root :is(.summary-grid, .totals-strip) {
+  flex-wrap: wrap;
+  gap: 16px;
+}
+:root
+  :is(
+    .direct-investment-summary,
+    .portfolio-allocation,
+    .home-utility,
+    .scenario-grid,
+    .readiness-grid
+  ) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+:root .bottom-bar {
+  position: sticky;
+  bottom: 0;
+  left: auto;
+  transform: none;
+  width: min(100%, 390px);
+  margin: 0 auto;
+  padding: 16px 20px var(--bottom-inset);
+  background: white;
+  border-top: 1px solid var(--color-border);
+}
+:root .bottom-bar .button {
+  height: auto;
+  min-height: 52px;
+}
+:root .bottom-bar small {
+  font-size: var(--text-description);
+  line-height: 1.5;
+  padding: 0;
+  margin-block: 8px;
+}
+:root .direct-plan-actions > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+:root .app-bottom-note {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 20px 32px;
+  font-size: var(--text-description);
+}
+:root .sheet {
+  padding: 20px;
+  border-radius: 16px 16px 0 0;
+}
+:root .reset-dialog {
+  width: min(350px, calc(100% - 40px));
+  padding: 20px;
+  margin: auto;
+  border-radius: var(--radius-card);
+}
+:root .splash-screen {
+  background: white;
+}
+:root :is(.brand-mark, .splash-wordmark .brand-mark) {
+  background: var(--color-primary);
+  color: white;
+  box-shadow: none;
+}
+:root .app-shell svg,
+:root .bottom-bar svg {
+  width: 24px;
+  height: 24px;
+}
+:root .radio svg {
+  width: 16px;
+  height: 16px;
+}
+:root .segment-0 {
+  background: var(--color-primary);
+}
+:root .segment-1 {
+  background: var(--color-primary-mid);
+}
+:root .segment-2 {
+  background: var(--color-primary-soft);
+}
+:root .segment-3 {
+  background: #e5e7eb;
+}
+:root .progress-track > div {
+  background: var(--color-primary);
+}
+:root .app-shell summary {
+  min-height: 52px;
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+:root .summary-line.border-top > b {
+  font-size: var(--text-amount);
+  font-weight: 700;
+}
+@media (max-width: 359px) {
+  :root .header {
+    flex-wrap: wrap;
+  }
+  :root .header strong {
+    flex-basis: calc(100% - 100px);
+  }
+  :root .donut,
+  :root .direct-donut,
+  :root .direct-donut.large {
+    width: 232px;
+    height: 232px;
+  }
+  :root .direct-allocation-legend > div {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+  :root .direct-allocation-legend strong,
+  :root .direct-allocation-legend small {
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
+/* Reference treatment: color-block headings, outlined capsules, quiet white panels. */
+:root .header .brand-mark {
+  background: var(--color-ink);
+  border-radius: 50%;
+}
+:root .header .icon-button {
+  border: 1px solid #111111;
+  border-radius: 50%;
+  width: 52px;
+  background: transparent;
+}
+:root .header .demo-pill {
+  background: transparent;
+  border: 1px solid #111111;
+  border-radius: 999px;
+  color: var(--color-ink);
+}
+:root .app-shell :is(.page-intro, .compact-intro, .dashboard-welcome) .eyebrow {
+  display: inline-flex;
+  padding: 8px 12px;
+  border: 1px solid var(--color-primary);
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+:root .app-shell :is(.page-intro, .compact-intro, .dashboard-welcome) p {
+  color: var(--color-muted);
+}
+:root .dashboard-welcome h1 span {
+  color: var(--color-primary);
+}
+:root .app-shell :is(.asset-summary-card, .direct-financial-totals) {
+  border: 1px solid #111111;
+  border-radius: 24px;
+}
+:root .app-shell .asset-summary-card > h2,
+:root .app-shell .direct-assets-amount {
+  margin-block: 24px;
+  letter-spacing: -1px;
+}
+:root .section-heading {
+  border-top: 1px solid #cdd2d6;
+  padding-top: 16px;
+  align-items: baseline;
+}
+:root .app-shell .badge {
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: transparent;
+  padding: 6px 12px;
+}
+:root .app-shell .badge.green {
+  background: #eaf6ef;
+}
+:root .app-shell .badge.red {
+  background: #fff1f0;
+}
+:root .app-shell .icon-tile,
+:root .app-shell .parent-avatar {
+  background: transparent;
+  color: var(--color-ink);
+  border: 1px solid #cdd2d6;
+  border-radius: 50%;
+}
+:root .app-shell .tabs {
+  background: white;
+  border: 1px solid #cdd2d6;
+  border-radius: 999px;
+  padding: 4px;
+  gap: 4px;
+}
+:root .app-shell .tabs button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  padding: 12px 8px;
+}
+:root .app-shell .tabs button.active {
+  color: white;
+  background: var(--color-ink);
+  text-decoration: none;
+}
+:root .app-shell .switcher {
+  background: #f1f3f4;
+  border-radius: 16px;
+}
+:root .app-shell .switcher button {
+  border-radius: 999px;
+  border: 1px solid #cdd2d6;
+  background: white;
+}
+:root .app-shell .switcher button.active {
+  background: var(--color-ink);
+  color: white;
+  border-color: var(--color-ink);
+}
+:root .app-shell :is(.direct-quick-amounts, .direct-term-buttons) button {
+  background: white;
+  border: 1px solid #9da7b0;
+  border-radius: 999px;
+}
+:root .app-shell :is(.direct-quick-amounts, .direct-term-buttons) button.active {
+  background: var(--color-primary);
+  border: 2px solid var(--color-primary);
+  color: white;
+}
+:root .app-shell .direct-editable-product.selected {
+  background: var(--color-soft);
+  border: 2px solid var(--color-primary);
+}
+:root .app-shell .direct-product-check {
+  border: 1px solid #cdd2d6;
+  border-radius: 999px;
+  padding: 8px 12px;
+  background: white;
+}
+:root .bottom-bar {
+  border-radius: 24px 24px 0 0;
+  border-color: #cdd2d6;
+}
+:root .bottom-bar .button {
+  border-radius: 999px;
+}
+:root .direct-allocation-legend > div {
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e0e4e7;
+}
+:root .direct-allocation-legend > div:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+:root .progress-track {
+  height: 8px;
+  background: #e0e4e7;
+  border-radius: 999px;
+}
+:root .direct-forecast-status {
+  border-radius: 999px;
+  padding: 8px 16px;
+}
+:root .app-bottom-note {
+  background: #f6f7f5;
+}
+
+/* ───────── WON 톤 공통 컴포넌트 ───────── */
+:root .donut-chart {
+  position: relative;
+  flex-shrink: 0;
+}
+:root .donut-chart svg {
+  display: block;
+}
+:root .donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 2px;
+}
+:root .donut-center strong {
+  font-size: 20px;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+}
+:root .donut-center small {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+:root .ratio-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--color-gray-bg);
+}
+:root .ratio-bar span {
+  flex-basis: 0;
+}
+:root .app-shell .ai-banner {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 10px 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary-strong);
+  text-align: left;
+}
+:root .app-shell .ai-banner.on-sky {
+  background: var(--color-surface);
+}
+:root .ai-banner-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:root .ai-banner.on-sky .ai-banner-icon {
+  background: var(--color-sky);
+}
+:root .ai-banner-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .ai-banner-text strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .ai-banner-text small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .ai-banner-arrow {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:root .app-shell .answer-card {
+  width: 100%;
+  min-height: 0;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: left;
+  font-weight: 400;
+}
+:root .app-shell .answer-card.is-selected {
+  border-color: var(--color-primary);
+}
+:root .answer-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:root .answer-no {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+:root .answer-title {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 400;
+}
+:root .answer-card.is-selected :is(.answer-no, .answer-title) {
+  color: var(--color-primary-strong);
+  font-weight: 700;
+}
+:root .answer-radio {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid #b9bec4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:root .answer-card.is-selected .answer-radio {
+  border-color: var(--color-primary);
+}
+:root .answer-card.is-selected .answer-radio::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+:root .answer-desc {
+  padding-left: 30px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .answer-picked {
+  min-height: 40px;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary-strong);
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:root .step-dots {
+  display: inline-flex;
+  gap: 6px;
+}
+:root .step-dots span {
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1px solid var(--color-line);
+  font-size: 12px;
+  color: var(--color-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+:root .step-dots span.done {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .step-dots span.current {
+  background: var(--color-surface);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+:root .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  font-size: 12px;
+  line-height: 1.2;
+}
+:root .pill-white {
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+}
+:root .pill-blue {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .pill-sky {
+  background: var(--color-sky);
+  color: var(--color-primary-strong);
+}
+:root .pill-outline {
+  border: 1px solid currentColor;
+}
+:root .big-number {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+:root .big-number > span {
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+:root .big-number > small {
+  font-size: 14px;
+  color: inherit;
+}
+:root .big-number-hero > span {
+  font-size: var(--text-hero);
+}
+:root .big-number-display > span {
+  font-size: var(--text-display);
+}
+:root .big-number-number > span {
+  font-size: var(--text-number);
+}
+
+/* 계획 준비 안내의 핵심 단어 강조 */
+:root .app-shell .plan-wait-title span {
+  color: var(--color-primary);
+}
+
+/* ───────── 홈: 위 블루 + 아래 흰 시트 (Figma "01 홈 (고도화)") ───────── */
+:root .app-shell:has(.main.screen-home) {
+  background: var(--color-primary);
+}
+:root .app-shell:has(.main.screen-home) .header {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .main.screen-home {
+  background: var(--color-primary);
+}
+:root .home-hero {
+  margin-inline: calc(-1 * var(--page-gutter));
+  /* 아래 60px = 시트가 겹치는 32px + 디자인 간격 28px */
+  padding: 8px var(--page-gutter) 60px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+:root .home-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+:root .home-child-tabs,
+:root .home-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+:root .app-shell .home-child-tabs button {
+  position: relative;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--color-on-primary) 50%, transparent);
+  background: transparent;
+  color: var(--color-on-primary);
+  font-size: 14px;
+}
+/* 보이는 높이는 36px, 누르는 영역은 44px */
+:root .app-shell .home-child-tabs button::before {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+:root .app-shell .home-child-tabs button.active {
+  border-color: var(--color-surface);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+:root .home-members {
+  display: flex;
+}
+:root .home-members .home-avatar {
+  border-color: var(--color-surface);
+  color: var(--color-primary);
+}
+:root .home-members .home-avatar.is-second {
+  margin-left: -12px;
+  border-color: var(--color-primary);
+  background: var(--color-sky);
+  color: var(--color-primary-strong);
+}
+:root .home-avatar {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  border: 2px solid var(--color-primary);
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+  font-size: 12px;
+  font-weight: 700;
+}
+:root .home-members {
+  gap: 0;
+}
+:root .app-shell .home-bell {
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  border: 1px solid color-mix(in srgb, var(--color-on-primary) 50%, transparent);
+  background: transparent;
+  color: var(--color-on-primary);
+}
+:root .home-goal {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+:root .home-hero .pill-outline {
+  border-color: color-mix(in srgb, var(--color-on-primary) 50%, transparent);
+  color: var(--color-on-primary);
+}
+:root .home-goal h1,
+:root .home-welcome h1 {
+  margin: 0;
+  font-size: var(--text-display);
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--color-on-primary);
+}
+:root .home-goal h1 {
+  font-weight: 700;
+}
+:root .home-goal-date {
+  color: color-mix(in srgb, var(--color-on-primary) 85%, transparent);
+}
+:root .home-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+}
+:root .home-welcome h1 {
+  font-size: var(--text-question);
+  line-height: 1.25;
+}
+:root .app-shell .home-welcome :is(.eyebrow, p) {
+  margin: 0;
+  color: var(--color-on-primary);
+}
+:root .timeline-bars {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .timeline-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--color-on-primary) 85%, transparent);
+}
+:root .timeline-track {
+  height: 44px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+:root .timeline-track span {
+  flex: 1;
+  height: 16px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--color-on-primary) 50%, transparent);
+}
+:root .timeline-track span:nth-child(4n + 1) {
+  height: 28px;
+}
+:root .timeline-track span.done {
+  height: 100%;
+  background: var(--color-on-primary);
+}
+:root .home-progress {
+  margin-top: 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-small);
+}
+:root .home-progress p {
+  margin: 0;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--color-on-primary) 85%, transparent);
+}
+:root .home-progress .big-number {
+  color: var(--color-on-primary);
+}
+:root .home-progress .big-number > :is(span, small),
+:root .home-card .big-number > :is(span, small) {
+  font-weight: 700;
+}
+:root .forecast-notice {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-box);
+  background: color-mix(in srgb, var(--color-on-primary) 14%, transparent);
+  color: var(--color-on-primary);
+}
+:root .forecast-notice-icon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+:root .forecast-notice-text {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 1.5;
+}
+:root .forecast-notice-text strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .forecast-notice-text small {
+  font-size: 13px;
+  color: color-mix(in srgb, var(--color-on-primary) 85%, transparent);
+}
+
+/* 흰 시트 */
+:root .home-sheet {
+  position: relative;
+  margin: -32px calc(-1 * var(--page-gutter)) 0;
+  padding: 24px 16px 8px;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+:root .home-sheet .card {
+  margin: 0;
+}
+:root .home-todos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+:root .home-todos h2 {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .home-todos h2 b {
+  margin-left: 2px;
+  font-size: 13px;
+  color: var(--color-primary);
+}
+:root .app-shell .home-todo {
+  width: 100%;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px 10px 20px;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  text-align: left;
+}
+:root .home-todo > span {
+  display: flex;
+  flex-direction: column;
+}
+:root .home-todo strong {
+  font-size: 15px;
+}
+:root .home-todo small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .home-todo svg {
+  flex: none;
+  color: var(--color-primary);
+}
+:root .home-todo-more summary {
+  min-height: 44px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-muted);
+  cursor: pointer;
+  list-style: none;
+}
+:root .home-todo-more summary::-webkit-details-marker {
+  display: none;
+}
+:root .home-todo-more summary svg {
+  transform: rotate(90deg);
+  transition: transform 0.2s;
+}
+:root .home-todo-more[open] summary svg {
+  transform: rotate(-90deg);
+}
+:root .home-todo-more > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+:root .app-shell .home-card {
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+:root .home-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .home-card-head .muted {
+  font-size: 12px;
+}
+:root .home-card .pill {
+  padding: 4px 10px;
+}
+:root .home-card-label {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .home-card .big-number {
+  color: var(--color-ink);
+}
+:root .home-family-number .big-number > span {
+  font-size: var(--text-amount);
+}
+:root .home-card .ratio-bar {
+  margin-top: 6px;
+}
+:root .home-negative .big-number {
+  color: var(--color-error);
+}
+:root .home-legend {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+:root .legend-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .legend-item span {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+:root .legend-item strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .home-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+:root .home-rows .key-value-row span {
+  color: var(--color-muted);
+}
+:root .key-value-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-small);
+  font-size: 13px;
+  color: var(--color-ink);
+}
+:root .key-value-row span {
+  font-weight: 400;
+}
+:root .home-card .button.text {
+  min-height: 44px;
+  padding: 0;
+}
+:root .home-news {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+:root .home-news li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+:root .home-news li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.45;
+}
+:root .home-news strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .home-news small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+:root .home-news-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+/* 가족·계획 관리 (위쪽 카드 양식과 같은 톤) */
+:root .home-manage {
+  margin: 0 calc(-1 * var(--page-gutter));
+  padding: 8px 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+:root .home-manage .card {
+  margin: 0;
+}
+:root .home-manage-heading {
+  margin-top: 16px;
+  padding-top: 24px;
+  border-top: 8px solid var(--color-gray-bg);
+  margin-inline: -16px;
+  padding-inline: 16px;
+}
+:root .home-manage-heading h2 {
+  margin: 0;
+  font-size: var(--text-section);
+  color: var(--color-ink);
+}
+:root .home-manage-subheading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+:root .home-manage-subheading h3 {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--color-ink);
+}
+:root .home-card-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .home-card-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .key-value-row.is-accent strong {
+  color: var(--color-primary);
+}
+:root .home-card-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-small);
+}
+:root .home-card-actions .button.text {
+  padding-inline: 12px;
+}
+:root .home-empty {
+  align-items: center;
+  text-align: center;
+}
+:root .home-empty strong {
+  font-size: var(--text-body);
+  color: var(--color-ink);
+}
+:root .app-shell .home-tabs .tabs {
+  margin: 8px 0 0;
+  padding: 4px;
+  gap: 4px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+}
+:root .app-shell .home-tabs .tabs button {
+  min-height: 44px;
+  padding: 8px;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+:root .app-shell .home-tabs .tabs button.active {
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+:root .app-shell .home-history {
+  gap: 0;
+}
+:root .home-history summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+  cursor: pointer;
+  list-style: none;
+}
+:root .home-history summary::-webkit-details-marker {
+  display: none;
+}
+:root .home-history summary b {
+  color: var(--color-primary);
+}
+:root .home-history summary svg {
+  margin-left: auto;
+  transform: rotate(90deg);
+  transition: transform 0.2s;
+}
+:root .home-history[open] summary svg {
+  transform: rotate(-90deg);
+}
+:root .home-history[open] .home-news {
+  margin-top: 12px;
+}
+:root .home-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-small);
+}
+:root .app-shell .home-shortcuts button {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 14px;
+}
+:root .home-shortcuts svg {
+  flex: none;
+  color: var(--color-primary);
+}
+:root .app-shell .home-mock-note {
+  margin: 4px 0 0;
+  padding: 0 8px 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+/* ───────── 설문 시작·설문·결과 (Figma 02-0 / 02 / 03) ───────── */
+:root :is(.survey-head, .flow-head) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0 24px;
+}
+:root :is(.survey-head, .flow-head) .pill-outline {
+  color: var(--color-primary-strong);
+}
+:root .survey-head .pill-outline {
+  border-color: var(--color-line);
+  color: var(--color-ink);
+}
+:root .app-shell .survey-title {
+  margin: 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+  white-space: normal;
+}
+:root .survey-title .is-accent,
+:root .survey-type-title .is-accent {
+  color: var(--color-primary);
+}
+:root :is(.survey-eyebrow, .flow-eyebrow) {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+:root .app-shell :is(.survey-lead, .flow-lead) {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .app-shell .survey-lead.is-strong {
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--color-muted);
+}
+:root .app-shell :is(.survey-card, .flow-card) {
+  margin: 0 0 16px;
+  padding: 20px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .survey-steps {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .survey-step {
+  padding: 18px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+:root .survey-step-no {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .survey-step.is-second .survey-step-no {
+  background: var(--color-sky);
+  color: var(--color-primary-strong);
+}
+:root .survey-step strong {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .survey-step strong small {
+  margin-left: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .app-shell .survey-step p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+:root .app-shell :is(.survey-note, .flow-note) {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--color-muted);
+}
+:root .app-shell .survey-note.is-left {
+  text-align: left;
+  font-size: 12px;
+}
+:root .app-shell .screen-survey-intro .survey-note.is-left {
+  margin-top: 28px;
+  padding: 0 8px;
+}
+
+/* 설문 */
+:root .survey-progress-dots {
+  padding-top: 16px;
+  text-align: center;
+}
+/* 11문항이 한 줄에 들어가도록 원을 줄여요 */
+:root .survey-progress-dots .step-dots {
+  gap: 4px;
+}
+:root .survey-progress-dots .step-dots span {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+:root .survey-head.is-center {
+  align-items: center;
+  text-align: center;
+  padding-top: 16px;
+}
+/* 긴 질문이 단어 중간에서 끊기지 않게 해요 */
+:root .survey-head.is-center .survey-title {
+  word-break: keep-all;
+  overflow-wrap: normal;
+  text-wrap: balance;
+}
+:root .survey-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 16px;
+}
+:root .survey-answers .answer-picked {
+  display: none;
+}
+
+/* 결과 */
+:root .app-shell .survey-type-title {
+  margin: 0;
+  font-size: var(--text-hero);
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  color: var(--color-ink);
+}
+:root .level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 28px;
+}
+:root .level-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+:root .level-col span {
+  min-height: 18px;
+  font-size: 11px;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+:root .level-col.is-current span {
+  font-weight: 700;
+  color: var(--color-primary-strong);
+}
+:root .level-col span + i {
+  margin-top: 2px;
+}
+:root .level-col i {
+  width: 100%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--color-primary-soft);
+  background: transparent;
+}
+:root .level-col.is-below i.on {
+  border-color: var(--color-level-below);
+  background: var(--color-level-below);
+}
+:root .level-col.is-current i.on {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+:root .survey-ratios {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 8px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+/* 자산 이름이 길고 4~5개일 수 있어, 숫자 아래에 이름을 둬요 */
+:root .survey-ratios .big-number {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--color-ink);
+}
+:root .survey-ratios .big-number > :is(span, small) {
+  white-space: nowrap;
+}
+:root .survey-ratios .big-number > small {
+  font-size: 12px;
+  font-weight: 400;
+}
+:root .survey-policy {
+  font-size: var(--text-section);
+  color: var(--color-ink);
+}
+:root .app-shell :is(.survey-card-text, .flow-card-text) {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root :is(.survey-card, .flow-card) .notice {
+  margin: 8px 0 0;
+}
+:root .survey-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: var(--radius-box);
+  background: var(--color-surface);
+}
+:root .survey-info-icon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .survey-info p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-ink);
+}
+:root .survey-ai {
+  align-items: center;
+  padding: 12px 16px;
+}
+:root .survey-ai .survey-info-icon {
+  width: 28px;
+  height: 28px;
+}
+:root .app-shell .survey-ai p {
+  line-height: 1.55;
+}
+:root .survey-ai strong {
+  color: var(--color-primary-strong);
+}
+:root .survey-retry .button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--color-surface);
+}
+
+/* ───────── 공통 흐름 화면 (추천·승인·완료·잉여자금) ───────── */
+:root .app-shell .accent-title {
+  margin: 0;
+  font-weight: 300;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  color: var(--color-ink);
+}
+:root .app-shell .accent-title.accent-title-question {
+  font-size: var(--text-question);
+}
+:root .app-shell .accent-title.accent-title-display {
+  font-size: var(--text-display);
+  line-height: 1.1;
+}
+:root .app-shell .accent-title.accent-title-hero {
+  font-size: var(--text-hero);
+  line-height: 1.05;
+}
+:root .accent-title .is-accent {
+  color: var(--color-primary);
+}
+:root .flow-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+:root .flow-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-body);
+  color: var(--color-ink);
+}
+:root .flow-card-title svg {
+  color: var(--color-primary);
+}
+:root .app-shell .flow-note.is-left {
+  text-align: left;
+  font-size: 12px;
+}
+:root .product-rows {
+  display: flex;
+  flex-direction: column;
+}
+:root .product-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--color-border);
+}
+:root .product-row > i {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  margin-top: 5px;
+  border-radius: 3px;
+}
+:root .product-row-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+:root .product-row-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+:root .product-row strong {
+  font-size: 15px;
+  color: var(--color-ink);
+}
+:root .product-row small {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+/* 04 추천 */
+:root .recommend-donut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0 20px;
+}
+:root .app-shell .recommend-donut-value {
+  font-size: 28px;
+  font-weight: 300;
+}
+:root .app-shell .recommend-summary {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+:root .recommend-summary strong {
+  font-size: var(--text-body);
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+:root .recommend-summary small {
+  font-size: 12px;
+  color: var(--color-primary);
+}
+:root .app-shell .recommend-reasons .recommend-steps {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-ink);
+}
+:root .app-shell .donut-chart svg {
+  width: 100%;
+  height: 100%;
+}
+:root .app-shell .recommend-steps {
+  list-style: decimal;
+}
+
+/* 05 계획 한눈에 보기 (approval · dashboard) */
+:root .flow-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  font-size: 13px;
+  color: var(--color-ink);
+}
+:root .flow-subheading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 24px 0 12px;
+}
+:root .flow-subheading h2 {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--color-ink);
+}
+:root .key-value-row.is-total {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+  font-size: 15px;
+}
+:root .key-value-row.is-total strong {
+  color: var(--color-primary);
+}
+:root .plan-summary .big-number {
+  color: var(--color-ink);
+}
+:root .plan-line {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 12px;
+}
+:root .plan-line .product-row {
+  padding-bottom: 6px;
+}
+:root .plan-line:first-child .product-row {
+  border-top: 0;
+  padding-top: 0;
+}
+:root .plan-line-details summary,
+:root .flow-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+:root .app-shell :is(.plan-line-details, .flow-details) p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .approval-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+:root .approval-rows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:root .approval-rows li > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+:root .approval-rows strong {
+  font-size: 15px;
+  color: var(--color-ink);
+}
+:root .approval-rows small {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+:root .home-avatar.is-sky {
+  border-color: var(--color-sky);
+  background: var(--color-sky);
+}
+:root .flow-secondary .button {
+  width: 100%;
+  background: var(--color-surface);
+}
+:root .flow-secondary {
+  margin-bottom: 16px;
+}
+:root .app-shell :is(.screen-approval, .screen-dashboard) :is(.direct-allocation, .direct-forecast) {
+  margin: 0 0 16px;
+  padding: 20px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: none;
+}
+
+/* 06 계획 확정 완료: 위 블루 + 아래 흰 시트 */
+:root .app-shell:has(.main.screen-complete) .header {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .main.screen-complete {
+  background: var(--color-surface);
+}
+:root .app-shell .complete-split {
+  display: block;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+:root .complete-hero {
+  margin-inline: calc(-1 * var(--page-gutter));
+  padding: 8px var(--page-gutter) 56px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+:root .complete-hero .complete-pill {
+  background: var(--color-primary-strong);
+}
+:root .complete-check {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+:root .app-shell .complete-hero h1 {
+  margin: 0;
+  font-size: var(--text-display);
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  color: var(--color-on-primary);
+}
+:root .app-shell .complete-hero p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-on-primary);
+}
+:root .complete-timeline {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+:root .complete-timeline > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+}
+:root .complete-timeline i {
+  height: 6px;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--color-on-primary) 35%, transparent);
+  position: relative;
+  overflow: hidden;
+}
+:root .complete-timeline i::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  border-radius: var(--radius-button);
+  background: var(--color-on-primary);
+}
+:root .complete-sheet {
+  position: relative;
+  margin: -32px calc(-1 * var(--page-gutter)) 0;
+  padding: 28px var(--page-gutter) 16px;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+:root .complete-sheet .key-value-row {
+  font-size: 15px;
+}
+:root .app-shell .complete-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .app-shell:has(.main.screen-complete) .header :is(strong, .icon-button, .demo-pill) {
+  color: var(--color-on-primary);
+  border-color: color-mix(in srgb, var(--color-on-primary) 50%, transparent);
+}
+
+/* 07 잉여자금 제안 */
+:root .surplus-card .big-number {
+  color: var(--color-ink);
+}
+:root .surplus-donut {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 12px;
+}
+:root .surplus-trend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-small);
+}
+:root .surplus-trend > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 4px;
+  border-radius: var(--radius-box);
+  background: var(--color-gray-bg);
+}
+:root .surplus-trend > div.is-current {
+  background: var(--color-sky);
+}
+:root .surplus-trend small {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+:root .surplus-trend strong {
+  font-size: 15px;
+  color: var(--color-ink);
+}
+:root .surplus-trend > div.is-current strong {
+  color: var(--color-primary);
+}
+:root .option-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+:root .app-shell .option-card {
+  width: 100%;
+  min-height: 88px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 16px 18px 20px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: left;
+}
+:root .app-shell .option-card:disabled {
+  opacity: 0.5;
+}
+:root .option-card-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+:root .option-card-text strong {
+  font-size: var(--text-body);
+  color: var(--color-primary-strong);
+}
+:root .option-card-text small {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+:root .option-card-arrow {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+
+/* 홈 상단 조정: 블루 헤더 위 로고·DEMO 버튼 */
+:root .app-shell:has(.main:is(.screen-home, .screen-complete)) .header .brand-mark {
+  background: color-mix(in srgb, var(--color-on-primary) 20%, transparent);
+  color: var(--color-on-primary);
+}
+:root .app-shell:has(.main:is(.screen-home, .screen-complete)) .header .demo-pill {
+  border-color: var(--color-on-primary);
+  color: var(--color-on-primary);
+}
+:root .app-shell:has(.main.screen-home) .header strong {
+  color: var(--color-on-primary);
+}
+
+/* ───────── 설문 세 화면: 하늘색 헤더·알약 제목·하단 바 ───────── */
+:root .app-shell:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result)) .header {
+  background: var(--color-sky);
+}
+:root .app-shell:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result)) .header .icon-button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border-color: var(--color-line);
+}
+:root .app-shell:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result)) .header strong {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-button);
+  font-size: 15px;
+  font-weight: 300;
+}
+:root .app-shell:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result)) .header .demo-pill {
+  border-color: var(--color-line);
+}
+:root .app-shell:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result)) .stepper {
+  display: none;
+}
+:root body:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result)) .bottom-bar {
+  border-top: 0;
+  background: var(--color-sky);
+}
+:root body:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result)) .bottom-bar .button {
+  min-height: 56px;
+}
+/* 설문 문항: 왼쪽 안내 + 오른쪽 "다음" */
+:root body:has(.main.screen-survey) .bottom-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:root body:has(.main.screen-survey) .bottom-bar > small {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+:root body:has(.main.screen-survey) .bottom-bar .button {
+  width: auto;
+  flex: none;
+  padding: 0 28px;
+}
+
+/* ───────── 설문 세 화면: 크기·색 보정 ───────── */
+:root .app-shell .survey-head.is-center .survey-lead {
+  font-size: 13px;
+}
+:root .survey-answers .answer-no,
+:root .survey-answers .answer-card.is-selected .answer-no {
+  color: inherit;
+  opacity: 0.8;
+}
+:root .app-shell .survey-answers .answer-card.is-selected {
+  color: var(--color-primary-strong);
+}
+
+/* ───────── 글자 굵기: design/ 원본 파일 값 그대로 (300 · 400 · 700) ─────────
+   300: 24px 이상 큰 제목·숫자 / 400: 본문·설명·라벨·값·알약 / 700: 버튼·제목·선택·핵심 값 */
+
+/* 홈 — design/01-home.html */
+:root .app-shell .screen-home
+  :is(
+    .home-child-tabs button,
+    .home-avatar,
+    .pill,
+    .timeline-labels,
+    .home-progress p,
+    .big-number > small,
+    .forecast-notice-text strong,
+    .forecast-notice-text small,
+    .home-todos h2 b,
+    .home-todo-more summary,
+    .home-card-head,
+    .legend-item span,
+    .legend-item strong,
+    .home-rows .key-value-row strong,
+    .home-news strong,
+    .home-news small
+  ) {
+  font-weight: 400;
+}
+:root .app-shell .screen-home :is(.home-goal h1, .big-number > span) {
+  font-weight: 300;
+}
+:root .app-shell .screen-home
+  :is(
+    .home-child-tabs button.active,
+    .home-todos h2,
+    .forecast-notice-text b,
+    .home-rows .key-value-row.is-accent strong
+  ) {
+  font-weight: 700;
+}
+
+/* 설문 세 화면 — design/02·03·04 */
+:root .app-shell:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result)) .header strong {
+  font-weight: 400;
+}
+:root .app-shell :is(.screen-survey-intro, .screen-survey, .screen-survey-result)
+  :is(
+    .pill,
+    .survey-lead,
+    .survey-eyebrow,
+    .survey-note,
+    .survey-step-no,
+    .survey-step strong small,
+    .survey-step p,
+    .step-dots span,
+    .answer-no,
+    .answer-title,
+    .answer-desc,
+    .level-col span,
+    .big-number > small,
+    .survey-info p,
+    .survey-card-text
+  ) {
+  font-weight: 400;
+}
+:root .app-shell :is(.screen-survey-intro, .screen-survey, .screen-survey-result)
+  :is(.survey-title, .survey-type-title, .big-number > span) {
+  font-weight: 300;
+}
+:root .app-shell :is(.screen-survey-intro, .screen-survey, .screen-survey-result)
+  :is(
+    .survey-step > div > strong,
+    .answer-card.is-selected .answer-title,
+    .level-col.is-current span,
+    .survey-info p strong,
+    .survey-policy
+  ) {
+  font-weight: 700;
+}
+:root body:has(.main.screen-survey) .bottom-bar > small {
+  font-weight: 400;
+}
+
+/* ───────── 가입 화면 공통 부품 (signup-*, consent-*) ─────────
+   design/10-connect.html · 12-child.html 기준. 배경은 흰색, 굵기는 300 · 400 · 700만 써요. */
+
+/* 상단 헤더: 44px · 제목 · 44px */
+:root .signup-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  background: var(--color-surface);
+}
+:root .app-shell .signup-back {
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--color-ink);
+}
+:root .app-shell .signup-back svg {
+  width: 20px;
+  height: 20px;
+}
+:root .app-shell .signup-header-title {
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root .signup-header-spacer {
+  width: 44px;
+  height: 44px;
+}
+
+/* 4단계 진행 막대 + STEP 라벨 */
+:root .signup-progress {
+  padding: 0 4px;
+}
+:root .signup-progress-bars {
+  display: flex;
+  gap: 4px;
+}
+:root .signup-progress-bars span {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-button);
+  background: var(--color-border);
+}
+:root .signup-progress-bars span.done {
+  background: var(--color-primary);
+}
+:root .app-shell .signup-progress-label {
+  margin: 10px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+/* 입력칸: 라벨 + 56px 입력 */
+:root .signup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .app-shell .signup-field-label {
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .signup-field-input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 18px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-input);
+  background: var(--color-gray-bg);
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--color-ink);
+  outline: none;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+:root .app-shell .signup-field-input::placeholder {
+  color: var(--color-placeholder);
+}
+:root .app-shell .signup-field-input:focus {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+}
+:root .app-shell .signup-field-hint {
+  padding-left: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+/* 동의 체크 행 */
+:root .consent-group {
+  padding: 8px 22px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+:root .app-shell .consent-row {
+  width: 100%;
+  min-height: 56px;
+  padding: 18px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-gray-bg);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font-weight: 400;
+  text-align: left;
+}
+:root .app-shell .consent-row:last-child {
+  border-bottom: 0;
+}
+:root .app-shell .consent-row.is-all {
+  padding: 0;
+  align-items: center;
+}
+:root .app-shell .consent-row:disabled {
+  opacity: 0.5;
+}
+:root .consent-check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--color-line);
+  border-radius: var(--radius-button);
+  color: var(--color-on-primary);
+}
+:root .consent-row.is-checked .consent-check {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+:root .app-shell .consent-check svg {
+  width: 14px;
+  height: 14px;
+}
+:root .consent-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .app-shell .consent-title {
+  font-size: 15px;
+  font-weight: 400;
+}
+:root .app-shell .consent-row.is-all .consent-title {
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .app-shell .consent-desc {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+/* 하단 고정 영역: 안내 문구 + 큰 버튼 */
+:root .signup-footer {
+  position: sticky;
+  bottom: 0;
+  padding: 16px 0 calc(24px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--color-surface);
+}
+:root .signup-footer .signup-footer-note {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .signup-footer .button.primary,
+:root .bottom-bar .signup-footer .button {
+  width: 100%;
+  min-height: 56px;
+  border-radius: var(--radius-button);
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+
+/* ───────── 가입 화면 배치 (App.tsx의 signupScreens) ───────── */
+:root .app-shell:has(.signup-top) {
+  background: var(--color-surface);
+}
+:root .app-shell:has(.signup-top) .main {
+  background: var(--color-surface);
+  padding-top: 0;
+}
+:root .signup-top {
+  padding: 12px var(--page-gutter) 0;
+  background: var(--color-surface);
+}
+:root .signup-top .signup-progress {
+  margin-top: 12px;
+}
+:root .bottom-bar.signup-bottom-bar {
+  padding: 0 var(--page-gutter);
+  border: 0;
+  border-radius: 0;
+  background: var(--color-surface);
+}
+:root .bottom-bar.signup-bottom-bar .signup-footer {
+  position: static;
+  padding-top: 12px;
+}
+
+/* ───────── 10 마이데이터 연결 (connect) ───────── */
+:root .app-shell .connect-title {
+  margin: 24px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .app-shell .connect-title span {
+  color: var(--color-primary);
+}
+:root .connect-card {
+  margin-top: 36px;
+  padding: 22px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+:root .connect-card-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .connect-card-icon svg {
+  width: 20px;
+  height: 20px;
+}
+:root .connect-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .app-shell .connect-card-text strong {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .connect-card-text small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .connect-status {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .connect-status.is-on {
+  background: var(--color-sky);
+  color: var(--color-primary-strong);
+}
+:root .screen-connect .consent-group {
+  margin-top: 20px;
+}
+:root .connect-scope {
+  margin-top: 20px;
+  padding: 20px 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+}
+:root .app-shell .connect-scope strong {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .app-shell .connect-scope strong.is-muted {
+  color: var(--color-muted);
+}
+:root .app-shell .connect-scope p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-ink);
+}
+:root .connect-action {
+  margin-top: 16px;
+}
+:root .app-shell .connect-action .button {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .app-shell .connect-action .button:disabled {
+  color: var(--color-muted);
+}
+:root .screen-connect :is(.own-summary, .notice, .demo-options) {
+  margin-top: 16px;
+}
+
+/* ───────── 11 가구 재무 분석 확정 (household-analysis) ───────── */
+:root .app-shell .analysis-title {
+  margin: 24px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .screen-household-analysis > .big-number-hero {
+  margin: 10px 4px 0;
+  color: var(--color-primary);
+}
+:root .screen-household-analysis > .big-number-hero > span {
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+:root .screen-household-analysis > .big-number-hero > small {
+  font-size: 18px;
+  font-weight: 400;
+}
+:root .analysis-card {
+  margin-top: 20px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+:root .screen-household-analysis .analysis-card:first-of-type {
+  margin-top: 36px;
+}
+:root .analysis-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+:root .app-shell .analysis-card-label {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .analysis-pill {
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .analysis-bar {
+  margin-top: 20px;
+}
+:root .analysis-bar .ratio-bar {
+  height: 12px;
+  border-radius: var(--radius-button);
+}
+:root .analysis-rows {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+}
+:root .analysis-rows > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-gray-bg);
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .analysis-rows > div:last-child {
+  border-bottom: 0;
+}
+:root .analysis-rows > div > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:root .app-shell .analysis-rows .is-total strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .analysis-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--color-primary);
+}
+:root .analysis-dot.is-soft {
+  background: var(--color-primary-soft);
+}
+:root .analysis-card .big-number {
+  margin-top: 10px;
+  gap: 4px;
+  color: var(--color-ink);
+}
+:root .analysis-card .big-number > span {
+  font-size: var(--text-number);
+  font-weight: 300;
+  letter-spacing: -0.015em;
+}
+:root .analysis-card .big-number > small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .analysis-owners {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+:root .analysis-owners > div {
+  padding: 12px 14px;
+  border-radius: var(--radius-input);
+  background: var(--color-gray-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+:root .app-shell .analysis-owners span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .analysis-owners strong {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .app-shell .analysis-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .analysis-card .scope-details {
+  margin-top: 8px;
+}
+:root .screen-household-analysis :is(.analysis-compare, .notice) {
+  margin-top: 20px;
+}
+:root .app-shell .screen-household-analysis > .big-number-hero > small {
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--color-primary);
+}
+:root .app-shell .analysis-card .scope-details {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+:root .app-shell .analysis-card .scope-details summary {
+  min-height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+  background: transparent;
+}
+:root .app-shell .analysis-card .scope-details p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+/* ───────── 12 자녀 등록 (child, child-count) ───────── */
+:root .app-shell .child-title {
+  margin: 24px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .app-shell .child-title span {
+  color: var(--color-primary);
+}
+:root .child-tabs {
+  margin-top: 36px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root .app-shell .child-tabs button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 400;
+}
+:root .app-shell .child-tabs button.active {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+:root .child-fields {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+:root .child-title + .child-fields {
+  margin-top: 36px;
+}
+:root .child-privacy {
+  margin-top: 20px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .child-privacy svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+:root .app-shell .child-privacy p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-primary-strong);
+}
+:root .screen-child .sample-fill {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* ───────── 14 자녀별 목표 설정 (goal) ───────── */
+:root .app-shell .goal-title {
+  margin: 24px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .app-shell .goal-title span {
+  color: var(--color-primary);
+}
+:root .app-shell .goal-lead {
+  margin: 12px 4px 0;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .goal-section {
+  margin-top: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+:root .app-shell .goal-question {
+  margin: 0;
+  padding: 0 4px;
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .goal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root .app-shell .goal-chips button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 400;
+}
+:root .app-shell .goal-chips.is-small button {
+  padding: 0 14px;
+  font-size: 14px;
+}
+:root .app-shell .goal-chips button.active {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+:root .app-shell .goal-hint {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+/* 기존 Field(라벨 + 입력 + 단위)를 가입 입력칸 모양으로 */
+:root .app-shell :is(.screen-goal, .screen-assets) .field {
+  margin: 0;
+  gap: 8px;
+}
+:root .app-shell :is(.screen-goal, .screen-assets) .field > span {
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell :is(.screen-goal, .screen-assets) .input-wrap {
+  min-height: 56px;
+  padding: 0 18px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-input);
+  background: var(--color-gray-bg);
+  box-shadow: none;
+}
+:root .app-shell :is(.screen-goal, .screen-assets) .input-wrap:focus-within {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+}
+:root .app-shell :is(.screen-goal, .screen-assets) .input-wrap input {
+  min-width: 0;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--color-ink);
+  background: transparent;
+}
+:root .app-shell :is(.screen-goal, .screen-assets) .input-wrap .suffix {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+:root .app-shell :is(.screen-goal, .screen-assets) .field small {
+  padding-left: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .goal-budget {
+  padding: 8px 20px;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+}
+:root .goal-budget > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .goal-budget > div.is-total {
+  border-top: 1px solid color-mix(in srgb, var(--color-primary) 15%, transparent);
+}
+:root .app-shell .goal-budget .is-total strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .app-shell .goal-budget .is-total strong.is-negative {
+  color: var(--color-error);
+}
+:root .app-shell .goal-budget-note {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .screen-goal > .notice {
+  margin-top: 20px;
+}
+
+/* ───────── 13 내 계획 한눈에 보기 (dashboard) ───────── */
+:root .dash-pills {
+  margin-top: 20px;
+  padding: 0 4px;
+  display: flex;
+  gap: 6px;
+}
+:root .dash-pill {
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .dash-pill.is-strong {
+  background: var(--color-sky);
+  color: var(--color-primary-strong);
+}
+:root .app-shell .dash-title {
+  margin: 16px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .app-shell .dash-title span {
+  color: var(--color-primary);
+}
+:root .dash-card {
+  margin-top: 20px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+:root .dash-title + .dash-card {
+  margin-top: 32px;
+}
+:root .app-shell .dash-label {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .dash-card .big-number {
+  margin-top: 10px;
+  gap: 4px;
+  color: var(--color-ink);
+}
+:root .dash-card .big-number > span {
+  font-size: var(--text-display);
+  font-weight: 300;
+}
+:root .dash-card .big-number > small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .dash-progress {
+  margin-top: 18px;
+  height: 8px;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  overflow: hidden;
+}
+:root .dash-progress span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-button);
+  background: var(--color-primary);
+}
+:root .dash-progress-labels {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .dash-forecast {
+  margin-top: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--radius-input);
+  background: var(--color-sky);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .dash-forecast-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .app-shell .dash-forecast-icon svg {
+  width: 14px;
+  height: 14px;
+}
+:root .dash-split {
+  margin-top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+:root .dash-split .donut-chart {
+  position: relative;
+  flex: none;
+}
+:root .dash-split .donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+:root .app-shell .dash-split .donut-center strong {
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--color-ink);
+}
+:root .app-shell .dash-split .donut-center small {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .dash-legend {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .dash-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .dash-legend li i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+:root .dash-legend li span:first-of-type {
+  flex: 1;
+}
+:root .dash-rows {
+  padding: 8px 24px;
+}
+:root .dash-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-gray-bg);
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .dash-rows > div:last-child {
+  border-bottom: 0;
+}
+:root .dash-rows > div > span:first-child {
+  color: var(--color-muted);
+}
+:root .dash-ai {
+  margin-top: 20px;
+}
+:root .app-shell .dash-details {
+  margin-top: 16px;
+  padding: 0 4px;
+}
+:root .app-shell .dash-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+:root .app-shell .dash-details p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .app-shell .dash-edit {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ───────── 가입 화면 공통 본문 (start · invite · child-count · family · assets) ───────── */
+:root .app-shell .signup-title {
+  margin: 24px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .app-shell .signup-title span {
+  color: var(--color-primary);
+}
+:root .app-shell .signup-lead {
+  margin: 12px 4px 0;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .signup-fields {
+  margin-top: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+:root .signup-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .signup-info {
+  margin-top: 20px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .signup-info svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+:root .app-shell .signup-info p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-primary-strong);
+}
+:root .signup-answers {
+  margin-top: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .app-shell .signup-answers .answer-card {
+  border-color: var(--color-border);
+  border-width: 1px;
+}
+:root .app-shell .signup-answers .answer-card.is-selected {
+  border: 2px solid var(--color-primary);
+}
+:root .signup-answers .answer-picked {
+  display: none;
+}
+:root .signup-answers .answer-no {
+  color: inherit;
+  font-weight: 400;
+  opacity: 0.8;
+}
+:root .screen-child-count > .notice {
+  margin-top: 16px;
+}
+
+/* ───────── 18 배우자 초대 (invite) ───────── */
+:root .invite-code-card {
+  margin-top: 36px;
+  padding: 24px;
+  border-radius: var(--radius-card);
+  background: var(--color-sky);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .app-shell .invite-code-label {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .app-shell .invite-code-value {
+  margin: 0;
+  font-size: var(--text-amount);
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  color: var(--color-ink);
+}
+:root .invite-code-actions {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+:root .app-shell .invite-code-actions button {
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .invite-link {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+:root .app-shell .invite-link span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .invite-link input {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-input);
+  background: var(--color-surface);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .invite-code-note {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .invite-status {
+  margin-top: 20px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+:root .signup-title + .signup-lead + .invite-status {
+  margin-top: 36px;
+}
+:root .invite-avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .invite-status-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .app-shell .invite-status-text strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .invite-status-text small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .invite-status-pill {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .invite-status-pill.is-on {
+  background: var(--color-sky);
+  color: var(--color-primary-strong);
+}
+:root .app-shell .signup-note {
+  margin: 16px 4px 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .app-shell .invite-response {
+  margin-top: 20px;
+  padding: 20px;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .app-shell .invite-response strong {
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .app-shell .invite-response p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root :is(.app-shell, .auth-page) .received-invitation {
+  padding: var(--page-gutter);
+  border: 0;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+  text-align: left;
+}
+:root :is(.app-shell, .auth-page) .received-invitation > .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-small);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-small) var(--space-medium);
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+:root :is(.app-shell, .auth-page) .received-invitation > .button svg {
+  flex: none;
+}
+:root :is(.app-shell, .auth-page) .received-invitation-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  margin-bottom: var(--space-small);
+}
+:root :is(.app-shell, .auth-page) .received-invitation-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+:root :is(.app-shell, .auth-page) .received-invitation-heading strong {
+  font-size: var(--text-body);
+  color: var(--color-ink);
+}
+:root :is(.app-shell, .auth-page) .received-invitation-heading p {
+  margin: 0;
+  font-size: var(--text-description);
+  line-height: 1.5;
+}
+:root :is(.app-shell, .auth-page) .received-invitation-expiry {
+  display: block;
+  margin-top: var(--space-small);
+  color: var(--color-muted);
+  font-size: var(--text-description);
+  line-height: 1.5;
+  text-align: center;
+}
+:root .app-shell .invite-response .invite-share {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+:root .app-shell .invite-response .button {
+  min-height: 48px;
+  border-radius: var(--radius-button);
+}
+:root .app-shell .invite-later {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 20px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+/* 시연용 보호자 전환: 화면 맨 아래 작게 */
+:root .signup-demo {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--color-border);
+}
+:root .app-shell .signup-demo p {
+  margin: 8px 4px 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .app-shell .invite-code-card .invite-code-value {
+  font-size: var(--text-page);
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+:root .app-shell .invite-code-card .invite-status-message {
+  min-width: 0;
+  font-size: var(--text-description);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+:root .app-shell .invite-code-card .invite-link input:not([type="checkbox"]):not([type="radio"]) {
+  width: 100%;
+  min-height: 36px;
+  font-size: 12px;
+}
+:root .app-shell .invite-status .invite-avatar {
+  font-size: 12px;
+}
+:root .invite-status-text {
+  word-break: keep-all;
+}
+
+/* ───────── 가족·연결 상태 (family) · 확인·요약형(11번 틀) ───────── */
+:root .family-card {
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+:root .signup-lead + .family-card {
+  margin-top: 36px;
+}
+:root .family-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:root .app-shell .family-card-head strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .family-card-line,
+:root .app-shell .family-card-note {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+:root .app-shell .family-card-action {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .app-shell .family-card-action:disabled {
+  color: var(--color-muted);
+}
+
+/* ───────── 자녀 관련 자산 등록 (assets) · 입력형(12번 틀) ───────── */
+:root .app-shell .screen-assets .asset-connection {
+  align-items: center;
+}
+:root .app-shell .screen-assets .asset-connection > span {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-primary-strong);
+}
+:root .app-shell .screen-assets .asset-connection button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .screen-assets .asset-tabs {
+  margin-top: 28px;
+}
+:root .app-shell .screen-assets .asset-choices {
+  margin-top: 16px;
+  padding: 8px 22px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+}
+:root .app-shell .screen-assets .asset-choice {
+  min-height: 56px;
+  margin: 0;
+  padding: 16px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-gray-bg);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:root .app-shell .screen-assets .asset-choice:last-child {
+  border-bottom: 0;
+}
+:root .app-shell .screen-assets .asset-choice input {
+  appearance: none;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: 1.5px solid var(--color-line);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+}
+:root .app-shell .screen-assets .asset-choice input:checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E")
+    center / 14px no-repeat;
+}
+:root .app-shell .screen-assets .asset-choice > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .app-shell .screen-assets .asset-choice strong {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-ink);
+}
+:root .app-shell .screen-assets .asset-choice small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .app-shell .screen-assets .asset-choice b {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .screen-assets .manual-asset {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+:root .app-shell .screen-assets .manual-asset .button {
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .app-shell .screen-assets .summary-line {
+  margin-top: 20px;
+  padding: 16px 4px;
+  border-top: 1px solid var(--color-border);
+  font-size: 15px;
+  font-weight: 400;
+}
+:root .app-shell .screen-assets .summary-line strong {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .app-shell .screen-assets .disclaimer {
+  margin: 8px 4px 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+/* S02 관계 선택 + 가족 초대 (서버 연동 가입 첫 화면) */
+:root .app-shell .relation-pills {
+  display: flex;
+  gap: 10px;
+  margin-top: 40px;
+}
+:root .app-shell .relation-pills button {
+  flex: 1;
+  height: 56px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 18px;
+  font-weight: 400;
+}
+:root .app-shell .relation-pills button.active {
+  background: var(--color-primary);
+  color: var(--color-surface);
+  font-weight: 700;
+}
+:root .app-shell .family-invite {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-border);
+}
+:root .app-shell .family-invite-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 4px;
+}
+:root .app-shell .family-invite-head strong {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .family-invite-head p,
+:root .app-shell .family-invite-waiting {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-muted);
+}
+:root .app-shell .family-invite .signup-field {
+  margin-top: 16px;
+}
+:root .app-shell .family-invite-waiting {
+  margin-top: 16px;
+  padding: 0 4px;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+:root .app-shell .family-invite-create {
+  width: 100%;
+  height: 52px;
+  margin-top: 10px;
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .app-shell .family-invite-create:disabled {
+  opacity: 0.4;
+}
+:root .app-shell .family-invite-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 20px;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+}
+:root .app-shell .family-invite-card-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+:root .app-shell .family-invite-card-title strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+:root .app-shell .family-invite-card :is(small, p) {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--color-muted);
+}
+:root .app-shell .family-invite-actions {
+  display: flex;
+  gap: 8px;
+}
+:root .app-shell .family-invite-actions button {
+  flex: 1;
+  height: 48px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* R01·R02 기관 선택 · R03 동의 · R04 연결 결과 (서버 연동 마이데이터 연결) */
+:root .app-shell .signup-title .title-ink {
+  color: var(--color-ink);
+}
+:root .app-shell .institution-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+:root .app-shell .institution-chips :is(button, li) {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+:root .app-shell .institution-picker {
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+}
+:root .app-shell .institution-picker-all {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .app-shell .institution-box {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--color-line);
+  border-radius: 6px;
+  color: var(--color-on-primary);
+}
+:root .app-shell .institution-box.is-checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+:root .app-shell .institution-group + .institution-group {
+  border-top: 1px solid var(--color-gray-bg);
+}
+:root .app-shell .institution-group-head {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font-weight: 400;
+}
+:root .app-shell .institution-group-head strong {
+  flex: 1;
+  font-size: var(--text-body);
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+:root .app-shell .institution-group-head span {
+  color: var(--color-muted);
+  font-size: 14px;
+}
+:root .app-shell .institution-group-head small {
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .app-shell .institution-group-head .institution-chevron {
+  width: 8px;
+  height: 8px;
+  margin: 0 6px 4px 4px;
+  border-right: 1.8px solid var(--color-muted);
+  border-bottom: 1.8px solid var(--color-muted);
+  transform: rotate(45deg);
+}
+:root .app-shell .institution-group-head .institution-chevron.is-open {
+  margin-bottom: -4px;
+  transform: rotate(225deg);
+}
+:root .app-shell .institution-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 18px 18px;
+}
+:root .app-shell .institution-grid button {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+:root .app-shell .institution-grid button.is-checked {
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1.5px var(--color-primary);
+}
+:root .app-shell .consent-institutions {
+  margin-top: 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+}
+:root .app-shell .consent-institutions > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+:root .app-shell .consent-institutions strong {
+  font-size: 15px;
+}
+:root .app-shell .consent-institutions > div button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .app-shell .consent-institutions .institution-chips {
+  margin-top: 4px;
+}
+:root .app-shell .consent-institutions p {
+  margin: 10px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 300;
+}
+:root .app-shell .consent-item {
+  border-bottom: 1px solid var(--color-gray-bg);
+}
+:root .app-shell .consent-item:last-child {
+  border-bottom: 0;
+}
+:root .app-shell .consent-item .consent-row {
+  padding-bottom: 4px;
+  border-bottom: 0;
+}
+:root .app-shell .consent-more {
+  min-height: 32px;
+  margin: 0 0 10px 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .app-shell .consent-sheet-backdrop {
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: none;
+}
+:root .app-shell .consent-sheet {
+  width: 100%;
+  max-width: 430px;
+  padding: 12px 24px 34px;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+:root .app-shell .consent-sheet-handle {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 18px;
+  border-radius: var(--radius-button);
+  background: var(--color-border);
+}
+:root .app-shell .consent-sheet > strong {
+  display: block;
+  font-size: var(--text-section);
+  font-weight: 700;
+}
+:root .app-shell .consent-sheet dl {
+  margin: 8px 0 20px;
+}
+:root .app-shell .consent-sheet dl div {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-gray-bg);
+}
+:root .app-shell .consent-sheet dt {
+  flex: none;
+  width: 92px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .consent-sheet dd {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+}
+:root .app-shell .asset-list {
+  margin: 28px 0 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+}
+:root .app-shell .asset-list li {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+}
+:root .app-shell .asset-list li + li {
+  border-top: 1px solid var(--color-gray-bg);
+}
+:root .app-shell .asset-list strong {
+  flex: 1;
+  font-size: var(--text-body);
+}
+:root .app-shell .asset-list li > span:last-child {
+  font-size: 14px;
+}
+:root .app-shell .asset-avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .app-shell .asset-list li.is-empty :is(.asset-avatar, span:last-child) {
+  background: var(--color-gray-bg);
+  color: var(--color-muted);
+}
+:root .app-shell .asset-list li.is-empty span:last-child {
+  background: transparent;
+}
+
+/* R04-W 동의 대기 · R05 분석 결과 · R06 내역 검토 · R07 확정 (서버 연동 가구 재무 분석) */
+:root .app-shell .consent-wait-list {
+  margin: 28px 0 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+}
+:root .app-shell .consent-wait-list li {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+}
+:root .app-shell .consent-wait-list li + li {
+  border-top: 1px solid var(--color-gray-bg);
+}
+:root .app-shell .consent-wait-mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--color-line);
+  border-radius: 50%;
+  color: var(--color-on-primary);
+}
+:root .app-shell .consent-wait-list li.is-done .consent-wait-mark {
+  border: 0;
+  background: var(--color-primary);
+}
+:root .app-shell .consent-wait-list li > span:nth-child(2) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+:root .app-shell .consent-wait-list strong {
+  font-size: var(--text-body);
+}
+:root .app-shell .consent-wait-list small {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .consent-wait-list b {
+  color: var(--color-warning);
+  font-size: 14px;
+}
+:root .app-shell .consent-wait-list li.is-done b {
+  color: var(--color-primary);
+}
+:root .app-shell .screen-household-analysis :is(.analysis-title, .signup-title) {
+  font-weight: 700;
+}
+:root .app-shell .analysis-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 10px 4px 0;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+:root .app-shell .analysis-hero span {
+  font-size: var(--text-hero);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+:root .app-shell .analysis-hero small {
+  font-size: 18px;
+  font-weight: 400;
+}
+:root .app-shell .analysis-hero b {
+  align-self: center;
+  margin-left: 4px;
+  padding: 4px 14px;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  font-size: var(--text-body);
+}
+:root .app-shell .server-summary-card {
+  margin-top: 36px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+:root .app-shell .server-summary-income {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+:root .app-shell .server-summary-income span {
+  color: var(--color-muted);
+  font-size: 15px;
+}
+:root .app-shell .server-summary-income strong {
+  font-size: 22px;
+}
+:root .app-shell .server-summary-bar {
+  display: flex;
+  gap: 3px;
+  height: 16px;
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: var(--radius-button);
+}
+:root .app-shell .server-summary-bar span {
+  flex-basis: 0;
+  background: var(--color-bar-muted);
+}
+:root .app-shell .server-summary-bar span + span {
+  background: var(--color-primary);
+}
+:root .app-shell .server-summary-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+:root .app-shell .server-summary-legend div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .app-shell .server-summary-legend div.is-available {
+  align-items: flex-end;
+}
+:root .app-shell .server-summary-legend span,
+:root .app-shell .server-summary-legend small {
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+:root .app-shell .server-summary-legend b {
+  font-size: 15px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+:root .app-shell .server-summary-legend .is-available b {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+:root .app-shell .server-summary-basis {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-gray-bg);
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .server-summary-basis summary {
+  display: flex;
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
+}
+:root .app-shell .server-summary-basis summary::-webkit-details-marker { display: none; }
+:root .app-shell .server-summary-basis summary::after {
+  content: "+";
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+:root .app-shell .server-summary-basis[open] summary::after {
+  content: "−";
+}
+:root .app-shell .server-summary-basis p {
+  margin: 10px 0 0;
+  line-height: 1.5;
+}
+:root .app-shell .analysis-pending {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: 14px;
+  line-height: 1.5;
+}
+:root .app-shell .analysis-pending > span:first-child {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--color-warning);
+}
+:root .app-shell:has(.server-review-stage),
+:root .app-shell:has(.server-review-stage) :is(.screen-household-analysis, .bottom-bar, .signup-footer, .signup-top, header) {
+  background: var(--color-sky);
+}
+:root .app-shell .review-ask-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 24px 4px 0;
+}
+:root .app-shell .review-ask-head strong {
+  font-size: var(--text-body);
+}
+:root .app-shell .review-ask-head strong[role="status"] {
+  color: var(--color-primary);
+  font-size: 14px;
+}
+:root .app-shell .review-ask-head strong.is-left {
+  color: var(--color-warning);
+}
+:root .app-shell .review-ask {
+  margin-top: 12px;
+  padding: 18px 20px;
+  border-radius: var(--radius-box);
+  background: var(--color-surface);
+}
+:root .app-shell .review-ask-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:root .app-shell .review-ask-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .review-ask-top > span:nth-child(2) {
+  flex: 1;
+}
+:root .app-shell .review-ask-top > span strong,
+:root .app-shell .review-ask-top > span small {
+  display: block;
+}
+:root .app-shell .review-ask-top > span small {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .review-ask-top > strong {
+  font-size: var(--text-section);
+}
+:root .app-shell .review-detail-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  min-height: 44px;
+  padding: var(--space-small) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: var(--text-description);
+  font-weight: 700;
+}
+:root .app-shell .review-detail-toggle svg {
+  transform: rotate(90deg);
+}
+:root .app-shell .review-detail-toggle[aria-expanded="true"] svg {
+  transform: rotate(-90deg);
+}
+:root .app-shell .review-transaction-details {
+  margin-bottom: var(--space-medium);
+  padding: var(--space-medium);
+  border-radius: var(--radius-control);
+  background: var(--color-gray-bg);
+  font-size: var(--text-description);
+}
+:root .app-shell .review-transaction-details ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root .app-shell .review-transaction-details li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  padding-block: var(--space-small);
+}
+:root .app-shell .review-transaction-details li + li {
+  border-top: 1px solid var(--color-border);
+}
+:root .app-shell .review-transaction-details li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:root .app-shell .review-transaction-details time {
+  display: block;
+  color: var(--color-muted);
+}
+:root .app-shell .review-transaction-details li strong {
+  display: block;
+  color: var(--color-ink);
+}
+:root .app-shell .review-transaction-details li b {
+  flex: none;
+  color: var(--color-ink);
+}
+:root .app-shell .review-ask-q {
+  margin: 12px 0 0;
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+:root .app-shell .review-ask-sub {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .review-ask-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+:root .app-shell .review-ask-actions button {
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .app-shell .review-ask-actions button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .app-shell .review-auto {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border-radius: var(--radius-box);
+  background: rgb(255 255 255 / 0.6);
+}
+:root .app-shell .review-auto.is-confirmed {
+  margin-top: 16px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+:root .app-shell .review-auto summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+:root .app-shell .review-auto summary::-webkit-details-marker { display: none; }
+:root .app-shell .review-auto summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 4px;
+  border-right: 1.8px solid var(--color-muted);
+  border-bottom: 1.8px solid var(--color-muted);
+  transform: rotate(45deg);
+}
+:root .app-shell .review-auto[open] summary::after {
+  margin-bottom: -4px;
+  transform: rotate(225deg);
+}
+:root .app-shell .review-auto summary > span {
+  flex: 1;
+}
+:root .app-shell .review-auto summary strong,
+:root .app-shell .review-auto summary small {
+  display: block;
+}
+:root .app-shell .review-auto summary strong {
+  font-size: 15px;
+}
+:root .app-shell .review-auto summary small {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .app-shell .review-auto ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+:root .app-shell .review-auto li {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 14px;
+}
+
+/* S09+S10 자녀 수 + 아이 정보 (서버 연동 자녀 등록) */
+:root .app-shell .child-count-pills {
+  display: flex;
+  gap: 8px;
+  margin-top: 36px;
+}
+:root .app-shell .child-count-pills button {
+  flex: 1;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 17px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+:root .app-shell .child-count-pills button:last-child {
+  font-size: 15px;
+}
+:root .app-shell .child-count-pills button:disabled {
+  background: var(--color-disabled);
+  border-color: var(--color-border);
+  color: var(--color-placeholder);
+  cursor: not-allowed;
+}
+:root .app-shell .child-count-pills button.active {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+:root .app-shell .child-rows {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border);
+}
+:root .app-shell .child-rows > strong {
+  display: block;
+  padding: 0 4px;
+  font-size: 17px;
+}
+:root .app-shell .child-row {
+  margin-top: 12px;
+}
+:root .app-shell .child-row > span {
+  display: block;
+  margin: 0 0 6px 4px;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 300;
+}
+:root .app-shell .child-row > div {
+  display: flex;
+  gap: 8px;
+}
+:root .app-shell .child-row input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+:root .app-shell .child-row input + input {
+  flex: 1.2;
+}
+:root .app-shell .child-add {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .app-shell .screen-child-count .signup-title {
+  font-weight: 700;
+}
+
+/* ───────── P01 서버 연동 목표 설정 (ServerGoalEntry) ───────── */
+:root .app-shell .server-goal .server-goal-title { font-weight: 700; }
+:root .app-shell .server-goal .goal-lead { margin-top: 12px; }
+:root .server-goal-children { margin-top: 24px; }
+:root .server-goal-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-top: 32px;
+}
+:root .server-goal-rows.is-ready { gap: 8px; margin-top: 28px; }
+:root .server-goal-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+}
+:root .server-goal-row > span {
+  width: 64px;
+  color: var(--color-muted);
+  font-size: var(--text-description);
+  font-weight: 300;
+}
+:root .server-goal-row > strong {
+  flex: 1;
+  color: var(--color-ink);
+  font-size: 17px;
+  font-weight: 700;
+}
+:root .server-goal-row > strong small {
+  color: var(--color-muted);
+  font-size: var(--text-description);
+  font-weight: 400;
+}
+:root .app-shell .server-goal-row > button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: var(--text-description);
+  font-weight: 700;
+}
+:root .server-goal-pick { display: flex; flex-direction: column; gap: 12px; }
+:root .app-shell .server-goal-pick .goal-question { font-size: 17px; }
+:root .app-shell .server-goal-pick .goal-chips button { min-height: 48px; padding: 0 14px; }
+:root .server-goal-inline { display: flex; gap: 8px; }
+:root .server-goal-inline > label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  padding: 0 16px;
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-input);
+}
+:root .app-shell .server-goal .server-goal-inline input[name] {
+  min-height: 0;
+  border-radius: 0;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--color-ink);
+  font-size: 17px;
+  font-weight: 700;
+}
+:root .server-goal-inline > label > span { color: var(--color-muted); font-size: 15px; }
+:root .app-shell .server-goal-inline > button {
+  min-width: 72px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .server-goal-card {
+  margin-top: 16px;
+  padding: 20px 20px 18px;
+  border-radius: var(--radius-box);
+  background: var(--color-sky);
+}
+:root .app-shell .server-goal-card-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 300;
+}
+:root .server-goal-card-head .is-editing { color: var(--color-primary); font-weight: 700; }
+:root .server-goal-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+:root .app-shell .server-goal-stepper > button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 22px;
+  font-weight: 700;
+}
+:root .app-shell .server-goal-stepper > button:disabled { opacity: 0.35; }
+:root .app-shell .server-goal-amount {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 150px;
+  height: 60px;
+  padding: 0 16px;
+  border: 1.5px solid var(--color-primary-soft);
+  border-radius: 18px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  cursor: text;
+}
+:root .server-goal-amount.is-editing {
+  border: 2px solid var(--color-primary);
+  box-shadow: 0 0 0 4px var(--color-primary-soft);
+}
+:root .server-goal-amount b {
+  border-bottom: 2px dashed var(--color-primary-mid);
+  font-size: var(--text-question);
+  font-weight: 700;
+  line-height: 44px;
+}
+:root .app-shell .server-goal-stepper .server-goal-amount.is-editing input[inputmode] {
+  min-height: 0;
+  border-radius: 0;
+  width: auto;
+  min-width: 2ch;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: var(--text-question);
+  font-weight: 700;
+  line-height: 44px;
+  text-align: center;
+  caret-color: var(--color-primary);
+}
+:root .server-goal-amount > span { font-size: 18px; font-weight: 400; }
+:root .server-goal-amount svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root .app-shell .server-goal-result {
+  margin: 6px 0 0;
+  color: var(--color-ink);
+  font-size: 15px;
+  line-height: 22px;
+  text-align: center;
+}
+:root .server-goal-room { margin-top: 12px; }
+:root .server-goal-bar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+}
+:root .server-goal-bar > i {
+  display: block;
+  height: 10px;
+  border-radius: var(--radius-button);
+  background: var(--color-primary);
+}
+:root .app-shell .server-goal-room > p {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+:root .server-goal-room .is-over { color: var(--color-warning); font-weight: 700; }
+
+/* ───────── P02~P04 선호도 수집 (SurveyFlow) — 캔버스 P02 · P03 · P04-C ───────── */
+/* 머리 바: 테두리 없는 뒤로 가기 + 가운데 제목 */
+:root .app-shell:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result)) .header .icon-button,
+:root .app-shell:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result)) .header strong {
+  border: 0;
+  background: transparent;
+}
+:root body:has(.main:is(.screen-survey-intro, .screen-survey-result)) .bottom-bar .button svg {
+  display: none;
+}
+:root .survey-plan-progress { padding: 0 4px; }
+:root .survey-plan-progress .signup-progress-bars > span:not(.done) { background: var(--color-line); }
+:root .app-shell .main:is(.screen-survey-intro, .screen-survey, .screen-survey-result) .survey-head .survey-title {
+  font-size: var(--text-question);
+  font-weight: 700;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+}
+:root .app-shell :is(.screen-survey-intro, .screen-survey-result) .survey-head {
+  padding: 24px 4px 0;
+  gap: 12px;
+}
+:root .app-shell :is(.screen-survey-intro, .screen-survey-result) .survey-lead {
+  font-size: 15px;
+  line-height: 22px;
+}
+/* P02 */
+:root .app-shell .screen-survey-intro .survey-steps { margin-top: 32px; gap: 10px; }
+:root .app-shell .screen-survey-intro .survey-step {
+  padding: 18px 20px;
+  border-radius: var(--radius-box);
+}
+:root .app-shell .screen-survey-intro .survey-step-no {
+  width: 36px;
+  height: 36px;
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .app-shell .screen-survey-intro .survey-step strong small { font-weight: 400; }
+:root .app-shell .screen-survey-intro .survey-step p { margin-top: 2px; font-weight: 300; }
+/* P03: 진행 원·질문 왼쪽 정렬 */
+:root .app-shell .screen-survey .survey-progress-dots { padding-left: 4px; text-align: left; }
+:root .survey-head.is-left {
+  align-items: flex-start;
+  text-align: left;
+  padding-top: 16px;
+}
+:root .survey-head.is-left .survey-title { word-break: keep-all; overflow-wrap: normal; }
+:root .app-shell .survey-head.is-left .survey-lead { font-size: 13px; }
+/* P04-C */
+:root .app-shell .survey-head.survey-result-head { padding-top: 20px; gap: 10px; }
+:root .survey-basis {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 12px;
+}
+:root .survey-level { margin: 14px 0 0; }
+:root .survey-level-bars { display: flex; gap: 4px; }
+:root .survey-level-bars > span {
+  flex: 1;
+  height: 8px;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+}
+:root .survey-level-bars > span.is-below { background: var(--color-level-below); }
+:root .survey-level-bars > span.is-current { background: var(--color-primary); }
+:root .survey-level-labels { display: flex; margin-top: 6px; }
+:root .survey-level-labels > span {
+  flex: 1;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 300;
+  text-align: center;
+}
+:root .survey-level-labels > span.is-current { color: var(--color-primary); font-weight: 700; }
+:root .survey-mix {
+  margin-top: 24px;
+  padding: 20px;
+  border-radius: var(--radius-box);
+  background: var(--color-surface);
+}
+:root .survey-mix-title { font-size: var(--text-body); font-weight: 700; color: var(--color-ink); }
+:root .survey-mix-bar {
+  display: flex;
+  gap: 3px;
+  height: 14px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: var(--radius-button);
+}
+:root .survey-mix :is(.tone-0, .tone-1, .tone-2, .tone-3, .tone-4) { background: var(--color-level-below); }
+:root .survey-mix .tone-1 { background: var(--color-primary); }
+:root .survey-mix .tone-2 { background: var(--color-primary-strong); }
+:root .survey-mix .tone-3 { background: var(--color-primary-mid); }
+:root .survey-mix .tone-4 { background: var(--color-line); }
+:root .app-shell .survey-mix-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+:root .survey-mix-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink);
+  font-size: 15px;
+}
+:root .survey-mix-legend li > i { width: 10px; height: 10px; border-radius: 3px; }
+:root .survey-mix-legend li > span { flex: 1; }
+:root .survey-mix-legend li > strong { font-weight: 700; }
+:root .survey-mix-policy {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-description);
+  line-height: 21px;
+}
+:root .app-shell .survey-mix-policy p { margin: 0; }
+:root .survey-mix-policy p > span { color: var(--color-muted); }
+:root .survey-mix-policy p > strong { color: var(--color-primary); font-weight: 700; }
+:root .survey-mix-policy small { color: var(--color-muted); font-size: 13px; font-weight: 300; }
+:root .app-shell .survey-fineprint {
+  margin: 16px 4px 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 300;
+  line-height: 18px;
+}
+:root .app-shell .survey-retry-link {
+  display: block;
+  min-height: 44px;
+  margin: 8px auto 0;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font-size: var(--text-description);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ───────── P05~P08 서버 연동 추천·금액 조정·확인·완료 (InitialDraftRecommendation) ───────── */
+:root .app-shell:has(.server-plan) { background: var(--color-sky); }
+:root .app-shell:has(.server-plan) .header { background: var(--color-sky); }
+:root .app-shell:has(.server-plan) .header .icon-button,
+:root .app-shell:has(.server-plan) .header strong {
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 400;
+}
+:root .app-shell:has(.server-plan) .header { position: relative; color: var(--color-ink); }
+:root .app-shell:has(.server-plan) .header strong {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  flex: none;
+  width: max-content;
+  color: var(--color-ink);
+  text-align: center;
+}
+:root .app-shell:has(.server-plan-complete) .header .icon-button { visibility: hidden; }
+:root .app-shell:has(.server-plan) .stepper { display: none; }
+:root .app-shell:has(.server-plan) .main { background: var(--color-sky); }
+:root body:has(.server-plan) .bottom-bar { border-top: 0; background: var(--color-sky); }
+:root body:has(.server-plan) .bottom-bar > small { display: none; }
+:root body:has(.server-plan) .bottom-bar .button { min-height: 56px; }
+:root body:has(.server-plan) .bottom-bar .button svg { display: none; }
+.phone-display:has(.server-plan) :is(.phone-status, .phone-home) { background: var(--color-sky); }
+:root .server-plan { padding-bottom: 16px; }
+:root .server-plan-progress { padding: 0 4px; }
+:root .server-plan-progress .signup-progress-bars > span:not(.done) { background: var(--color-line); }
+:root .app-shell .server-plan .server-plan-title {
+  margin: 24px 4px 0;
+  font-size: var(--text-question);
+  font-weight: 700;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+:root .app-shell .server-plan .server-plan-title span { color: var(--color-primary); }
+:root .app-shell .server-plan .server-plan-title.is-center,
+:root .app-shell .server-plan .server-plan-lead.is-center { text-align: center; }
+:root .app-shell .server-plan-lead { margin: 10px 4px 0; color: var(--color-muted); font-size: 15px; line-height: 22px; }
+:root .server-plan-card {
+  margin-top: 16px;
+  padding: 18px 20px;
+  border-radius: var(--radius-box);
+  background: var(--color-surface);
+}
+:root .server-plan-segment {
+  display: flex;
+  gap: 4px;
+  margin-top: 20px;
+  padding: 4px;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+}
+:root .app-shell .server-plan-segment button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+:root .app-shell .server-plan-segment button.is-active {
+  background: var(--color-sky);
+  color: var(--color-ink);
+  font-weight: 700;
+}
+:root .server-plan-forecast-head { display: flex; align-items: flex-start; justify-content: space-between; }
+:root .server-plan-forecast-head small { color: var(--color-muted); font-size: 13px; }
+:root .app-shell .server-plan-forecast-head p { margin: 2px 0 0; color: var(--color-primary); font-size: 18px; }
+:root .server-plan-forecast-head p b { font-size: var(--text-question); font-weight: 700; }
+:root .server-plan-badge {
+  margin-top: 18px;
+  padding: 4px 10px;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .server-plan-stack {
+  display: flex;
+  gap: 3px;
+  height: 12px;
+  margin: 14px 0 4px;
+  overflow: hidden;
+  border-radius: var(--radius-button);
+}
+:root .server-plan-stack > i { display: block; min-width: 0; }
+:root .server-plan-product {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--color-border);
+}
+:root .server-plan-stack + .server-plan-product,
+:root .server-plan-products .server-plan-product:first-child { border-top: 0; }
+:root .server-plan-products { padding-block: 4px; }
+:root .server-plan-product > i { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+:root .server-plan-product > div { flex: 1; min-width: 0; }
+:root .server-plan-product strong { display: block; color: var(--color-ink); font-size: 15px; line-height: 22px; }
+:root .server-plan-product small { display: block; color: var(--color-muted); font-size: 12px; font-weight: 300; }
+:root .server-plan-product > b { color: var(--color-ink); font-size: 15px; font-weight: 700; white-space: nowrap; }
+:root .app-shell .server-plan-fineprint { margin: 14px 4px 0; color: var(--color-muted); font-size: 12px; font-weight: 300; line-height: 18px; }
+:root .app-shell .server-plan-link {
+  display: block;
+  min-height: 44px;
+  margin: 8px auto 0;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font-size: var(--text-description);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:root .server-plan-goal small { color: var(--color-muted); font-size: 13px; }
+:root .server-plan-goal > strong { display: block; margin-top: 2px; color: var(--color-ink); font-size: 18px; font-weight: 700; }
+:root .app-shell .server-plan-expect { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 0 0; color: var(--color-muted); font-size: 15px; }
+:root .server-plan-expect b { color: var(--color-primary); font-size: 18px; font-weight: 700; }
+:root .server-plan-meter { height: 8px; margin-top: 8px; overflow: hidden; border-radius: var(--radius-button); background: var(--color-sky); }
+:root .server-plan-meter > i { display: block; height: 8px; border-radius: var(--radius-button); background: var(--color-primary); }
+:root .app-shell .server-plan-total { display: flex; justify-content: space-between; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: 14px; }
+:root .server-plan-total strong { color: var(--color-ink); font-size: 15px; font-weight: 700; }
+/* P06 금액 조정 */
+:root .app-shell .server-plan-budget > p { display: flex; justify-content: space-between; gap: 8px; margin: 0; color: var(--color-ink); font-size: 14px; }
+:root .server-plan-budget > p b { font-weight: 700; }
+:root .server-plan-budget > p strong { color: var(--color-primary); font-weight: 700; white-space: nowrap; }
+:root .server-plan-budget > p strong.is-over { color: var(--color-warning); }
+:root .app-shell .server-plan-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; padding: 0; list-style: none; color: var(--color-muted); font-size: 12px; }
+:root .server-plan-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; }
+:root .server-plan-tabs { display: flex; gap: 4px; margin-top: 12px; padding: 4px; border-radius: 18px; background: var(--color-surface); }
+:root .app-shell .server-plan-tabs button {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--color-ink);
+}
+:root .server-plan-tabs b { font-size: 15px; font-weight: 700; }
+:root .server-plan-tabs small { color: var(--color-muted); font-size: 12px; }
+:root .app-shell .server-plan-tabs button.is-active { background: var(--color-primary); color: var(--color-on-primary); }
+:root .server-plan-tabs button.is-active small { color: var(--color-on-primary); }
+:root .server-plan-dot { position: absolute; top: 8px; right: 10px; width: 7px; height: 7px; border-radius: var(--radius-button); background: var(--color-warning); }
+:root .app-shell .server-plan-hint { margin: 10px 4px 0; color: var(--color-muted); font-size: 12px; font-weight: 300; line-height: 18px; }
+:root .server-plan-items { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+:root .server-plan-items .server-plan-card { margin-top: 0; }
+:root .server-plan-item.is-off { opacity: 0.72; }
+:root .server-plan-item-head { display: flex; align-items: flex-start; gap: 12px; }
+:root .server-plan-item-head > div { flex: 1; min-width: 0; }
+:root .server-plan-item-head strong { display: block; color: var(--color-ink); font-size: 15px; line-height: 22px; }
+:root .server-plan-item.is-off .server-plan-item-head strong { color: var(--color-muted); }
+:root .server-plan-item-head small { display: block; color: var(--color-muted); font-size: 12px; font-weight: 300; line-height: 18px; }
+:root .app-shell .server-plan-pick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: -9px -9px -9px -9px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-on-primary);
+}
+:root .server-plan-pick::before {
+  content: "";
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--color-line);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+}
+:root .server-plan-pick { position: relative; }
+:root .server-plan-pick.is-on::before { border-color: var(--color-primary); background: var(--color-primary); }
+:root .server-plan-pick svg { position: relative; stroke-width: 2.6; }
+:root .app-shell .server-plan-readd {
+  min-height: 44px;
+  margin: 2px 0 -8px 26px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .server-plan-amount { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+:root .app-shell .server-plan-amount > button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+:root .server-plan-amount > label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 48px;
+  border: 1.5px solid var(--color-primary-soft);
+  border-radius: 14px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  cursor: text;
+}
+:root .server-plan-amount > label:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-soft); }
+:root .server-plan-amount > label.is-warn { border-color: var(--color-warning); color: var(--color-warning); }
+:root .app-shell .server-plan .server-plan-amount input[inputmode] {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px dashed var(--color-primary-mid);
+  border-radius: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: right;
+}
+:root .app-shell .server-plan .server-plan-amount label.is-warn input[inputmode] { border-bottom-color: var(--color-warning); }
+:root .server-plan-amount > label > span { flex: none; font-size: 14px; white-space: nowrap; }
+:root .server-plan-amount > label > svg { flex: none; }
+:root .app-shell .server-plan-warn {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 19px;
+}
+:root .app-shell .server-plan-cond { margin: 6px 2px 0; color: var(--color-muted); font-size: 12px; font-weight: 300; line-height: 18px; }
+:root .app-shell .server-plan-row { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; color: var(--color-ink); font-size: 14px; }
+:root .server-plan-row > span { flex: none; width: 52px; color: var(--color-muted); font-size: 13px; }
+:root .server-plan-row > b { font-weight: 400; }
+:root .app-shell .server-plan .server-plan-row select {
+  width: auto;
+  min-height: 36px;
+  padding: 0 28px 0 12px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background-color: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 13px;
+}
+:root .server-plan-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+:root .app-shell .server-plan-chips button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 13px;
+}
+:root .app-shell .server-plan-chips button.is-active { background: var(--color-primary); color: var(--color-on-primary); font-weight: 700; }
+:root .server-plan-fixed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--color-gray-bg);
+}
+:root .server-plan-fixed > span { color: var(--color-muted); font-size: 13px; }
+:root .server-plan-fixed > strong { display: flex; align-items: center; gap: 6px; color: var(--color-ink); font-size: 17px; font-weight: 700; }
+:root .app-shell .server-plan-alert {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: 13px;
+  line-height: 19px;
+}
+/* P08 완료 */
+:root .server-plan-complete { display: flex; flex-direction: column; align-items: stretch; padding-top: 24px; }
+:root .server-plan-check {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: var(--radius-button);
+  background: var(--color-primary);
+  box-shadow: 0 0 0 10px var(--color-primary-soft);
+  color: var(--color-on-primary);
+}
+:root .server-plan-check svg { stroke-width: 2.6; }
+:root .server-plan-complete .server-plan-card { margin-top: 28px; }
+:root .app-shell .server-plan-rows p { display: flex; justify-content: space-between; margin: 0; padding: 14px 0; border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: 14px; }
+:root .app-shell .server-plan-rows p:first-child { border-top: 0; }
+:root .server-plan-rows strong { color: var(--color-ink); font-size: 15px; font-weight: 700; }
+:root .app-shell:has(.main.screen-complete .server-plan-complete) .header { background: var(--color-sky); color: var(--color-ink); }
+:root .app-shell:has(.main.screen-complete .server-plan-complete) .header :is(strong, .icon-button) { color: var(--color-ink); }
+:root .main.screen-complete:has(.server-plan-complete) { background: var(--color-sky); }
+
+/* ───────── 홈 걷는 아이 (진행 막대 모션) ───────── */
+@keyframes walking-walk {
+  from { left: -4px; }
+  to { left: calc(var(--walk-to) - 18px); }
+}
+@keyframes walking-fill {
+  from { width: 0; }
+  to { width: var(--walk-to); }
+}
+@keyframes walking-waddle {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+@keyframes walking-step-a {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes walking-step-b {
+  0%, 100% { transform: translateY(-2.5px); }
+  50% { transform: translateY(0); }
+}
+@keyframes walking-hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(0) scale(1.12, 0.86); }
+  45% { transform: translateY(-26px) scale(0.94, 1.08); }
+  70% { transform: translateY(0) scale(1.1, 0.9); }
+  85% { transform: translateY(-4px) scale(1, 1); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes walking-idle {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+@keyframes walking-wave {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-55deg); }
+  70% { transform: rotate(-25deg); }
+}
+@keyframes walking-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+:root .walking-track {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root .walking-lane {
+  position: relative;
+  height: 76px;
+}
+:root .walking-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
+  border-radius: var(--radius-button);
+  background: color-mix(in srgb, var(--color-on-primary) 25%, transparent);
+  overflow: hidden;
+}
+:root .walking-bar span {
+  display: block;
+  height: 100%;
+  width: var(--walk-to);
+  border-radius: inherit;
+  background: var(--color-on-primary);
+  animation: walking-fill 1.6s cubic-bezier(0.3, 0.1, 0.4, 1) both;
+}
+:root .walking-goal {
+  position: absolute;
+  right: -2px;
+  bottom: 14px;
+  color: color-mix(in srgb, var(--color-on-primary) 80%, transparent);
+}
+:root .walking-kid {
+  position: absolute;
+  bottom: 12px;
+  left: calc(var(--walk-to) - 18px);
+  animation: walking-walk 1.6s cubic-bezier(0.3, 0.1, 0.4, 1) both;
+}
+:root .app-shell .walking-kid button {
+  width: 44px;
+  min-height: 46px;
+  margin-left: -4px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  display: block;
+}
+:root .app-shell .walking-kid .walking-body {
+  width: 36px;
+  height: 46px;
+}
+:root .walking-body {
+  display: block;
+  overflow: visible;
+  fill: var(--color-on-primary);
+  transform-origin: 18px 44px;
+  animation:
+    walking-waddle 0.32s ease-in-out 5,
+    walking-hop 0.7s ease-out 1.7s 1,
+    walking-idle 1.8s ease-in-out 2.5s infinite;
+}
+:root .walking-body.is-hopping {
+  animation:
+    walking-hop 0.7s ease-out,
+    walking-idle 1.8s ease-in-out 0.8s infinite;
+}
+:root .walking-leg-a { animation: walking-step-a 0.32s ease-in-out 5; }
+:root .walking-leg-b { animation: walking-step-b 0.32s ease-in-out 5; }
+:root .walking-arm {
+  transform-origin: 25px 29px;
+  animation: walking-wave 0.9s ease-in-out 2.5s 2;
+}
+:root .walking-eyes {
+  fill: var(--color-primary-strong);
+  transform-origin: 18px 16px;
+  animation: walking-blink 3.5s 2s infinite;
+}
+:root .walking-cheek { fill: var(--color-blush); }
+:root .walking-hair,
+:root .walking-mouth {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+:root .walking-hair { stroke: var(--color-on-primary); stroke-width: 2; }
+:root .walking-mouth { stroke: var(--color-primary-strong); stroke-width: 1.5; }
+@media (prefers-reduced-motion: reduce) {
+  :root .walking-track * { animation: none !important; }
+}
+
+/* ───────── 홈 시안 A (서버 홈 · 2026-12) ───────── */
+:root .home-a-hero {
+  padding-top: 16px;
+  padding-bottom: 56px;
+  gap: 20px;
+}
+:root .app-shell .home-a-hero .home-bell {
+  border: 0;
+}
+:root .app-shell h1.home-a-title {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.35;
+  font-weight: 400;
+  color: var(--color-on-primary);
+}
+:root .app-shell .home-a-title b {
+  font-weight: 700;
+}
+:root .home-a-figure {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+:root .app-shell .home-a-percent {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-on-primary);
+}
+:root .home-a-percent span {
+  font-size: 20px;
+}
+:root .app-shell .home-a-goal {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: right;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-on-primary) 90%, transparent);
+}
+:root .home-a-hero .walking-track {
+  margin-top: -8px;
+}
+:root .home-a-forecast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--color-on-primary) 14%, transparent);
+}
+:root .home-a-forecast svg {
+  flex: none;
+}
+:root .app-shell .home-a-forecast p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-on-primary);
+}
+:root .home-a-sheet {
+  margin-top: -28px;
+  padding: 24px 16px 32px;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--color-gray-bg);
+  gap: 14px;
+}
+:root .home-a-todos-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+:root .app-shell .home-a-todos-head h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .home-a-todos-head h2 span {
+  color: var(--color-primary);
+}
+:root .home-a-todos-head > span {
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .app-shell .home-a-todo {
+  width: 100%;
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: left;
+}
+:root .app-shell .home-a-todo.is-ai {
+  background: var(--color-sky);
+}
+:root .home-a-todo-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+:root .home-a-todo.is-ai .home-a-todo-icon {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+:root .home-a-todo-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+:root .home-a-todo-text strong {
+  font-size: 15px;
+}
+:root .home-a-todo-text small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .home-a-todo > svg:last-child {
+  flex: none;
+  color: var(--color-muted);
+}
+:root .app-shell .home-a-empty {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+:root .home-a-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 22px 20px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+:root .home-a-money {
+  margin-top: 6px;
+  gap: 14px;
+}
+:root .home-a-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+:root .home-a-chip {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 400;
+}
+:root .app-shell .home-a-money-number {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .home-a-money-number.is-negative {
+  color: var(--color-error);
+}
+:root .home-a-money-number span {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .home-a-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--color-gray-bg);
+  overflow: hidden;
+}
+:root .home-a-bar span {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+}
+:root .home-a-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+:root .home-a-rows > div {
+  display: flex;
+  justify-content: space-between;
+}
+:root .home-a-rows span {
+  color: var(--color-muted);
+}
+:root .app-shell .home-a-link {
+  min-height: 44px;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .app-shell .home-a-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+:root .app-shell .home-a-card-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .home-a-services {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+:root .app-shell .home-a-service {
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--color-gray-bg);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .home-a-service svg {
+  color: var(--color-primary);
+}
+:root .app-shell .home-a-capsule {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  border: 0;
+  text-align: left;
+}
+:root .home-a-capsule > svg:first-child {
+  flex: none;
+  color: var(--color-primary);
+}
+:root .home-a-capsule > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+:root .home-a-capsule strong {
+  font-size: 15px;
+}
+:root .home-a-capsule small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+:root .home-a-capsule > svg:last-child {
+  flex: none;
+  color: var(--color-muted);
+}
+:root .home-a-news {
+  gap: 14px;
+}
+:root .home-a-news-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:root .home-a-news-item i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 4px;
+  background: var(--color-primary-soft);
+}
+:root .home-a-news-item i.is-new {
+  background: var(--color-primary);
+}
+:root .home-a-news-item > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:root .home-a-news-item strong {
+  font-size: 14px;
+}
+:root .home-a-news-item small {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+/* 우리WON과 준비하기 안내 · 금융 타임캡슐 */
+:root .won-service-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 12px 0 20px;
+}
+:root .app-shell .won-service-tabs button {
+  min-height: 44px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .app-shell .won-service-tabs button.active {
+  border-color: var(--color-primary);
+  background: var(--color-sky);
+  color: var(--color-primary);
+}
+:root .app-shell .won-detail-sub {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+:root .app-shell .won-detail-title {
+  margin: 0 0 20px;
+  font-size: var(--text-page);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+:root .app-shell .won-detail-heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+:root .won-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+:root .won-steps li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+:root .won-step-number {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-button);
+  background: var(--color-sky);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root .app-shell .won-detail-description {
+  margin: -8px 0 20px;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+:root .capsule-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+:root .app-shell .capsule-field textarea {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  line-height: 1.6;
+  resize: vertical;
+  box-sizing: border-box;
+}
+:root .capsule-field small {
+  align-self: flex-end;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}

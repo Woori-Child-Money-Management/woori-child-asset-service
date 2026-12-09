@@ -1,0 +1,728 @@
+.dashboard-welcome {
+  margin: 8px 0 16px;
+}
+.dashboard-welcome h1 {
+  margin-top: 8px;
+  font-size: var(--text-page);
+  line-height: 1.5;
+}
+.dashboard-welcome h1 span {
+  color: var(--color-ink);
+}
+.dashboard-welcome > p {
+  color: var(--color-muted);
+  font-size: var(--text-description);
+  line-height: 1.5;
+  margin-top: 8px;
+}
+.asset-summary-card {
+  padding: 16px 16px 8px;
+  background: var(--color-soft);
+}
+.asset-summary-card > h2 {
+  font-size: var(--text-section);
+  color: var(--color-ink);
+  margin: 16px 0 8px;
+  letter-spacing: -1.4px;
+}
+.asset-summary-card > p {
+  color: var(--color-muted);
+  font-size: var(--text-description);
+  line-height: 1.5;
+}
+.asset-summary-card .scope-details {
+  padding: 0;
+  background: transparent;
+  font-size: var(--text-description);
+}
+.asset-summary-card .scope-details summary {
+  font-size: var(--text-description);
+}
+.empty-plan {
+  text-align: center;
+  padding: 16px 16px;
+  background: var(--color-soft);
+}
+.empty-plan .icon-tile {
+  margin: 0 auto 16px;
+}
+.empty-plan h2 {
+  font-size: var(--text-section);
+  color: var(--color-ink);
+}
+.empty-plan > p {
+  font-size: var(--text-description);
+  line-height: 1.5;
+  color: var(--color-muted);
+  white-space: pre-line;
+  margin: 8px 0 16px;
+}
+.home-activity {
+  padding: 16px;
+}
+.home-activity > .row {
+  color: var(--color-ink);
+}
+.home-activity p {
+  font-size: var(--text-description);
+  line-height: 1.5;
+  margin-top: 8px;
+  color: var(--color-muted);
+}
+.home-utility {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+}
+.home-utility button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-description);
+  color: var(--color-ink);
+  min-height: 46px;
+  background: var(--color-soft);
+  border-radius: 10px;
+}
+.screen-home .progress-card h2 {
+  font-size: var(--text-section);
+}
+.screen-home .monthly-card h2 {
+  font-size: var(--text-section);
+}
+.screen-home .monthly-card .summary-line {
+  font-size: var(--text-description);
+}
+.screen-home .monthly-card .summary-line strong {
+  font-size: var(--text-body);
+}
+.asset-connection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 12px;
+  padding: 8px 8px;
+  background: var(--color-soft);
+  color: var(--color-ink);
+}
+.asset-connection > span {
+  flex: 1;
+  font-size: var(--text-description);
+  line-height: 1.5;
+}
+.asset-connection > button {
+  min-width: 54px;
+  min-height: 44px;
+  color: var(--color-ink);
+  font-size: var(--text-description);
+  font-weight: 700;
+}
+.asset-choices {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+.asset-choice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 16px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  cursor: pointer;
+  min-height: 82px;
+}
+.asset-choice.selected {
+  background: var(--color-soft);
+  border-color: var(--color-primary);
+}
+.asset-choice > input {
+  width: 21px;
+  height: 21px;
+  accent-color: var(--color-primary);
+}
+.asset-choice > span {
+  flex: 1;
+  min-width: 0;
+}
+.asset-choice strong {
+  color: var(--color-ink);
+  font-size: var(--text-description);
+  display: block;
+}
+.asset-choice small {
+  display: block;
+  font-size: var(--text-description);
+  color: var(--color-ink);
+  margin-top: 8px;
+}
+.asset-choice b {
+  font-size: var(--text-body);
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.manual-asset {
+  padding: 0 16px 16px;
+}
+.asset-manual-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  font-size: var(--text-description);
+}
+.asset-manual-row span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.asset-manual-row button {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--color-ink);
+}
+.screen-assets .summary-line {
+  margin-top: 16px;
+}
+.screen-assets .disclaimer {
+  font-size: var(--text-description);
+}
+.screen-start .setup-card:disabled {
+  opacity: 0.55;
+}
+.current-assets-readonly {
+  padding: 16px;
+  background: var(--color-soft);
+}
+.current-assets-readonly > span {
+  color: var(--color-muted);
+  font-size: var(--text-description);
+}
+.current-assets-readonly strong {
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  float: right;
+}
+.current-assets-readonly small {
+  display: block;
+  clear: both;
+  font-size: var(--text-description);
+  line-height: 1.5;
+  color: var(--color-muted);
+  margin-top: 8px;
+}
+.portfolio-options {
+  display: grid;
+  gap: 16px;
+}
+.portfolio-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--color-border);
+  padding: 16px 16px;
+  border-radius: 17px;
+  background: var(--color-surface);
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.portfolio-option.selected {
+  background: var(--color-soft);
+  border-color: var(--color-primary);
+  box-shadow: none;
+}
+.portfolio-option > .row strong {
+  font-size: var(--text-body);
+  color: var(--color-ink);
+}
+.option-number {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 9px;
+  background: var(--color-soft);
+  color: var(--color-ink);
+  font-size: var(--text-description);
+  font-weight: 700;
+}
+.portfolio-option > p {
+  font-size: var(--text-description);
+  line-height: 1.5;
+  color: var(--color-muted);
+  margin-top: 8px;
+}
+.portfolio-mini-bars {
+  width: 100%;
+  height: 7px;
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+  gap: 8px;
+  margin: 16px 0 16px;
+  background: var(--color-soft);
+}
+.portfolio-mini-bars > i {
+  display: block;
+  flex-basis: 0;
+  min-width: 0;
+}
+.segment-0 {
+  background: var(--color-primary);
+}
+.segment-1 {
+  background: var(--color-soft);
+}
+.segment-2 {
+  background: var(--color-soft);
+}
+.segment-3 {
+  background: var(--color-soft);
+}
+.portfolio-allocation {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.portfolio-allocation > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--color-ink);
+  font-size: var(--text-description);
+  align-items: baseline;
+}
+.portfolio-allocation b {
+  color: var(--color-muted);
+  font-size: var(--text-description);
+}
+.portfolio-allocation small {
+  font-size: var(--text-description);
+  color: var(--color-ink);
+}
+.option-monthly {
+  border-top: 1px solid var(--color-border);
+  padding-top: 16px;
+  margin-top: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--text-description);
+  color: var(--color-muted);
+  gap: 8px;
+}
+.option-monthly strong {
+  font-size: var(--text-body);
+  color: var(--color-ink);
+  letter-spacing: -0.7px;
+}
+.option-breakdown {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 8px;
+  font-size: var(--text-description);
+  color: var(--color-muted);
+  margin-top: 8px;
+}
+.option-result {
+  margin-top: 16px;
+  background: var(--color-soft);
+  border-radius: 9px;
+  padding: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-description);
+  color: var(--color-ink);
+}
+.option-result b {
+  font-size: var(--text-body);
+  color: var(--color-ink);
+}
+.option-assumption {
+  display: block;
+  font-size: var(--text-description);
+  color: var(--color-ink);
+  line-height: 1.5;
+  margin-top: 8px;
+}
+.option-warning {
+  display: block;
+  font-size: var(--text-description);
+  color: var(--color-ink);
+  line-height: 1.5;
+  margin-top: 8px;
+}
+.screen-recommend .check-label {
+  min-height: 48px;
+  font-size: var(--text-description);
+  margin-top: 16px;
+}
+.screen-recommend .check-label input {
+  width: 22px;
+  height: 22px;
+}
+.screen-recommend .notice {
+  font-size: var(--text-description);
+}
+.screen-products h1,
+.screen-approval h1,
+.screen-dashboard h1,
+.screen-analysis h1 {
+  white-space: pre-line;
+  font-size: var(--text-page);
+}
+.readonly-portfolio {
+  padding: 16px 16px;
+}
+.readonly-portfolio > h2 {
+  margin-top: 8px;
+  font-size: var(--text-section);
+  color: var(--color-ink);
+}
+.readonly-portfolio .summary-line {
+  font-size: var(--text-description);
+}
+.readonly-portfolio .summary-line strong {
+  font-size: var(--text-body);
+}
+.readonly-product {
+  padding: 16px 16px;
+}
+.readonly-product .grow strong {
+  color: var(--color-ink);
+  font-size: var(--text-description);
+}
+.readonly-product .grow small {
+  display: block;
+  color: var(--color-ink);
+  font-size: var(--text-description);
+  margin-top: 8px;
+}
+.readonly-product-amount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  gap: 8px;
+}
+.readonly-product-amount b {
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+.readonly-product-amount .text-link {
+  min-height: 44px;
+  font-size: var(--text-description);
+}
+.readonly-product > p {
+  font-size: var(--text-description);
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.readonly-portfolio .chart-row {
+  gap: 16px;
+}
+.screen-approval > .notice,
+.screen-products > .notice,
+.screen-dashboard > .notice {
+  font-size: var(--text-description);
+}
+.save-complete {
+  text-align: center;
+  margin: 48px 0 16px;
+}
+.completion-icon {
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 32px;
+  display: grid;
+  place-items: center;
+  color: var(--color-ink);
+  background: var(--color-soft);
+  border-radius: 30px;
+}
+.save-complete > h1 {
+  font-size: var(--text-page);
+  margin-top: 8px;
+}
+.save-complete > p {
+  font-size: var(--text-description);
+  color: var(--color-muted);
+  line-height: 1.5;
+  margin: 16px 0 32px;
+}
+.save-complete > .notice {
+  text-align: left;
+  font-size: var(--text-description);
+}
+.demo-dialog .badge {
+  margin-bottom: 16px;
+  font-size: var(--text-description);
+}
+.demo-dialog > .button {
+  margin-top: 8px;
+  min-height: 46px;
+  font-size: var(--text-description);
+}
+.demo-dialog > .button.text {
+  margin-top: 8px;
+  min-height: 44px;
+}
+.demo-dialog > p {
+  margin-bottom: 16px;
+}
+.planning-prompt > .eyebrow {
+  display: block;
+  margin: 16px 0 8px;
+}
+.planning-prompt > .button {
+  font-size: var(--text-body);
+  min-height: 48px;
+}
+.bottom-bar > small {
+  font-size: var(--text-description);
+  line-height: 1.5;
+  white-space: normal;
+}
+.screen-products .goal-summary .row strong,
+.screen-approval .goal-summary .row strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 374px) {
+  .portfolio-option {
+    padding: 16px 16px;
+  }
+  .portfolio-option > .row strong {
+    font-size: var(--text-body);
+  }
+  .option-monthly strong {
+    font-size: var(--text-body);
+  }
+  .asset-choice {
+    padding: 16px 8px;
+    gap: 8px;
+  }
+}
+
+/* ───────── 성향 진단 (SurveyFlow) ───────── */
+.survey-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-border);
+  overflow: hidden;
+  margin: 8px 0 20px;
+}
+.survey-progress i {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+  transition: width 0.2s ease;
+}
+.survey-question {
+  white-space: pre-line;
+}
+.survey-draft {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #fff6e5;
+  color: #8a5a00;
+  font-size: 12px;
+  font-weight: 700;
+}
+.survey-options {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.survey-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.survey-option {
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 16px;
+  text-align: left;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+.survey-pair .survey-option {
+  min-height: 96px;
+  text-align: center;
+}
+.survey-option strong {
+  display: block;
+}
+.survey-option small {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-muted);
+  font-size: var(--text-description);
+  font-weight: 400;
+}
+.survey-option.selected {
+  border-color: var(--color-primary);
+  background: var(--color-soft);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+.survey-part {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+.survey-part strong,
+.survey-part small {
+  display: block;
+}
+.survey-part small {
+  margin-top: 4px;
+  color: var(--color-muted);
+}
+.survey-result {
+  margin-bottom: 12px;
+}
+.survey-type {
+  display: inline-block;
+  margin: 4px 0 4px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 700;
+}
+.survey-type.secondary {
+  background: var(--color-soft);
+  color: var(--color-primary);
+}
+.survey-meter {
+  display: flex;
+  gap: 4px;
+  margin: 14px 0 6px;
+}
+.survey-meter i {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-border);
+}
+.survey-meter i.on {
+  background: var(--color-primary);
+}
+.survey-meter-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+/* ───────── 추천 포트폴리오 (RecommendedPortfolio) ───────── */
+.recommend-card {
+  margin-bottom: 12px;
+}
+.recommend-total {
+  display: block;
+  font-size: var(--text-amount);
+  margin: 4px 0 12px;
+}
+.recommend-bar {
+  display: flex;
+  height: 20px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  background: var(--color-border);
+}
+.recommend-bar span {
+  height: 100%;
+}
+.recommend-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.recommend-row:last-child {
+  border-bottom: 0;
+}
+.recommend-row > i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+}
+.recommend-row > div {
+  flex: 1;
+}
+.recommend-row small {
+  display: block;
+  color: var(--color-muted);
+}
+.insurance-check {
+  margin: 12px 0;
+}
+.insurance-check ul {
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+  color: var(--color-muted);
+}
+.insurance-check li {
+  padding: 3px 0;
+}
+.insurance-check li.ok {
+  color: var(--color-success);
+  font-weight: 700;
+}
+.recommend-steps {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.recommend-steps li {
+  margin: 4px 0;
+}
+
+/* ───────── 가구 분석 확정 · 자녀별 대시보드 ───────── */
+.goal-household,
+.household-dashboard,
+.analysis-compare,
+.analysis-status {
+  margin-bottom: 16px;
+}
+.goal-household .summary-line,
+.household-dashboard .summary-line {
+  padding: 8px 0;
+}
+.child-plan-card {
+  margin-bottom: 12px;
+}
+.child-plan-card h2 small {
+  font-size: var(--text-description);
+  color: var(--color-muted);
+  font-weight: 400;
+}
+.child-plan-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+.child-plan-actions .button {
+  flex: 1;
+}

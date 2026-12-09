@@ -1,0 +1,299 @@
+/* Keep the full device visible; only the page content scrolls inside it. */
+@layer base {
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    margin: 0;
+    background: var(--color-gray-bg);
+  }
+}
+
+.phone-stage {
+  visibility: visible;
+  --phone-scale: min(
+    1,
+    calc((100dvw - var(--phone-stage-gap) * 2) / var(--phone-outer-width)),
+    calc((100dvh - var(--phone-stage-gap) * 2) / var(--phone-outer-height))
+  );
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+.phone-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--phone-outer-width);
+  height: var(--phone-outer-height);
+  padding: var(--phone-bezel);
+  border-radius: var(--phone-radius);
+  background: var(--color-phone-edge);
+  box-shadow: var(--phone-shadow), inset 0 0 0 var(--phone-edge-width) var(--color-phone-trim);
+  transform: translate(-50%, -50%) scale(var(--phone-scale));
+}
+.phone-display {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--phone-screen-radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  /* Also contain fixed dialogs and error messages inside the display. */
+  contain: paint;
+  isolation: isolate;
+}
+.phone-status {
+  position: relative;
+  flex: none;
+  height: var(--phone-status-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: var(--phone-status-gutter);
+  font-size: var(--phone-status-size);
+  font-weight: 700;
+}
+.phone-island {
+  position: absolute;
+  top: var(--phone-island-top);
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--phone-island-width);
+  height: var(--phone-island-height);
+  border-radius: var(--radius-button);
+  background: var(--color-phone-edge);
+}
+.phone-status-icons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+.phone-status-icons svg {
+  width: var(--phone-icon-width);
+  height: var(--phone-icon-height);
+}
+.phone-battery {
+  position: relative;
+  width: var(--phone-battery-width);
+  height: var(--phone-battery-height);
+  padding: var(--phone-edge-width);
+  border: var(--phone-edge-width) solid var(--color-ink);
+  border-radius: var(--phone-home-line);
+  background: var(--color-ink);
+  background-clip: content-box;
+}
+.phone-battery::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: calc(var(--phone-home-line) * -1);
+  transform: translateY(-50%);
+  width: var(--phone-battery-tip-width);
+  height: var(--phone-battery-tip-height);
+  border-radius: var(--radius-button);
+  background: var(--color-ink);
+}
+.phone-display > #root {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+:root .phone-display .auth-session {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+:root .phone-display .auth-session > :is(.auth-account-bar, .auth-account-error) {
+  flex: none;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+:root .phone-display .auth-session > :is(.app-shell, .auth-page) {
+  flex: 1 1 0;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+}
+:root .phone-display .auth-session > .auth-page {
+  overflow-y: auto;
+}
+:root .phone-display .app-shell {
+  --app-width: var(--phone-width);
+  --bottom-inset: var(--space-medium);
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+:root .phone-display .app-shell > :is(.header, .signup-top, .stepper) {
+  flex: none;
+}
+:root .phone-display .app-shell > .header {
+  min-height: var(--phone-header-height);
+  padding-top: 0;
+}
+:root .phone-display .app-shell > .main {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  padding-bottom: var(--space-section);
+  scroll-padding-block: var(--space-medium);
+}
+.phone-display .main::-webkit-scrollbar {
+  display: none;
+}
+:root .phone-display .app-shell > .main.screen-home {
+  padding-bottom: 0;
+}
+:root .phone-display .app-screen-home > .header {
+  height: var(--phone-header-height);
+  min-height: var(--phone-header-height);
+  overflow: hidden;
+  transition: margin-top 200ms ease, opacity 200ms ease;
+}
+:root .phone-display .app-screen-home > .header.home-header-hidden {
+  margin-top: calc(-1 * var(--phone-header-height));
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .phone-display .app-screen-home > .header {
+    transition: none;
+  }
+}
+.phone-display > #app-actions {
+  flex: none;
+  width: 100%;
+}
+:root .phone-display #app-actions > .bottom-bar {
+  position: static;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  transform: none;
+  padding: var(--space-small) var(--page-gutter) var(--space-small);
+}
+:root .phone-display #app-actions .signup-footer {
+  padding: 0;
+}
+:root .phone-display #app-actions .button {
+  margin-top: 0;
+}
+.phone-home {
+  display: grid;
+  place-items: center;
+  flex: none;
+  height: var(--phone-home-height);
+  background: var(--color-surface);
+}
+.phone-home > span {
+  width: var(--phone-home-width);
+  height: var(--phone-home-line);
+  border-radius: var(--radius-button);
+  background: var(--color-ink);
+}
+.phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result))
+  :is(.phone-status, .phone-home) {
+  background: var(--color-sky);
+}
+/* Match the backing layers too: the entering page is translucent and moves up. */
+:root .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow),
+:root .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow)
+  :is(#root, #app-actions, .auth-session, .app-shell, .auth-account-bar, .phone-status, .phone-home) {
+  background: var(--color-sky);
+}
+:root .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow)
+  #app-actions > .bottom-bar {
+  background: var(--color-sky);
+  border: 0;
+  border-radius: 0;
+}
+:root .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow)
+  #app-actions .signup-footer {
+  background: var(--color-sky);
+}
+:root .phone-display .app-shell.splash-screen {
+  padding-block: var(--space-section) var(--space-medium);
+}
+:root .phone-display .splash-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+:root .phone-display .splash-actions {
+  flex: none;
+}
+:root .phone-display .modal-backdrop {
+  padding-block: var(--phone-status-height) var(--phone-home-height);
+}
+:root .phone-display :is(.reset-dialog, .sheet) {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+/* The invitation code and actions appear together below the introduction. */
+:root .phone-display .screen-invite > .signup-title {
+  margin-top: var(--space-medium);
+  font-size: var(--phone-invite-title);
+  line-height: 1.3;
+}
+:root .phone-display .screen-invite > .signup-lead {
+  margin-top: var(--space-small);
+  font-size: var(--text-description);
+}
+:root .phone-display .screen-invite .invite-code-card {
+  margin-top: var(--page-gutter);
+  padding: var(--page-gutter);
+  gap: var(--space-small);
+  animation: invite-reveal 0.2s ease-out;
+}
+:root .phone-display .screen-invite .invite-code-value {
+  font-size: var(--phone-invite-code);
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+:root .phone-display .screen-invite .invite-code-actions {
+  margin-top: var(--space-small);
+}
+:root .phone-display .screen-invite .invite-code-actions button {
+  min-height: var(--phone-action-height);
+  font-size: var(--text-description);
+}
+:root .phone-display .screen-invite .invite-link {
+  min-width: 0;
+  margin-top: var(--space-small);
+}
+:root .phone-display .screen-invite .invite-later {
+  margin-top: var(--space-medium);
+  min-height: var(--phone-action-height);
+  font-size: var(--text-description);
+}
+@keyframes invite-reveal {
+  from { opacity: 0; transform: translateY(var(--space-medium)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-display :is(.main, .invite-code-card) {
+    animation: none;
+  }
+}
