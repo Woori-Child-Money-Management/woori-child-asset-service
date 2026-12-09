@@ -211,15 +211,26 @@
 }
 :root .agent-bar {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
 }
 :root .agent-bar > strong {
-  font-size: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-end;
+  width: 100%;
+  min-height: 2.8em;
+  font-size: var(--text-description);
+  line-height: 1.4;
   font-weight: 700;
   color: var(--color-ink);
+}
+:root .agent-bar > strong > span {
+  white-space: pre;
 }
 :root .agent-bar > i {
   width: 100%;
@@ -495,6 +506,35 @@
   background: var(--color-gray-bg);
 }
 
+/* 월 가용금액 카드: 기존 금액 표기를 유지하는 세로 계산식 */
+:root .availability-calculation {
+  display: grid;
+  gap: var(--space-medium);
+  margin: 0;
+}
+:root .availability-calculation > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-small);
+  font-size: var(--text-description);
+}
+:root .availability-calculation dt { color: var(--color-muted); }
+:root .availability-calculation dd {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+:root .availability-calculation > .availability-calculation-total {
+  padding-top: var(--space-medium);
+  border-top: 1px solid var(--color-border);
+}
+:root .availability-calculation-total :is(dt, dd) {
+  color: var(--color-primary);
+  font-weight: 700;
+}
 /* 쓸 수 있는 돈 식: 90만원 − 30만원 = 60만원 */
 :root .agent-equation {
   display: flex;
@@ -537,7 +577,8 @@
 
 /* 막대그래프 작게 (1번 화면 한 화면에 맞추기) */
 :root .agent-bars.is-compact {
-  height: 92px;
+  height: auto;
+  min-height: calc(var(--space-section) * 4);
 }
 
 /* 금액 직접 조정 (P01-2 틀) */
@@ -782,21 +823,48 @@
   color: var(--color-placeholder);
 }
 :root .chat-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-small);
 }
 :root .app-shell .chat-chip {
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 999px;
-  background: #e3edff;
-  color: #1f3f8f;
-  font-size: 15px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-medium);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: left;
+  word-break: keep-all;
+  cursor: pointer;
+}
+:root .app-shell .chat-chip::after {
+  content: "›";
+  flex: none;
+  font-size: var(--text-section);
+}
+:root .app-shell .chat-chip:not(:disabled):hover,
+:root .app-shell .chat-chip:not(:disabled):active {
+  background: var(--color-primary-soft);
+}
+:root .app-shell .chat-chip:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 :root .app-shell .chat-chip:disabled {
-  opacity: 0.45;
+  opacity: 1;
+  border-color: var(--color-border);
+  background: var(--color-disabled);
+  color: var(--color-muted);
+  cursor: default;
 }
 :root .chat-bot > time,
 :root .chat-user > time {
@@ -864,29 +932,40 @@
   align-items: center;
   gap: 8px;
   padding: 6px 6px 6px 16px;
-  border-radius: 16px;
-  background: #f1f3f6;
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
 }
-:root .app-shell .chat-bar input {
-  flex: 1;
+:root .chat-bar input {
+  flex: 1 1 0;
   min-width: 0;
+  width: 0;
+  height: 44px;
   min-height: 44px;
+  box-sizing: border-box;
+  padding: var(--space-small) 0;
   border: 0;
-  background: transparent;
-  font-size: var(--text-body);
+  border-radius: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: 400 var(--text-body) / 1.5 var(--font-sans);
+  letter-spacing: normal;
+  appearance: none;
   outline: none;
 }
-:root .app-shell .chat-bar button {
+:root .chat-bar button {
+  flex: 0 0 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 44px;
   height: 44px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 0;
   background: transparent;
+  box-shadow: none;
   color: var(--color-ink);
 }
-:root .app-shell .chat-bar button:disabled {
+:root .chat-bar button:disabled {
   color: var(--color-placeholder);
 }

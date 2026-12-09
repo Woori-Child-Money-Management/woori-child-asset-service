@@ -219,7 +219,7 @@
 /* Match the backing layers too: the entering page is translucent and moves up. */
 :root .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow),
 :root .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow)
-  :is(#root, #app-actions, .auth-session, .app-shell, .auth-account-bar, .phone-status, .phone-home) {
+  :is(#root, #app-actions, .auth-session, .app-shell, .auth-account-bar:not(.won-service-bar), .phone-status, .phone-home) {
   background: var(--color-sky);
 }
 :root .phone-display:has(.main:is(.screen-survey-intro, .screen-survey, .screen-survey-result), .server-plan, .agent-flow)

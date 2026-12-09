@@ -1,6 +1,7 @@
 import { createUuid } from "./uuid";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import ChatComposer from "./ChatComposer";
 import { AccentTitle, AgentBubble, AgentCaption, AgentCard, AgentCheck, AgentChoices, AgentCompareRow, AgentEquation, AgentFlow, AgentNumber, AgentProductRow, AgentProgress, AgentTag, AgentTrendBars, AmountStepper, Button, Icon, KeyValueRow, Notice } from "./components";
 import { financeApi, type DashboardSummary, type ServerFamily } from "./be2FinanceApi";
 import { reviewApi, type ReviewChatReply, type ReviewDecision, type ReviewEvent, type ReviewOption, type ChangeHistory } from "./be4ReviewApi";
@@ -45,7 +46,6 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
     const timers = INTRO_DELAYS.map((delay, index) => setTimeout(() => setIntro(index + 1), delay));
     return () => timers.forEach(clearTimeout);
   }, [eventLoaded]);
-  const [draft, setDraft] = useState("");
   const chatEnd = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const controller = new AbortController(); let timer: ReturnType<typeof setTimeout>;
@@ -179,16 +179,16 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
     push("user", said);
     await reply(`${chatTarget ? `${chatTarget.displayName}의 ` : ""}계획은 지금 월 ${manWon(currentMonthly)}을 넣고 있어요. 얼마로 줄일까요? 금액만 말하면 처음 정한 비율대로, "펀드는 그대로"처럼 조건을 붙이면 그 조건대로 나눠 볼게요.`, amountChips());
   });
-  const sendChat = (text = draft) => {
+  const sendChat = (text: string): boolean => {
     const message = text.trim();
-    if (!message || busyOrPreparing) return;
-    if (!chatChild) { setError("상담할 자녀를 먼저 선택해 주세요."); return; }
+    if (!message || busyOrPreparing) return false;
+    if (!chatChild) { setError("상담할 자녀를 먼저 선택해 주세요."); return false; }
     // 짧은 대화 기억: 화면에 있는 최근 대화 6줄을 같이 보내요. 서버에는 저장하지 않아요.
     const history = messages.slice(-6).map((item) => ({
       role: item.role,
       text: item.trace?.budget != null ? `${item.text} (만든 맞춤안: 월 ${item.trace.budget.toLocaleString("ko-KR")}원)` : item.text,
     }));
-    push("user", message); setDraft("");
+    push("user", message);
     void execute(async () => {
       let answer: ReviewChatReply;
       setTyping(true);
@@ -207,6 +207,7 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
       setCalcAnchor(anchor); setSelected(""); setEdits({}); setDecision(undefined);
       setChild(chatChild); setAmount(String(answer.monthlyBudgetKrw)); setRetry((n) => n + 1);
     });
+    return true;
   };
   const keepNow = () => void execute(async () => { await api.keep(eventId); back(); });
   function chip(key: ChipKey): { label: string; run: () => void } {
@@ -434,17 +435,8 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
         </button>
         <div ref={chatEnd} className="chat-end" />
       </div>
-      {createPortal(<div className="bottom-bar chat-bar">
-        <form onSubmit={(e) => { e.preventDefault(); sendChat(); }}>
-          <input value={draft} maxLength={300} placeholder="메시지를 입력해 주세요" aria-label="상담 메시지"
-            disabled={chatLocked || !canReview} onChange={(e) => setDraft(e.target.value)} />
-          <button type="submit" aria-label="보내기" disabled={chatLocked || !canReview || !draft.trim()}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-              <path d="M21 3 10 14" /><path d="M21 3 14.5 21l-4.5-7-7-4.5z" />
-            </svg>
-          </button>
-        </form>
-      </div>, document.getElementById("app-actions") ?? document.body)}
+      {createPortal(<ChatComposer disabled={chatLocked || !canReview} onSend={sendChat} />,
+        document.getElementById("app-actions") ?? document.body)}
     </AgentFlow>;
   }
 
@@ -528,11 +520,11 @@ function AvailabilityCard({ event, average, householdMonthly }: { event: ReviewE
         ]} />
       {householdMonthly != null && <>
         <div className="agent-divider" />
-        <AgentEquation items={[
-          { value: manWon(latest.availableKrw), label: `${monthLabel(latest.month)} 가용금액` }, "−",
-          { value: manWon(householdMonthly), label: "매달 넣는 돈" }, "=",
-          { value: manWon(latest.availableKrw - householdMonthly), label: "쓸 수 있는 돈", accent: true },
-        ]} />
+        <dl className="availability-calculation">
+          <div><dt>{monthLabel(latest.month)} 가용금액</dt><dd>{manWon(latest.availableKrw)}</dd></div>
+          <div><dt>매달 넣는 돈</dt><dd>− {manWon(householdMonthly)}</dd></div>
+          <div className="availability-calculation-total"><dt>쓸 수 있는 돈</dt><dd>{manWon(latest.availableKrw - householdMonthly)}</dd></div>
+        </dl>
       </>}
     </> : <>
       {average != null && <AgentNumber value={manWonParts(average)[0]} unit={`${manWonParts(average)[1]} / 월`} caption="최근 확정 분석의 월평균 가용액" />}

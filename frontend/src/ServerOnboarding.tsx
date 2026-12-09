@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, ConsentGroup, ConsentRow, Icon, Notice, SignupField } from "./components";
-import { financeApi, type DiscoveredInstitution, type InstitutionGroup, type ServerConnection, type GuardianRelationship, type ServerFamily, type ServerFamilyDetail, type ServerIssuedInvitation } from "./be2FinanceApi";
+import { financeApi, FinanceApiError, type DiscoveredInstitution, type InstitutionGroup, type ServerConnection, type GuardianRelationship, type ServerFamily, type ServerFamilyDetail, type ServerIssuedInvitation } from "./be2FinanceApi";
 import type { FlowProps } from "./Registration";
 import { restoreConsentSelection, saveConsentSelection } from "./server-consents";
 
@@ -186,7 +186,11 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
       setInvitation({ ...issued, email: email.trim() });
       setRetry((value) => value + 1);
     }
-    catch (reason) { setError(message(reason)); }
+    catch (reason) {
+      setError(reason instanceof FinanceApiError && reason.code === "INVITEE_NOT_ELIGIBLE"
+        ? "초대받을 보호자의 가입 이메일을 확인해 주세요. 본인 계정이거나 이미 다른 가족에 연결된 계정은 초대할 수 없어요."
+        : message(reason));
+    }
     finally { setBusy(false); }
   }
 
@@ -225,6 +229,7 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
     {detail && relationship && <section className="family-invite" aria-label="가족 초대">
       <div className="family-invite-head">
         <strong>{partner ? "함께 볼 가족이 연결됐어요" : "함께 볼 가족을 초대해 주세요"}</strong>
+        {!partner && me && <p>초대하는 보호자 · {me.displayName}</p>}
         <p>{partner ? `${partner.displayName}님과 같은 계획을 함께 볼 수 있어요.`
           : invitation || waitingInvitation ? "링크를 보내면 가족이 수락할 때 알려드릴게요."
             : "가족이 초대를 수락해야 같은 계획을 함께 볼 수 있어요."}</p>
@@ -249,7 +254,6 @@ function ServerFamilyStep({ s, family, api, go, footer }: Props & { api: Api }) 
         </button>
       </>}
     </section>}
-    {me?.relationship && !invitation && <Button variant="text" onClick={() => go("household-analysis")}>저장된 분석부터 이어보기</Button>}
     {footer(busy ? "저장 중…" : "다음", () => void next(), !canContinue || busy)}
   </>;
 }
@@ -259,6 +263,8 @@ function institutionChoiceId(group: string, institution: InstitutionGroup["insti
 }
 
 const groupLabel = (label: string) => label === "온라인투자연계금융·대부" ? "P2P·대부" : label;
+// 기관 목록은 서버가 모든 분야를 내려주지만, 실제로 연결되는 건 은행·카드뿐이라 두 분야만 보여줘요.
+const CONNECTABLE_GROUPS = ["은행", "카드"];
 const maskedAsset = (asset: string) => {
   const digits = asset.replace(/\D/g, "");
   return digits.length >= 4 ? `•••• ${digits.slice(-4)}` : asset;
@@ -330,7 +336,7 @@ function ServerConsents({ family, api, go, footer }: Props & { api: Api }) {
         setRestoredConnection(restored.ready);
         setRestoredSources(restored.sources);
         setReviewingConsent(false); setConsentSaved(false); setDiscovered(null);
-        setInstitutionGroups(catalog); setConnections(available.items); setPartnerId(partner);
+        setInstitutionGroups(catalog.filter(({ label }) => CONNECTABLE_GROUPS.includes(label))); setConnections(available.items); setPartnerId(partner);
         setPartnerName(otherGuardian?.displayName ?? "");
         setSelected(restored.selected);
         setCanShareDetailsWithOwner(invitedByOwner);

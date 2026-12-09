@@ -1,0 +1,65 @@
+:root .app-shell .securities-opening { display: flex; flex-direction: column; gap: var(--space-medium); padding-top: var(--space-medium); }
+:root .securities-progress { display: grid; gap: var(--space-medium); }
+:root .securities-progress > div { display: flex; justify-content: space-between; align-items: center; color: var(--color-muted); font-size: var(--text-description); }
+:root .securities-progress b { color: var(--color-primary); font-size: var(--text-section); }
+:root .securities-progress ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-small); padding: 0; margin: 0; list-style: none; }
+:root .securities-progress li { display: grid; gap: var(--space-small); color: var(--color-muted); font-size: var(--text-description); text-align: center; }
+:root .securities-progress i { display: block; height: 4px; border-radius: var(--radius-button); background: var(--color-border); }
+:root .securities-progress .is-done i { background: var(--color-primary); }
+:root .securities-progress [aria-current='step'] { font-weight: 700; color: var(--color-primary); }
+:root .app-shell .securities-section-title,
+:root .app-shell .securities-child-options h2 { margin: 0; font-size: var(--text-body); font-weight: 700; }
+:root .securities-child-options { display: grid; gap: var(--space-small); }
+:root .app-shell .securities-child { display: flex; align-items: center; gap: var(--space-medium); width: 100%; min-height: 80px; padding: var(--space-medium); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-ink); text-align: left; }
+:root .app-shell .securities-child[aria-pressed='true'] { border-color: var(--color-primary); }
+:root .securities-child > span:nth-child(2) { flex: 1; display: grid; gap: var(--space-small); }
+:root .securities-child small { color: var(--color-muted); font-size: var(--text-description); }
+:root .securities-child > svg { color: var(--color-primary); flex: none; }
+:root .securities-child-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-input); background: var(--color-sky); color: var(--color-primary); flex: none; }
+:root .app-shell .securities-benefit { flex-direction: row; align-items: flex-start; }
+:root .securities-benefit > svg { flex: none; color: var(--color-primary); }
+:root .app-shell .securities-benefit h2 { font-size: var(--text-body); margin: 0; }
+:root .app-shell .securities-benefit p { margin: var(--space-small) 0 0; font-size: var(--text-description); line-height: 1.6; color: var(--color-muted); word-break: keep-all; }
+:root .securities-verified { display: flex; gap: var(--space-small); align-items: flex-start; }
+:root .securities-verified > svg { flex: none; color: var(--color-primary); }
+:root .app-shell .securities-verified p { font-size: var(--text-description); color: var(--color-muted); margin: var(--space-small) 0 0; }
+:root .securities-info-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-small); width: 100%; font-size: var(--text-description); }
+:root .securities-info-row > span { color: var(--color-muted); }
+:root .securities-check { display: flex; align-items: flex-start; gap: var(--space-small); min-height: 44px; line-height: 1.6; font-size: var(--text-description); }
+:root .securities-opening input[type='checkbox'] { flex: none; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--color-primary); }
+:root .securities-all { border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-medium); }
+:root .securities-term { display: flex; gap: var(--space-small); align-items: flex-start; }
+:root .securities-term details { flex: 1; min-width: 0; }
+:root .securities-term summary { min-height: 44px; font-size: var(--text-description); cursor: pointer; line-height: 1.6; word-break: keep-all; }
+:root .securities-term summary small { color: var(--color-primary); margin-right: var(--space-small); }
+:root .app-shell .securities-term p { margin: var(--space-small) 0; color: var(--color-muted); font-size: var(--text-description); line-height: 1.6; }
+:root .securities-field { display: grid; gap: var(--space-small); width: 100%; }
+:root .securities-field > label { font-size: var(--text-body); font-weight: 700; }
+:root .securities-field small { font-size: var(--text-description); color: var(--color-muted); font-weight: 400; }
+:root .app-shell .securities-opening .securities-field :is(input:not([type="radio"]), select) { width: 100%; min-width: 0; min-height: 48px; padding: var(--space-small) var(--space-medium); border: 1px solid var(--color-border); border-radius: var(--radius-input); background: var(--color-surface); color: var(--color-ink); font: inherit; font-size: var(--text-body); }
+:root .securities-input { position: relative; }
+:root .app-shell .securities-opening .securities-input input { padding-right: 76px; }
+:root .securities-input > span { position: absolute; right: var(--space-medium); top: 50%; transform: translateY(-50%); color: var(--color-muted); font-size: var(--text-description); pointer-events: none; }
+:root .app-shell .securities-field .securities-suggestion { justify-self: start; min-height: 44px; padding: var(--space-small) var(--space-medium); border: 1px solid var(--color-primary); border-radius: var(--radius-button); background: var(--color-sky); color: var(--color-primary); font-size: var(--text-description); font-weight: 700; }
+:root .app-shell .securities-error { color: var(--color-error); font-size: var(--text-description); line-height: 1.6; margin: 0; }
+:root .app-shell .securities-account-card { align-items: center; text-align: center; padding-block: var(--space-section); }
+:root .securities-success { display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--radius-button); background: var(--color-primary); color: var(--color-surface); }
+:root .app-shell .securities-account-card h2 { font-size: var(--text-section); }
+:root .securities-account-number { font-size: var(--text-section); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; color: var(--color-primary); }
+:root .securities-complete-actions { display: grid; gap: var(--space-small); }
+:root .app-shell .securities-opening .button.primary { color: var(--color-surface); }
+:root .securities-opening :is(button, input, select, summary):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+:root .securities-field-title { font-size: var(--text-body); font-weight: 700; }
+:root .securities-savings-mode { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-small); margin: 0; padding: 0; border: 0; }
+:root .securities-savings-mode label { display: flex; align-items: center; justify-content: center; gap: var(--space-small); min-height: 48px; padding: var(--space-small); border: 1px solid var(--color-border); border-radius: var(--radius-input); background: var(--color-surface); font-size: var(--text-description); cursor: pointer; }
+:root .securities-savings-mode label:has(input:checked) { border-color: var(--color-primary); background: var(--color-sky); color: var(--color-primary); font-weight: 700; }
+:root .securities-savings-mode label:has(input:disabled) { color: var(--color-muted); background: var(--color-disabled); cursor: default; }
+:root .app-shell .securities-savings-mode input[type='radio'] { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--color-primary); }
+:root .securities-budget-info { display: grid; gap: var(--space-small); padding: var(--space-medium); border-radius: var(--radius-input); background: var(--color-sky); font-size: var(--text-description); }
+:root .securities-budget-info > span { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-small); color: var(--color-muted); }
+:root .securities-budget-info b { color: var(--color-ink); white-space: nowrap; }
+:root .securities-amount-options { display: flex; flex-wrap: wrap; gap: var(--space-small); }
+:root .app-shell .securities-amount-options button { min-height: 44px; padding: var(--space-small) var(--space-medium); border: 1px solid var(--color-border); border-radius: var(--radius-button); background: var(--color-surface); color: var(--color-primary); font-size: var(--text-description); }
+:root .app-shell .securities-amount-options button[aria-pressed='true'] { background: var(--color-sky); border-color: var(--color-primary); font-weight: 700; }
+:root .securities-savings-preview { display: grid; gap: var(--space-small); padding: var(--space-medium); border-radius: var(--radius-input); background: var(--color-sky); font-size: var(--text-description); color: var(--color-muted); line-height: 1.6; }
+:root .securities-savings-preview strong { color: var(--color-primary); }

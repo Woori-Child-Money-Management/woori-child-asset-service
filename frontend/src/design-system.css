@@ -338,8 +338,20 @@
   font-size: var(--text-description);
 }
 :root .notice {
+  display: flex;
+  align-items: flex-start;
   gap: 16px;
   margin-block: 16px;
+  line-height: 1.5;
+}
+:root .notice > svg {
+  flex: none;
+  display: block;
+  margin: calc((1.5em - 17px) / 2) 0 0;
+}
+:root .notice > div {
+  flex: 1;
+  min-width: 0;
 }
 :root .notice.warning {
   background: #fff5eb;
@@ -536,6 +548,9 @@
   padding: 20px;
   margin: auto;
   border-radius: var(--radius-card);
+}
+:root .app-shell .planning-prompt > .button.primary {
+  color: var(--color-surface);
 }
 :root .splash-screen {
   background: white;
@@ -988,6 +1003,13 @@
 /* 계획 준비 안내의 핵심 단어 강조 */
 :root .app-shell .plan-wait-title span {
   color: var(--color-primary);
+}
+:root .app-shell .plan-wait-title + .plan-wait-description {
+  margin: var(--space-section) 4px 0;
+  font-size: var(--text-body);
+  line-height: 1.8;
+  color: var(--color-muted);
+  word-break: keep-all;
 }
 
 /* ───────── 홈: 위 블루 + 아래 흰 시트 (Figma "01 홈 (고도화)") ───────── */
@@ -2324,6 +2346,7 @@
 :root body:has(.main.screen-survey) .bottom-bar {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 :root body:has(.main.screen-survey) .bottom-bar > small {
@@ -2335,9 +2358,11 @@
   line-height: 1.5;
   white-space: pre-line;
 }
-:root body:has(.main.screen-survey) .bottom-bar .button {
+:root body:has(.main.screen-survey) #app-actions .bottom-bar .button.primary {
   width: auto;
   flex: none;
+  margin-left: auto;
+  border-radius: var(--radius-button);
   padding: 0 28px;
 }
 
@@ -3188,7 +3213,7 @@
 :root .app-shell .dash-title {
   margin: 16px 4px 0;
   font-size: var(--text-question);
-  font-weight: 300;
+  font-weight: 700;
   line-height: 1.38;
   letter-spacing: -0.01em;
   color: var(--color-ink);
@@ -3218,11 +3243,11 @@
 }
 :root .dash-card .big-number > span {
   font-size: var(--text-display);
-  font-weight: 300;
+  font-weight: 700;
 }
 :root .dash-card .big-number > small {
-  font-size: 14px;
-  font-weight: 400;
+  font-size: var(--text-description);
+  font-weight: 300;
   color: var(--color-muted);
 }
 :root .dash-progress {
@@ -3278,6 +3303,27 @@
   align-items: center;
   gap: 20px;
 }
+:root .dash-split.dash-split-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-medium);
+}
+:root .dash-split-bar > .ratio-bar {
+  width: 100%;
+  height: 16px;
+  border-radius: var(--radius-button);
+}
+:root .dash-split-bar .dash-legend {
+  flex: none;
+  gap: var(--space-medium);
+}
+:root .dash-split-bar .dash-legend li {
+  align-items: flex-start;
+  line-height: 1.6;
+}
+:root .dash-split-bar .dash-legend li i { margin-top: 5px; }
+:root .dash-split-bar .dash-legend li span:first-of-type { min-width: 0; overflow-wrap: anywhere; }
+:root .dash-split-bar .dash-legend li span:last-child { flex: none; white-space: nowrap; font-weight: 700; }
 :root .dash-split .donut-chart {
   position: relative;
   flex: none;
@@ -5390,7 +5436,7 @@
   box-shadow: 0 0 0 10px var(--color-primary-soft);
   color: var(--color-on-primary);
 }
-:root .server-plan-check svg { stroke-width: 2.6; }
+:root .server-plan-check svg { color: var(--color-surface); stroke-width: 2.6; }
 :root .server-plan-complete .server-plan-card { margin-top: 28px; }
 :root .app-shell .server-plan-rows p { display: flex; justify-content: space-between; margin: 0; padding: 14px 0; border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: 14px; }
 :root .app-shell .server-plan-rows p:first-child { border-top: 0; }
@@ -5584,7 +5630,7 @@
   align-items: center;
   gap: 10px;
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--color-on-primary) 14%, transparent);
 }
 :root .home-a-forecast svg {
@@ -5603,6 +5649,32 @@
   background: var(--color-gray-bg);
   gap: 14px;
 }
+:root .app-shell .home-a-plan-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  min-height: 56px;
+  width: 100%;
+  padding: var(--space-small) var(--space-medium);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-primary);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: 700;
+  text-align: left;
+}
+:root .app-shell .home-a-plan-detail:hover {
+  background: var(--color-primary-soft);
+}
+:root .app-shell .home-a-plan-detail:active {
+  background: var(--color-primary-soft);
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+:root .home-a-plan-detail > svg { flex: none; }
 :root .home-a-todos-head {
   display: flex;
   align-items: baseline;
@@ -5748,6 +5820,31 @@
   height: 100%;
   background: var(--color-primary);
 }
+:root .home-a-budget-comparison { display: grid; gap: var(--space-small); }
+:root .home-a-budget-labels,
+:root .home-a-budget-values {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-small);
+  font-size: var(--text-description);
+}
+:root .home-a-budget-labels > :first-child,
+:root .home-a-budget-values > :first-child { color: var(--color-primary); }
+:root .home-a-budget-labels > :last-child,
+:root .home-a-budget-values > :last-child { color: var(--color-error); text-align: right; }
+:root .home-a-budget-values b { white-space: nowrap; }
+:root .home-a-budget-comparison .home-a-budget-gap { background: var(--color-error); }
+:root .app-shell .home-a-shortfall-note {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--text-description);
+  line-height: 1.5;
+  word-break: keep-all;
+}
+:root .app-shell .home-a-money .button.home-a-adjust-button {
+  color: var(--color-surface);
+}
 :root .home-a-rows {
   display: flex;
   flex-direction: column;
@@ -5869,6 +5966,12 @@
 }
 
 /* 우리WON과 준비하기 안내 · 금융 타임캡슐 */
+:root .app-shell:has(.main:is(.screen-won-service, .screen-capsule)) .header .icon-button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
 :root .won-service-tabs {
   display: flex;
   gap: 4px;

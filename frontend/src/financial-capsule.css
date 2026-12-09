@@ -1,0 +1,42 @@
+:root .financial-capsule-page { display: flex; flex-direction: column; gap: var(--space-medium); padding-block: var(--space-medium); }
+:root .capsule-topline { display: flex; align-items: center; justify-content: space-between; gap: var(--space-small); }
+:root .capsule-topline > span { color: var(--color-primary); font-size: var(--text-description); }
+:root .app-shell .capsule-topline button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-small); min-height: 44px; padding: var(--space-small); background: var(--color-surface); color: var(--color-primary); border: 1px solid var(--color-line); border-radius: var(--radius-button); font-size: var(--text-description); white-space: nowrap; }
+:root .app-shell .capsule-heading h1 { margin: 0; font-size: var(--text-page); font-weight: 700; line-height: 1.5; word-break: keep-all; }
+:root .app-shell .capsule-heading p { margin: var(--space-small) 0 0; color: var(--color-muted); font-size: var(--text-description); line-height: 1.7; word-break: keep-all; }
+:root .app-shell .capsule-panel { display: flex; flex-direction: column; gap: var(--space-medium); margin: 0; padding: var(--space-medium); border-radius: var(--radius-card); border: 1px solid var(--color-border); box-shadow: none; background: var(--color-surface); }
+:root .app-shell .capsule-panel h2 { display: flex; align-items: center; gap: var(--space-small); margin: 0; font-size: var(--text-body); font-weight: 700; line-height: 1.6; }
+:root .app-shell .capsule-panel > p { margin: 0; font-size: var(--text-description); line-height: 1.7; color: var(--color-muted); }
+:root .capsule-plan-label { align-self: flex-start; padding: 4px var(--space-small); color: var(--color-primary); background: var(--color-sky); border-radius: var(--radius-button); font-size: var(--text-description); }
+:root .capsule-plan-monthly { display: grid; gap: var(--space-small); }
+:root .capsule-plan-monthly > span { color: var(--color-muted); font-size: var(--text-description); }
+:root .capsule-plan-monthly > strong { color: var(--color-primary); font-size: var(--text-amount); line-height: 1.4; font-weight: 700; overflow-wrap: anywhere; }
+:root .capsule-plan-monthly small { margin-left: var(--space-small); color: var(--color-muted); font-size: var(--text-description); font-weight: 400; }
+:root .capsule-plan dl { display: grid; gap: var(--space-small); margin: 0; padding-block: var(--space-medium); border-block: 1px solid var(--color-border); }
+:root .capsule-plan dl > div { display: flex; justify-content: space-between; gap: var(--space-medium); font-size: var(--text-description); line-height: 1.7; }
+:root .capsule-plan dt { flex: none; color: var(--color-muted); }
+:root .capsule-plan dd { margin: 0; color: var(--color-ink); text-align: right; }
+:root .financial-capsule-page .field { margin: 0; }
+:root .financial-capsule-page .field input { min-width: 0; width: 100%; }
+:root .financial-capsule-page .capsule-field { margin: 0; }
+:root .app-shell .financial-capsule-page textarea { border-radius: var(--radius-input); font: inherit; font-size: var(--text-body); color: var(--color-ink); background: var(--color-surface); }
+:root .capsule-writing-hints { display: grid; gap: var(--space-small); padding: var(--space-medium); border-radius: var(--radius-input); background: var(--color-sky); font-size: var(--text-description); line-height: 1.6; color: var(--color-muted); }
+:root .capsule-writing-hints strong { font-weight: 700; color: var(--color-primary); }
+:root .app-shell .capsule-fineprint { display: flex; align-items: flex-start; gap: var(--space-small); margin: 0; font-size: var(--text-description); font-weight: 400; line-height: 1.7; color: var(--color-muted); word-break: keep-all; }
+:root .capsule-fineprint svg { flex: none; margin-top: 4px; }
+:root .app-shell .capsule-envelope { border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); overflow: hidden; }
+:root .app-shell .capsule-envelope-cover { display: flex; flex-direction: column; gap: var(--space-small); width: 100%; padding: var(--space-medium); background: var(--color-surface); border: 0; color: var(--color-ink); text-align: left; }
+:root .capsule-envelope-stamp { display: grid; place-items: center; align-self: flex-end; width: 44px; height: 44px; border: 1px dashed var(--color-primary-mid); border-radius: var(--radius-input); color: var(--color-primary); background: var(--color-sky); }
+:root .capsule-envelope-caption { color: var(--color-primary); font-size: var(--text-description); font-weight: 700; }
+:root .capsule-envelope-cover > strong { font-size: var(--text-section); font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; }
+:root .capsule-envelope-cover > :is(span:not(.capsule-envelope-stamp, .capsule-envelope-caption), small) { font-size: var(--text-description); font-weight: 400; line-height: 1.7; color: var(--color-muted); }
+:root .capsule-letter { padding: var(--space-medium); border-top: 1px dashed var(--color-line); }
+:root .capsule-letter .capsule-plan { background: var(--color-gray-bg); }
+:root .app-shell .capsule-letter-to { margin: var(--space-section) 0 var(--space-medium); color: var(--color-primary); font-size: var(--text-body); font-weight: 700; }
+:root .app-shell .capsule-letter-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-body); line-height: 1.9; color: var(--color-ink); }
+:root .app-shell .capsule-letter-date { margin: var(--space-section) 0 0; color: var(--color-muted); font-size: var(--text-description); text-align: right; }
+:root .app-shell .capsule-empty { align-items: center; padding-block: var(--space-section); text-align: center; }
+:root .capsule-empty > svg { color: var(--color-primary); }
+:root .capsule-child-select { display: grid; gap: var(--space-small); font-size: var(--text-description); color: var(--color-muted); }
+:root .capsule-child-select select { min-height: 44px; padding: var(--space-small); border: 1px solid var(--color-border); border-radius: var(--radius-input); background: var(--color-surface); color: var(--color-ink); }
+:root .financial-capsule-page :is(button, input, textarea, select):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }

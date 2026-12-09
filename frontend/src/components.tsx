@@ -961,7 +961,7 @@ export function AgentTrendBars({ bars, label, compact = false }: {
         const tone = index === 0 ? "is-base" : index === bars.length - 1 ? "is-current" : "";
         return (
           <div className={`agent-bar ${tone}`} key={`${bar.label}-${index}`}>
-            <strong>{manWon(bar.amount)}</strong>
+            <strong>{manWon(bar.amount).split(" ").map((part, partIndex) => <span key={partIndex}>{partIndex > 0 ? " " : ""}{part}</span>)}</strong>
             <i style={{ height: `${Math.max(4, (Math.max(0, bar.amount) / max) * (compact ? 50 : 100))}px` }} />
             <span>{bar.label}</span>
           </div>

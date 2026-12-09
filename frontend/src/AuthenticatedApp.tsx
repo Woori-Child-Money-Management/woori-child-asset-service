@@ -113,13 +113,10 @@ export default function AuthenticatedApp() {
     {contentView === "home" ? <DemoBankHome name={account.displayName} animate={animateHome}
       onMenu={() => navigate("menu")} onService={openFamilyService} /> : <div className="auth-session">
     <header className="auth-account-bar won-service-bar">
+      <strong className="won-service-name">우리 아이 첫 WON</strong>
       <button type="button" className="won-service-menu" aria-label="전체 메뉴" onClick={() => navigate("menu")}>
         <Icon name="menu" />
       </button>
-      <strong className="won-service-name">우리 아이 첫 WON</strong>
-      <Button variant="text" disabled={ending} onClick={() => void logout()}>
-        {ending ? "로그아웃 중…" : "로그아웃"}
-      </Button>
     </header>
     {logoutError && <div className="auth-account-error"><Notice warning>{logoutError}</Notice></div>}
     {contentView === "family-service" && <FamilyServiceEntry
