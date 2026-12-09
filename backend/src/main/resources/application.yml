@@ -22,6 +22,15 @@ spring:
           model: ${OLLAMA_MODEL:qwen3.5:9b-q4_K_M}
           num-ctx: ${OLLAMA_NUM_CTX:8192}
           think-option: FALSE
+    retry:
+      # Spring AI 재시도는 Ollama 호출에만 쓰인다(OpenAI는 SDK의 max-retries를 쓴다).
+      # 기본값(10회, 최대 3분 대기)은 작업 Lease 5분을 넘는다. 호출당 최대 대기 =
+      # read-timeout x (1 + max-attempts) + backoff = 25s x 2 + 1s. Agent 최대 5회 호출이 5분 안에 끝난다.
+      max-attempts: ${OLLAMA_MAX_RETRIES:1}
+      backoff:
+        initial-interval: ${OLLAMA_RETRY_BACKOFF:1s}
+        multiplier: 2
+        max-interval: 5s
     openai:
       # 키는 Secrets Manager에서 APP 서버의 backend.env로만 전달한다. 기본값을 두지 않는다.
       api-key: ${OPENAI_API_KEY:}
@@ -56,8 +65,14 @@ server:
   port: ${SERVER_PORT:8080}
 
 llm:
+  # 추론 서버 위치 라벨: ollama는 local | onprem | aws, openai는 external. Provider와 따로 기록하고 조합만 검증한다.
+  target: ${LLM_TARGET:}
+  ollama:
+    # SSH 터널·GPU 서버가 멈춰도 호출이 무한정 기다리지 않게 한다. 모델 첫 적재(cold)는 이보다 길 수 있다.
+    connect-timeout: ${OLLAMA_CONNECT_TIMEOUT:5s}
+    read-timeout: ${OLLAMA_READ_TIMEOUT:25s}
   guard:
-    # 외부 Provider에만 적용한다. APP 서버(프로세스)별 값이다.
+    # max-concurrent-calls는 모든 Provider에, 나머지는 외부 Provider에만 적용한다. APP 서버(프로세스)별 값이다.
     daily-token-limit: ${LLM_DAILY_TOKEN_LIMIT:300000}
     max-concurrent-calls: ${LLM_MAX_CONCURRENT_CALLS:4}
     acquire-timeout: ${LLM_ACQUIRE_TIMEOUT:10s}
