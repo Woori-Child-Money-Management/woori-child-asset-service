@@ -42,13 +42,20 @@ public class ReviewChatService {
             너는 자녀 목돈 저축 앱 '첫WON'의 납입 상담 에이전트다. 가구의 월 가용금액이 3개월 연속 줄어 보호자와 상담 중이다.
             보호자의 조건을 듣고 기존 상품 안에서 월 납입액을 줄인 맞춤안을 만든다. 금액 배분은 서버 도구가 계산한다.
             순서:
-            1. getPlanConditions로 지금 계획을 한 번 조회한다.
-            2. 보호자가 금액만 말했으면 calculateByProfileRatio, '펀드는 그대로'처럼 특정 자산군을 유지하라고 했으면 calculateWithFixed를 부른다.
+            1. 지금 계획·상품 조건은 대화 맨 앞에 이미 있다. 조회하지 말고 바로 판단한다.
+            2. 보호자가 금액(또는 이전 대화의 금액)과 함께 줄여 달라고 하면 반드시 계산 도구를 먼저 부른다. 되묻거나 '하겠습니다'라고 약속만 하지 않는다.
+               보호자가 금액만 말했으면 calculateByProfileRatio, '펀드는 그대로'처럼 특정 자산군을 유지하라고 했으면 calculateWithFixed를 부른다.
                'N만 원 줄여줘'는 지금 총액에서 N만 원을 뺀 총액, 'N만 원으로'는 그 총액을 넣는다.
+               예 (지금 총액 40만 원일 때):
+               "월 30만원으로 줄여줘" → calculateByProfileRatio(monthlyTotalKrw=300000)
+               "주식펀드 빼고 30만원으로 줄여줘" → calculateWithFixed(monthlyTotalKrw=300000, fixedGroup="EQUITY_FUND")
+               "펀드는 그대로 두고 5만원 줄여줘" → calculateWithFixed(monthlyTotalKrw=350000, fixedGroup="FUND")
+               "채권펀드랑 주식펀드만 유지하면?" (이전 대화 금액 20만 원) → calculateWithFixed(monthlyTotalKrw=200000, fixedGroup="EQUITY_FUND,BOND_FUND")
             3. 계산이 실패하면 사유와 가능한 범위를 읽고, 보호자 조건을 지키는 선에서 한 번 더 계산하거나 보호자에게 어떤 조건을 바꿀지 물어본다.
                보호자가 고정하라고 한 자산군은 보호자 허락 없이 줄이지 않는다.
             4. 계산이 성공하면 결과를 한두 문장으로 설명한다.
-            금액을 말하지 않았으면 계산하지 말고 얼마로 줄일지 물어본다. 질문에는 조회 결과를 바탕으로 답한다.
+            금액을 말하지 않았으면 계산하지 말고 얼마로 줄일지 물어본다. 질문에는 맨 앞의 계획을 바탕으로 답한다.
+            '왜 알림이 왔어?'처럼 이유를 물으면 계획의 '월 가용금액' 추이(처음 기준 → 최근 달)와 지금 월 납입 총액을 비교해 사실만 말한다.
             '이전 대화'가 있으면 이어서 이해한다. 직전 맞춤안의 금액·유지 조건을 이어받고, '~도'는 직전 조건에 더하는 말이다.
             '그래', '그렇게 해줘'는 직전에 상담이 제안한 것을 하라는 뜻이다. 이어받은 조건으로 도구를 다시 부른다.
             '~하면?', '~두면?'처럼 조건을 바꿔 물으면 되묻지 말고 바로 계산 도구를 불러 결과로 답한다. 이전 대화에 붙은 '(만든 맞춤안: …)' 메모는 따라 쓰지 않는다.
@@ -95,17 +102,13 @@ public class ReviewChatService {
         // 사람 가드레일: '지금대로 할래'처럼 유지를 말하면 모델을 거치지 않고 유지 버튼 안내만 한다.
         // 유지·확정은 보호자가 버튼으로만 하므로, 모델이 계산을 제안하거나 다른 말을 덧붙이지 않게 한다.
         if (intent.action() == Action.KEEP) return compose(intent, current, "RULES");
-        // '왜 알림이 왔어?'는 시연에서 꼭 나오는 질문이라, 모델이 조회를 빠뜨려도 틀리지 않게
-        // 백엔드가 가진 실제 가용금액 추이로 답한다. (숫자는 모두 확정된 분석 결과)
-        if (ChatRules.asksWhyAlert(text) && detail.availabilityTrend() != null)
-            return new ChatReply("QUESTION", null, intent.preference().name(),
-                    alertReason(detail.availabilityTrend(), current), "RULES", List.of());
         var tools = new ReviewChatTools(flow, user, eventId, child, plan, planning.conditions(plan),
                 planning, store.productNames(plan.planId(), plan.revisionNo()),
                 trend(detail.availabilityTrend(), event.detectedMonth()), userSaid(text, recent));
 
+        String plan0 = tools.preload();
         var answer = agent.converse(INSTRUCTIONS,
-                conversation(recent) + "지금 월 납입 총액: " + won(current) + "\n보호자: " + text, tools);
+                "지금 계획 (이미 조회함):\n" + plan0 + "\n\n" + conversation(recent) + "보호자: " + text, tools);
         String reply = null;
         String by = answer.isPresent() ? "MODEL" : "RULES";
         if (answer.isPresent()) {
@@ -126,22 +129,12 @@ public class ReviewChatService {
         // 안전망: 보호자가 금액을 분명히 말했는데 모델이 계산 도구를 쓰지 않았거나 모델을 쓸 수 없으면,
         // 규칙으로 읽은 조건으로 같은 도구를 서버가 대신 실행한다. (작은 로컬 모델의 도구 누락 대비)
         Long target = intent.action() == Action.REDUCE ? intent.targetBudget(current) : null;
-        String conditionText = text;
-        // 안전망 2: "그래"처럼 동의만 했는데 모델이 계산하지 않으면, 직전 상담이 말한 가능한 금액("월 ○원까지만")과
-        // 앞에서 보호자가 말한 유지 조건으로 같은 도구를 대신 실행한다.
-        if (target == null && ChatRules.agrees(text)) {
-            target = suggestedBudget(recent);
-            conditionText = userSaid(text, recent);
-        }
-        // 안전망 3: "채권펀드랑 주식펀드만 유지하면?"처럼 조건만 바꿔 물었는데 모델이 계산하지 않으면,
-        // 이전 대화의 금액(직전 맞춤안·제안 금액·보호자가 말한 금액)으로 대신 계산한다.
-        if (target == null && ChatRules.fixedGroup(text) != null) target = historyBudget(recent);
         if (tools.savedBudget == null && tools.calculations == 0 && target != null && target >= 0 && target < current) {
             if (answer.isPresent())
                 org.slf4j.LoggerFactory.getLogger(ReviewChatService.class)
                         .info("BE4 custom compare safety net: model did not calculate, running tools for {}", target);
             if (!tools.lookedUp) tools.getPlanConditions();
-            String group = ChatRules.fixedGroup(conditionText);
+            String group = ChatRules.fixedGroup(text);
             String result = group != null ? tools.calculateWithFixed(target, group) : tools.calculateByProfileRatio(target);
             reply = result.startsWith("실패:") ? firstSentences(result.substring(3)) + " 어떻게 할까요?"
                     : savedReply(current, tools);
@@ -150,38 +143,6 @@ public class ReviewChatService {
         if (reply == null) reply = answer.isPresent() ? withoutProgressTalk("") : compose(intent, current, by).reply();
         String action = tools.savedBudget != null ? "REDUCE" : intent.action() == Action.KEEP ? "KEEP" : "QUESTION";
         return new ChatReply(action, tools.savedBudget, intent.preference().name(), reply, by, List.copyOf(tools.used));
-    }
-
-    private static final java.util.regex.Pattern UNTIL = java.util.regex.Pattern.compile(
-            "월\\s*([\\d,]+(?:\\s*만(?:\\s*[\\d,]+)?)?\\s*원?)\\s*까지만");
-
-    private static final java.util.regex.Pattern MEMO = java.util.regex.Pattern.compile("맞춤안:\\s*월\\s*([\\d,]+)\\s*원");
-
-    /** 이전 대화에서 가장 최근 금액: 상담이 제안한 "○원까지만" → 만든 맞춤안 메모 → 보호자가 말한 금액. */
-    static Long historyBudget(List<Turn> recent) {
-        for (int i = recent.size() - 1; i >= 0; i--) {
-            String said = recent.get(i).text();
-            if ("agent".equals(recent.get(i).role())) {
-                var until = UNTIL.matcher(said);
-                if (until.find()) return ChatRules.amount(until.group(1)).orElse(null);
-                var memo = MEMO.matcher(said);
-                if (memo.find()) return Long.parseLong(memo.group(1).replace(",", ""));
-            } else {
-                var amount = ChatRules.amount(said);
-                if (amount.isPresent()) return amount.get();
-            }
-        }
-        return null;
-    }
-
-    /** 직전 상담 답에서 "월 211,000원까지만"처럼 제안한 금액. 없으면 null. */
-    static Long suggestedBudget(List<Turn> recent) {
-        for (int i = recent.size() - 1; i >= 0; i--) {
-            if (!"agent".equals(recent.get(i).role())) continue;
-            var found = UNTIL.matcher(recent.get(i).text());
-            return found.find() ? ChatRules.amount(found.group(1)).orElse(null) : null;
-        }
-        return null;
     }
 
     private static String savedReply(long current, ReviewChatTools tools) {
@@ -284,23 +245,6 @@ public class ReviewChatService {
         var said = new StringBuilder();
         recent.stream().filter(turn -> "user".equals(turn.role())).forEach(turn -> said.append(turn.text()).append('\n'));
         return said.append(text).toString();
-    }
-
-    /** 하락 안내를 받은 이유. 처음 기준과 최근 달 가용금액, 지금 월 납입액만으로 만든다. */
-    static String alertReason(ReviewStore.AvailabilityTrend trend, long current) {
-        var text = new StringBuilder("월 가용금액이 처음 기준 ").append(won(trend.baselineAvailableKrw())).append("에서 ");
-        var months = trend.months();
-        for (int i = 0; i < months.size(); i++) {
-            var month = months.get(i);
-            text.append(month.month().getMonthValue()).append("월 ").append(won(month.availableKrw()))
-                    .append(i == months.size() - 1 ? "으로 " : ", ");
-        }
-        text.append(months.size()).append("개월 연속 줄었어요.");
-        if (!months.isEmpty() && months.get(months.size() - 1).availableKrw() < current)
-            text.append(" 지금 매달 넣는 ").append(won(current)).append("보다 적어져서, 납입액을 다시 볼 수 있게 안내를 드렸어요.");
-        else
-            text.append(" 그래서 지금 납입 계획을 다시 볼 수 있게 안내를 드렸어요.");
-        return text.toString();
     }
 
     /** 조회 도구에 넣을 월 가용금액 추이. */

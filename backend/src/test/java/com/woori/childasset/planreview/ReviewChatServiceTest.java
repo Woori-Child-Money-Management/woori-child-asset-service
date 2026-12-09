@@ -110,21 +110,6 @@ class ReviewChatServiceTest {
     }
 
     @Test
-    void whyTheAlertCameIsAnsweredFromTheRealTrend() {
-        assertThat(ChatRules.asksWhyAlert("왜 이런 알림이 왔어?")).isTrue();
-        assertThat(ChatRules.asksWhyAlert("이 안내는 무슨 뜻이야")).isTrue();
-        assertThat(ChatRules.asksWhyAlert("월 35만 원으로 줄여줘")).isFalse();
-        assertThat(ChatRules.asksWhyAlert("왜 펀드만 줄었어?")).isFalse();
-        var trend = new ReviewStore.AvailabilityTrend(500_000, List.of(
-                new ReviewStore.MonthlyAvailability(java.time.YearMonth.of(2026, 12), 450_000),
-                new ReviewStore.MonthlyAvailability(java.time.YearMonth.of(2027, 1), 380_100),
-                new ReviewStore.MonthlyAvailability(java.time.YearMonth.of(2027, 2), 357_100)));
-        assertThat(ReviewChatService.alertReason(trend, 400_000)).isEqualTo(
-                "월 가용금액이 처음 기준 50만 원에서 12월 45만 원, 1월 380,100원, 2월 357,100원으로 3개월 연속 줄었어요."
-                        + " 지금 매달 넣는 40만 원보다 적어져서, 납입액을 다시 볼 수 있게 안내를 드렸어요.");
-    }
-
-    @Test
     void keepingOnlyTheStockFundIsUnderstood() {
         var intent = ChatRules.interpret("주식펀드 빼고 20만원으로 줄이면?", 400_000);
         assertThat(intent.action()).isEqualTo(Action.REDUCE);
@@ -162,18 +147,6 @@ class ReviewChatServiceTest {
         assertThat(ChatRules.mentionsGroup(said, "EQUITY_FUND")).isTrue();
         assertThat(said).doesNotContain("채권형 펀드도 줄일까요");
         assertThat(ReviewChatService.recent(null)).isEmpty();
-        assertThat(ChatRules.agrees("그래")).isTrue();
-        assertThat(ChatRules.agrees("응 그렇게 해줘")).isFalse();
-        assertThat(ChatRules.agrees("그렇게 해줘")).isTrue();
-        assertThat(ChatRules.agrees("그래도 20만원은 너무 적어")).isFalse();
-        assertThat(ReviewChatService.suggestedBudget(List.of(new ReviewChatService.Turn("user", "20만원?"),
-                new ReviewChatService.Turn("agent", "펀드는 그대로 두고 줄이면 상품별 최소 납입액 때문에 월 211,000원까지만 줄일 수 있어요(최대 189,000원 감액). 어떻게 할까요?"))))
-                .isEqualTo(211_000L);
-        assertThat(ReviewChatService.suggestedBudget(List.of(new ReviewChatService.Turn("agent", "얼마로 줄일까요?")))).isNull();
-        assertThat(ReviewChatService.historyBudget(List.of(new ReviewChatService.Turn("user", "주식펀드 빼고 20만원으로 줄이면?"),
-                new ReviewChatService.Turn("agent", "주식형 펀드는 그대로 두고 나눴어요. (만든 맞춤안: 월 200,000원)")))).isEqualTo(200_000L);
-        assertThat(ReviewChatService.historyBudget(List.of(new ReviewChatService.Turn("user", "25만원으로 해줘")))).isEqualTo(250_000L);
-        assertThat(ReviewChatService.historyBudget(List.of())).isNull();
         assertThat(ReviewChatService.withoutDoneClaims("채권 펀드와 주식 펀드는 그대로 두고 20만 원으로 줄인 맞춤형 계획을 만들겠습니다.")).isEmpty();
         assertThat(ChatRules.fixedGroup("주식펀드 빼고 20만원으로\n채권펀드랑 주식펀드만 유지하면?\n그래")).isEqualTo("FUND");
         assertThat(ReviewChatService.withoutProgressTalk("두 펀드를 유지할게요. 지금부터 다시 계산해 볼게요."))
@@ -182,6 +155,15 @@ class ReviewChatServiceTest {
                 .isEqualTo("어떻게 할까요?");
         assertThat(ReviewChatService.withoutProgressTalk("채권형 펀드도 그대로 둘게요. (만든 맞춤안: 월 200,000원)"))
                 .isEqualTo("채권형 펀드도 그대로 둘게요.");
+    }
+
+    @Test
+    void planIsPreloadedSoTheModelCanCalculateFirst() {
+        var tools = tools();
+        assertThat(tools.preload()).contains("지금 월 납입 총액");
+        assertThat(tools.used).doesNotContain("getPlanConditions");
+        assertThat(tools.calculateByProfileRatio(40)).contains("원 단위 정수");
+        assertThat(tools.getPlanConditions()).contains("이미 조회했어요");
     }
 
     @Test

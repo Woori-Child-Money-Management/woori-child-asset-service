@@ -25,15 +25,7 @@ public final class ChatRules {
     private static final Pattern QUESTION = Pattern.compile("\\?|왜|뭐|무엇|어떻게|얼마나|언제|설명|알려\\s*줘|궁금");
     private static final Pattern PROTECT = Pattern.compile("유지|그대로|지키|살리|남기|줄이지\\s*말|건드리지\\s*말|빼고|제외");
 
-    private static final Pattern WHY_ALERT = Pattern.compile(
-            "(왜|이유|무슨|어째서).*(알림|안내)|(알림|안내).*(왜|이유|뭐야|뭔데|무슨)");
-
     private ChatRules() {}
-
-    /** '왜 이런 알림이 왔어?'처럼 하락 안내를 받은 이유를 묻는지. */
-    public static boolean asksWhyAlert(String text) {
-        return text != null && WHY_ALERT.matcher(text).find();
-    }
 
     /** 문장에서 원 단위 금액 하나를 읽는다. "30만", "35만 5천원", "300,000원", "5천원". */
     public static Optional<Long> amount(String text) {
@@ -64,15 +56,6 @@ public final class ChatRules {
             case "DEPOSIT", "예적금" -> DEPOSIT.matcher(text).find();
             default -> false;
         };
-    }
-
-    private static final Pattern AGREE = Pattern.compile(
-            "^(그래|응|어|네|예|좋아|좋아요|ㅇㅇ|오케이|ok|okay|그렇게|그걸로|그거로|해\\s*줘|해\\s*주세요)(\\s*(해|해줘|해\\s*주세요|할게|하자|요))?[\\s!.~요]*$",
-            Pattern.CASE_INSENSITIVE);
-
-    /** "그래", "응", "그렇게 해줘"처럼 짧게 동의만 했는지. */
-    public static boolean agrees(String text) {
-        return text != null && text.strip().length() <= 12 && AGREE.matcher(text.strip()).matches();
     }
 
     /** 안전망용: 보호자가 그대로 두라고 한 자산군. 주식형·채권형 펀드 하나만 말하면 그 펀드만, 아니면 펀드 전체. */

@@ -60,15 +60,29 @@ public class ReviewChatTools {
     }
 
     @Tool(name = "getPlanConditions",
-            description = "지금 계획을 조회한다. 월 납입 총액, 예적금·펀드 합계, 최초 투자성향과 목표 비율, 상품별 현재(최대)·최소 납입액과 납입 단위, 월 가용금액 추이를 돌려준다. 계산 전에 한 번 호출한다.")
+            description = "지금 계획을 다시 조회한다. 같은 내용이 대화 맨 앞에 이미 있으니 보통은 부르지 않는다.")
     public String getPlanConditions() {
         return out(lookup());
+    }
+
+    /**
+     * 계획·상품 조건을 처음부터 모델에게 같이 넘긴다. 작은 모델은 '조회 → 계산' 두 단계에서 조회 뒤에 멈추는 일이 많아,
+     * 조회 단계를 없애 첫 행동이 바로 계산 도구 선택이 되게 한다. (도구 호출 기록에는 넣지 않는다)
+     */
+    public String preload() {
+        String text = lookupText();
+        lookedUp = true;
+        return out(text);
     }
 
     private String lookup() {
         used.add("getPlanConditions");
         if (lookedUp) return "이미 조회했어요. 앞의 조회 결과를 쓰세요.";
         lookedUp = true;
+        return lookupText();
+    }
+
+    private String lookupText() {
         var text = new StringBuilder();
         text.append("지금 월 납입 총액: ").append(won(plan.budgetKrw())).append('\n');
         var totals = ReductionStrategies.groupTotals(conditions, Map.of());
