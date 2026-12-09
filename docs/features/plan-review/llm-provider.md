@@ -46,7 +46,7 @@ GPU Terraform(`security-ai.tf`, `benchmark/`), VPC, ALB, RDS, ASG, 온프레미�
 | 값 | 동작 |
 |---|---|
 | `LLM_PROVIDER=ollama` (로컬 기본값) | 기존 Ollama 사용. 전송 검사와 비용 상한은 적용하지 않는다. |
-| `LLM_PROVIDER=openai` (운영 compose 현재 값) | OpenAI 사용. `OPENAI_API_KEY`가 없으면 **기동에 실패한다**. 빈 키를 넣으면 SDK가 인증 없이 호출하므로 기동 단계에서 막는다. |
+| `LLM_PROVIDER=openai` (전환 전 운영 값) | OpenAI 사용. `OPENAI_API_KEY`가 없으면 **기동에 실패한다**. 빈 키를 넣으면 SDK가 인증 없이 호출하므로 기동 단계에서 막는다. |
 | `LLM_PROVIDER=none` | ChatModel을 만들지 않는다. AI 검토만 `FAILED`나 503으로 끝나고 일반 금융 API는 정상 동작한다. |
 
 - 값이 없거나 알 수 없는 값이면 기동에 실패한다. 두 starter의 자동 설정은 값이 없으면 모두 켜지기 때문이다.
@@ -102,7 +102,7 @@ GPU Terraform(`security-ai.tf`, `benchmark/`), VPC, ALB, RDS, ASG, 온프레미�
 
 ## 7. AWS GPU(Option A) Ollama 전환 절차
 
-2026-12-09 진행 상태: 1단계는 완료했다(사용자 승인 후 Terraform apply). 2단계 compose 변경과 배포, 3단계 Agent 측정은 남았다.
+2026-12-10 진행 상태: 1단계는 완료했다(사용자 승인 후 Terraform apply). 2단계 compose 변경은 전환 PR에 있고, 이 PR은 Ollama timeout·재시도 보완(PR #74)이 `main`에 함께 올라간 뒤 배포한다. 3단계 Agent 측정은 배포 뒤에 한다.
 
 1. `infra/aws/terraform/prod/ai_gpu.tf`로 Private GPU EC2를 만든다. 기존 `security-ai.tf`의 AI SG(APP SG에서만 11434 허용)를 쓰고, IAM은 SSM 권한만 준다. Bootstrap(`templates/ai-user-data.sh`)은 체크섬을 고정한 Ollama v0.40.21을 설치하고 `qwen3.5:9b-q4_K_M`을 받는다. `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`, context 8192, `OLLAMA_KEEP_ALIVE=-1`로 두고, `ollama-warmup.service`가 부팅·재시작 때마다 모델을 미리 적재한다.
    - 결과: `i-095c217f7766dfd5b`(g4dn.xlarge, Tesla T4 16GB), `http://10.0.11.144:11434`(`terraform output aws_ai_ollama_base_url`). 33/33 레이어가 GPU에 적재됐다(VRAM 약 6.6GB).
