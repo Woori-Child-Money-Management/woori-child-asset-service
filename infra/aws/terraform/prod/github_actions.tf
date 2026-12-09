@@ -91,6 +91,16 @@ resource "aws_iam_role_policy" "github_build" {
         ]
 
         Resource = "${aws_s3_bucket.deployment_artifacts.arn}/releases/*"
+      },
+      {
+        Sid    = "ReadCurrentRelease"
+        Effect = "Allow"
+
+        Action = [
+          "s3:GetObject"
+        ]
+
+        Resource = "${aws_s3_bucket.deployment_artifacts.arn}/state/current.json"
       }
     ]
   })
