@@ -96,7 +96,7 @@ export function PlanDonut({
       className={`donut direct-donut ${large ? "large" : ""}`}
       role="img"
       aria-label={label}
-      style={{ background: total > 0 ? `conic-gradient(${stops})` : "#E5E7EB" }}
+      style={{ background: total > 0 ? `conic-gradient(${stops})` : "var(--color-chart-empty)" }}
     >
       <div>{children}</div>
     </div>

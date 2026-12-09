@@ -173,7 +173,7 @@ public final class FinanceAnalysisConfirmation {
 
     static Stored complete(AnalysisDraft draft, Calculated calculated, UUID actorId, String scopeVersion,
                            Instant now, Stored previous) {
-        var scope = draft.collection().quality().stream().map(quality -> quality.scope()).collect(Collectors.toUnmodifiableSet());
+        var scope = draft.sourceSnapshot().grants();
         var comparison = compare(draft, calculated, scopeVersion, scope, previous);
         var analysis = new ConfirmedAnalysis(draft.analysisId(), draft.familyId(), "CONFIRMED", draft.availabilityCode(),
                 draft.analysisMonths(), draft.scopeSummary(), calculated.income(), calculated.expenses(),

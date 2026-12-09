@@ -19,11 +19,13 @@ final class ReviewResponses {
                        ReviewStore.AvailabilityTrend availabilityTrend) {}
     record ChildReview(UUID reviewId, UUID childId, UUID planId, int baseRevisionNo, String proposalStatus, Long revisedMonthlyBudgetKrw,
                        List<Option> options, String approvalStatus, OffsetDateTime expiresAt) {}
-    record Option(UUID optionId, boolean canConfirm, Comparison comparison) {}
+    /** strategy: AI_ALLOCATION(내 조건으로 비교한 AI 맞춤안), KEEP_RATIO(비율 유지안), RETURN_SUPPORT(수익 보완안), DIRECT(보호자 직접 수정), 알 수 없으면 null */
+    record Option(UUID optionId, boolean canConfirm, Comparison comparison, String strategy) {}
     record Change(String planItemId, String productName, long beforeMonthlyKrw, long afterMonthlyKrw) {}
     record Comparison(LocalDate targetDate, long beforeMonthlyKrw, long afterMonthlyKrw, long remainingCutKrw,
                       Long beforeExpectedAmountKrw, Long afterExpectedAmountKrw, Long beforeShortfallKrw,
-                      Long afterShortfallKrw, List<Change> changes, List<String> violations, String explanation) {}
+                      Long afterShortfallKrw, List<Change> changes, List<String> violations, String explanation,
+                      List<Change> kept) {}
 
     static Calculated calculated(ReviewStore.Review r) {
         return new Calculated(r.reviewId(), r.childId(), r.planId(), r.baseRevisionNo(), r.proposalStatus());
@@ -50,11 +52,26 @@ final class ReviewResponses {
         var changes = c.after().keySet().stream().sorted()
                 .filter(id -> !Objects.equals(c.before().get(id), c.after().get(id)))
                 .map(id -> new Change(id, names.get(id), c.before().get(id), c.after().get(id))).toList();
+        // 금액이 그대로인 상품(예: '펀드는 그대로' 조건)도 화면에서 '유지'로 보여준다.
+        var kept = c.after().keySet().stream().sorted()
+                .filter(id -> Objects.equals(c.before().get(id), c.after().get(id)))
+                .map(id -> new Change(id, names.get(id), c.before().get(id), c.after().get(id))).toList();
         var before = c.current();
         var after = c.proposed();
         var comparison = new Comparison(goalDate, before.monthlyKrw(), after.monthlyKrw(), c.remainingCutKrw(),
                 before.expectedKrw(), after.expectedKrw(), before.shortfallKrw(), after.shortfallKrw(),
-                changes, List.of(), option.explanation());
-        return new Option(option.optionId(), c.remainingCutKrw() == 0, comparison);
+                changes, List.of(), option.explanation(), kept);
+        return new Option(option.optionId(), c.remainingCutKrw() == 0, comparison, strategy(option));
+    }
+
+    private static String strategy(ReviewStore.Option option) {
+        if ("보호자 직접 비교".equals(option.explanation())) return "DIRECT";
+        if (option.evidence() == null) return null;
+        return switch (option.evidence().comparisonNumber()) {
+            case 1 -> "KEEP_RATIO";
+            case 2 -> "RETURN_SUPPORT";
+            case 3 -> "AI_ALLOCATION";
+            default -> null;
+        };
     }
 }

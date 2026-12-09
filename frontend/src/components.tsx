@@ -14,6 +14,7 @@ export function Icon({
   const paths: Record<string, ReactNode> = {
     arrow: <path d="m9 5 7 7-7 7" />,
     back: <path d="m14 5-7 7 7 7M7 12h14" />,
+    menu: <path d="M4 6h16M4 12h16M4 18h16" />,
     check: <path d="m5 12 4 4L19 6" />,
     plus: <path d="M12 5v14M5 12h14" />,
     child: (
@@ -268,10 +269,10 @@ export function Switcher({ parent, onChange }: { parent: Parent; onChange: (p: P
   );
 }
 export const colors: Record<Category, string> = {
-  예금: "var(--color-primary)",
-  적금: "var(--color-primary-mid)",
-  펀드: "var(--color-primary-soft)",
-  보험: "var(--color-level-below)",
+  예금: "var(--color-chart-5)",
+  적금: "var(--color-chart-1)",
+  펀드: "var(--color-chart-2)",
+  보험: "var(--color-chart-4)",
 };
 export function Chart({ amounts }: { amounts: State["amounts"] }) {
   const sum = Object.values(amounts).reduce((a, b) => a + b, 0);
@@ -550,8 +551,8 @@ export function ApprovalCard({
 /* ───────── 홈 (Figma: Chart/Monthly, Notice/Forecast, Legend/Item, Row/Key-value) ───────── */
 
 /**
- * 진행 막대 위를 아이가 걸어가는 모션. ratio(0~1) 위치까지 걸어가서 폴짝 뛰고,
- * 그 뒤에는 흔들흔들 기다려요. 아이를 누르면 다시 폴짝 뛰어요. 정보 표시용이에요.
+ * 진행 막대 위를 아기가 기어가는 모션. ratio(0~1) 위치까지 기어가서 폴짝 뛰고,
+ * 그 뒤에는 흔들흔들 기다려요. 아기를 누르면 다시 폴짝 뛰어요. 정보 표시용이에요.
  */
 export function WalkingTrack({
   ratio,
@@ -582,34 +583,14 @@ export function WalkingTrack({
         <div className="walking-kid">
           <button
             type="button"
-            aria-label="아이를 누르면 폴짝 뛰어요"
+            aria-label="아기를 누르면 폴짝 뛰어요"
             onClick={() => setHops((n) => n + 1)}
           >
-            <svg
+            <span
               key={hops}
-              className={`walking-body${hops ? " is-hopping" : ""}`}
-              width="36"
-              height="46"
-              viewBox="0 0 36 46"
+              className={`walking-body walking-baby${hops ? " is-hopping" : ""}`}
               aria-hidden="true"
-            >
-              <path d="M17 4 q2 -4 5 -1" className="walking-hair" />
-              <ellipse className="walking-leg-a" cx="12.5" cy="42.5" rx="3.4" ry="2.4" />
-              <ellipse className="walking-leg-b" cx="23.5" cy="42.5" rx="3.4" ry="2.4" />
-              <rect x="9" y="25" width="18" height="16" rx="8" />
-              <ellipse cx="8" cy="28.5" rx="2.6" ry="3.8" transform="rotate(-55 8 28.5)" />
-              <g className="walking-arm">
-                <ellipse cx="28" cy="28.5" rx="2.6" ry="3.8" transform="rotate(55 28 28.5)" />
-              </g>
-              <circle cx="18" cy="15" r="12" />
-              <g className="walking-eyes">
-                <circle cx="13.5" cy="16" r="1.7" />
-                <circle cx="22.5" cy="16" r="1.7" />
-              </g>
-              <circle className="walking-cheek" cx="11" cy="20" r="2.4" />
-              <circle className="walking-cheek" cx="25" cy="20" r="2.4" />
-              <path d="M16 20.5 q2 2 4 0" className="walking-mouth" />
-            </svg>
+            />
           </button>
         </div>
       </div>
@@ -980,7 +961,7 @@ export function AgentTrendBars({ bars, label, compact = false }: {
         const tone = index === 0 ? "is-base" : index === bars.length - 1 ? "is-current" : "";
         return (
           <div className={`agent-bar ${tone}`} key={`${bar.label}-${index}`}>
-            <strong>{manWon(bar.amount)}</strong>
+            <strong>{manWon(bar.amount).split(" ").map((part, partIndex) => <span key={partIndex}>{partIndex > 0 ? " " : ""}{part}</span>)}</strong>
             <i style={{ height: `${Math.max(4, (Math.max(0, bar.amount) / max) * (compact ? 50 : 100))}px` }} />
             <span>{bar.label}</span>
           </div>

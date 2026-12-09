@@ -3,11 +3,15 @@ import { createUuid } from "./uuid";
 import { investmentTypes } from "./investment-policy";
 import { ServerPlanHistory } from "./ServerReviewFlow";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AiBanner, BigNumber, Button, Card, DonutChart, Icon, Notice, WalkingTrack } from "./components";
+import { AiBanner, BigNumber, Button, Card, RatioBar, Icon, Notice, WalkingTrack } from "./components";
 import { financeApi, previewTotals, type AnalysisDraft, type DashboardDetail, type DashboardSummary, type ServerFamily, type ServerFamilyDetail, type ServerConsent, type InvestmentProfile } from "./be2FinanceApi";
 import { money, type Child, type WonService } from "./model";
 import { wonServices } from "./WonServices";
 import type { FlowProps } from "./Registration";
+import { manWon } from "./man-won";
+
+/** 분석 확정 후 하락 알림이 나타나기까지의 최소 시간(ms). 나타난 알림은 누를 때까지 번쩍여요. */
+const REVIEW_REVEAL_MS = 3_000;
 
 export function ServerDashboard({ family, childId, openChild, openGoal, openAnalysis, back, footer, openReview, pendingChildren,
   followUpDraft, onFollowUpDraft, openFollowUp, reviewWaitUntil, openService, openCapsule }: {
@@ -33,6 +37,9 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   const [followUpError, setFollowUpError] = useState("");
   const followUpKey = useRef<string | null>(null);
   const [waitingForReview, setWaitingForReview] = useState(() => reviewWaitUntil > Date.now());
+  // 재무 분석을 확정하고 홈으로 오면, 알림은 최소 REVIEW_REVEAL_MS 뒤에 '번쩍' 효과와 함께 나타나요.
+  const [waitingSince] = useState(() => Date.now());
+  const [flashEvent, setFlashEvent] = useState("");
   const [issue, setIssue] = useState("");
   const [version, retry] = useState(0);
   const [currentMonth] = useState(() => new Date().getMonth() + 1);
@@ -72,11 +79,16 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
       try {
         const updated = await api.dashboard(controller.signal);
         if (controller.signal.aborted) return;
-        setResult(updated);
         if (updated.activeReviewEvent) {
-          setWaitingForReview(false);
+          const eventId = updated.activeReviewEvent.eventId;
+          timer = setTimeout(() => {
+            setResult(updated);
+            setWaitingForReview(false);
+            setFlashEvent(eventId);
+          }, Math.max(0, waitingSince + REVIEW_REVEAL_MS - Date.now()));
           return;
         }
+        setResult(updated);
       } catch {
         if (controller.signal.aborted) return;
       }
@@ -85,7 +97,7 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
     }
     timer = setTimeout(checkForReview, 1500);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [api, childId, reviewWaitUntil]);
+  }, [api, childId, reviewWaitUntil, waitingSince]);
 
   async function startFollowUp() {
     if (!demoEnabled || homeFamily?.myRole !== "OWNER" || !result || "items" in result) return;
@@ -133,7 +145,6 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
       <>
         <div className="dash-pills">
           <span className="dash-pill is-strong">확정한 계획</span>
-          <span className="dash-pill">시연용 저장</span>
         </div>
         <h1 className="dash-title">{result.displayName}의 <span>{result.goal?.goalName ?? "목표"}</span><br />이렇게 준비해요</h1>
         <section className="dash-card">
@@ -156,10 +167,10 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
         </section>
         <section className="dash-card">
           <span className="dash-label">매달 나눠 넣는 금액</span>
-          <div className="dash-split">
-            <DonutChart size={132} thickness={16} label="상품별 월 납입 비율" parts={result.items.map((item, i) => ({ value: item.monthlyAmountKrw, color: chartColors[i % chartColors.length], label: item.productName }))}>
-              <strong>{result.confirmedMonthlyContributionKrw == null ? "—" : (result.confirmedMonthlyContributionKrw / 10000).toLocaleString("ko-KR")}</strong><small>만 원 / 월</small>
-            </DonutChart>
+          <div className="dash-split dash-split-bar">
+            <BigNumber value={result.confirmedMonthlyContributionKrw == null ? "—" : (result.confirmedMonthlyContributionKrw / 10000).toLocaleString("ko-KR")} unit="만 원 / 월" />
+            <RatioBar label={result.items.length ? result.items.map((item) => `${item.productName} ${money(item.monthlyAmountKrw)}`).join(", ") : "월 납입 상품 없음"}
+              parts={result.items.map((item, i) => ({ value: item.monthlyAmountKrw, color: chartColors[i % chartColors.length], label: item.productName }))} />
             <ul className="dash-legend">{result.items.map((item, i) => <li key={item.productId}>
               <i style={{ background: chartColors[i % chartColors.length] }} aria-hidden="true" /><span>{item.productName}</span><span>{money(item.monthlyAmountKrw)}</span>
             </li>)}</ul>
@@ -182,9 +193,13 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   }
   const featured = result.children.find((child) => child.planId && child.goal);
   const isOwner = homeFamily?.myRole === "OWNER";
-  const event = isOwner ? result.activeReviewEvent : null;
+  // 기다리는 동안에는 알림을 감춰 두었다가 정해진 시간에 보여줘요.
+  const event = isOwner && !waitingForReview ? result.activeReviewEvent : null;
   // The March rehearsal uses February 2027 as its latest completed month.
   const followUpConfirmed = result.financeSummary.analysisMonths.some((month) => month >= "2027-02");
+  // 시연에서 '3개월 뒤로 이동'을 확정하면 앱 안의 이번 달은 마지막 분석 달의 다음 달(3월)이에요.
+  const latestAnalysisMonth = [...result.financeSummary.analysisMonths].sort().at(-1);
+  const displayMonth = followUpConfirmed && latestAnalysisMonth ? Number(latestAnalysisMonth.slice(5, 7)) % 12 + 1 : currentMonth;
   const showFollowUp = demoEnabled && isOwner && Boolean(featured) && !event && !followUpConfirmed;
   const provisionalDecrease = followUpDraft
     && followUpDraft.reviewGroups.every((group) => group.classification !== "INCLUDED" || group.totalKrw !== null)
@@ -223,6 +238,10 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
   const confirmedCount = result.children.filter((child) => child.planId).length;
   const available = result.financeSummary.monthlyAvailableKrw;
   const planShare = available > 0 ? Math.min(100, (result.householdMonthlyContributionKrw / available) * 100) : 0;
+  const hasShortfall = result.remainingKrw < 0;
+  const preparedAmount = Math.max(0, available);
+  const shortfallAmount = Math.max(0, -result.remainingKrw);
+  const comparisonMax = Math.max(1, result.householdMonthlyContributionKrw, preparedAmount);
   return (
     <>
       <section className="home-hero home-a-hero">
@@ -237,29 +256,40 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
           </div>
           <h1 className="home-a-title">{featured.displayName}의 미래,<br />
             <b>{ratio != null && ratio >= 1 ? "순조롭게" : "차근차근"}</b> 준비되고 있어요</h1>
-          <div className="home-a-figure">
-            <p className="home-a-percent">{ratio == null ? "—" : (ratio * 100).toFixed(1)}<span>% 예상</span></p>
-            <p className="home-a-goal">{goalMonth} 기준<br />/ 목표 {money(target)}</p>
+          <div className="home-a-summary">
+            <div className="home-a-summary-head">
+              <span>{goalMonth} 목표 달성 예상</span>
+              {ratio != null && <span className="home-a-chip">{ratio >= 1 ? "순조로워요" : "조금 더 필요해요"}</span>}
+            </div>
+            <p className="home-a-percent">{ratio == null ? "—" : Math.round(ratio * 100).toLocaleString("ko-KR")}<span>%</span></p>
+            <WalkingTrack ratio={ratio ?? 0}
+              label={ratio == null ? "예상 달성률을 계산하고 있어요" : `목표 ${money(target)}의 ${Math.round(ratio * 100)}% 예상 달성`}
+              start="지금" end={<b>{goalMonth} 목표</b>} />
+            <div className="home-a-stats">
+              <div><span>매달 모으는 돈</span><b>{featured.confirmedMonthlyContributionKrw == null ? "—" : money(featured.confirmedMonthlyContributionKrw)}</b></div>
+              <div><span>목표</span><b>{money(target)}</b></div>
+              <div><span>예상</span><b>{expected == null ? "—" : money(expected)}</b></div>
+            </div>
           </div>
-          <WalkingTrack ratio={ratio ?? 0}
-            label={ratio == null ? "예상 달성률을 계산하고 있어요" : `목표 ${money(target)}의 ${Math.round(ratio * 100)}% 예상 달성`} />
-          {expected != null && <div className="home-a-forecast">
-            <Icon name="trend" size={20} />
-            <p>이대로면 {goalMonth}에 <b>{money(expected)}</b> 예상</p>
-          </div>}
         </> : <div className="home-welcome">
           <span className="eyebrow">WON FAMILY · 우리 가족의 자산</span>
           <h1>우리 아이의 내일,<br />함께 준비하고 있어요.</h1>
           <p>작은 준비를 한곳에서 차근차근 살펴보세요.</p>
         </div>}
+        <button type="button" className="home-a-plan-detail"
+          onClick={() => featured ? openChild(featured.childId) : openGoal()}>
+          <span>{featured ? `${featured.displayName}의 계획 자세히 보기` : "자녀 목표 설정하기"}</span>
+          <Icon name="arrow" size={18} />
+        </button>
       </section>
       <section className="home-sheet home-a-sheet">
         <div className="home-a-todos-head">
           <h2>이번 달 할 일 <span>{todos.length}</span></h2>
-          <span>{currentMonth}월</span>
+          <span>{displayMonth}월</span>
         </div>
         {todos.map((todo) => (
-          <button type="button" key={todo.key} className={`home-a-todo${"ai" in todo ? " is-ai" : ""}`} onClick={todo.onClick}>
+          <button type="button" key={todo.key} className={`home-a-todo${"ai" in todo ? " is-ai" : ""}${todo.key === flashEvent ? " is-new" : ""}`}
+            onClick={() => { if (todo.key === flashEvent) setFlashEvent(""); todo.onClick(); }}>
             <span className="home-a-todo-icon">{"ai" in todo ? "AI" : <Icon name={todo.icon} size={18} />}</span>
             <span className="home-a-todo-text"><strong>{todo.title}</strong><small>{todo.description}</small></span>
             <Icon name="arrow" size={18} />
@@ -284,16 +314,34 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
             <span className="home-a-chip">가족 공통{investmentType ? ` · ${investmentType.name}` : ""}</span>
           </div>
           <p className={`home-a-money-number${result.overBudget ? " is-negative" : ""}`}>
-            {(result.remainingKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}<span> 만 원 남은 여유 / 월</span>
+            {(result.remainingKrw / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}<span> 만 원 / 월</span>
           </p>
-          <div className="home-a-bar" role="img" aria-label={`월 가용금액 중 자녀 계획 ${Math.round(planShare)}%`}>
-            <span style={{ width: `${planShare}%` }} />
-          </div>
-          <div className="home-a-rows">
-            <div><span>월 가용금액</span><b>{money(available)}</b></div>
-            <div><span>자녀 계획 합계 ({confirmedCount}/{result.children.length + pendingChildren.length}명)</span><b>{money(result.householdMonthlyContributionKrw)}</b></div>
-          </div>
-          {isOwner && <button type="button" className="home-a-link" onClick={openAnalysis}>가구 재무 분석 보기</button>}
+          {hasShortfall ? <>
+            <div className="home-a-budget-comparison" role="img"
+              aria-label={`파란 부분은 마련 가능한 돈 ${manWon(preparedAmount)}, 빨간 부분은 매달 부족한 돈 ${manWon(shortfallAmount)}`}>
+              <div className="home-a-budget-labels">
+                <span>마련 가능한 돈</span><span>매달 부족한 돈</span>
+              </div>
+              <div className="home-a-bar home-a-budget-gap"><span style={{ width: `${preparedAmount / comparisonMax * 100}%` }} /></div>
+              <div className="home-a-budget-values">
+                <b>{manWon(preparedAmount)}</b><b>{manWon(shortfallAmount)}</b>
+              </div>
+            </div>
+            <p className="home-a-shortfall-note">자녀 계획이 월 가용금액을 넘고 있어요.</p>
+            {isOwner && <>
+              <Button className="button primary home-a-adjust-button" onClick={() => event?.direction === "DECREASE" ? openReview(event.eventId) : openAnalysis()}>월 납입액 조정하기</Button>
+              <button type="button" className="home-a-link" onClick={openAnalysis}>가구 재무 분석 보기</button>
+            </>}
+          </> : <>
+            <div className="home-a-bar" role="img" aria-label={`월 가용금액 중 자녀 계획 ${Math.round(planShare)}%`}>
+              <span style={{ width: `${planShare}%` }} />
+            </div>
+            <div className="home-a-rows">
+              <div><span>월 가용금액</span><b>{money(available)}</b></div>
+              <div><span>자녀 계획 합계 ({confirmedCount}/{result.children.length + pendingChildren.length}명)</span><b>{money(result.householdMonthlyContributionKrw)}</b></div>
+            </div>
+            {isOwner && <button type="button" className="home-a-link" onClick={openAnalysis}>가구 재무 분석 보기</button>}
+          </>}
         </div>
 
         <div className="home-a-card">
@@ -324,7 +372,6 @@ export function ServerDashboard({ family, childId, openChild, openGoal, openAnal
           ))}
         </div>}
       </section>
-      {footer(featured ? "내 계획 한눈에 보기" : "자녀 목표 설정하기", () => featured ? openChild(featured.childId) : openGoal())}
     </>
   );
 }
@@ -334,4 +381,4 @@ function koreanMonth(date: string) {
   return year && month ? `${year}년 ${Number(month)}월` : date;
 }
 
-const chartColors = ["var(--color-primary)", "var(--color-primary-mid)", "var(--color-primary-strong)", "var(--color-primary-soft)", "var(--color-level-below)"];
+const chartColors = ["var(--color-chart-1)", "var(--color-chart-2)", "var(--color-chart-3)", "var(--color-chart-4)", "var(--color-chart-5)"];
