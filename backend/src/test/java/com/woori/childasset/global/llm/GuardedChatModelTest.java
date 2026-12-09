@@ -161,6 +161,33 @@ class GuardedChatModelTest {
     }
 
     @Test
+    void localProviderIsAlsoConcurrencyLimited() throws Exception {
+        // 공유 GPU(온프레미스·AWS Ollama)도 프로세스별 동시 호출 상한을 넘기면 대기 없이 AI_BUSY로 끝난다.
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var model = new FakeModel(prompt -> {
+            entered.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return reply(1, 1);
+        });
+        var guarded = guarded(model, LlmProvider.OLLAMA, limits(1000, 1), budget(1000));
+        var first = new Thread(() -> guarded.call(SAFE));
+        first.start();
+        entered.await();
+        try {
+            assertThatThrownBy(() -> guarded.call(SAFE)).hasMessageContaining("AI_BUSY");
+        } finally {
+            release.countDown();
+            first.join();
+        }
+        assertThat(model.calls).hasValue(1);
+    }
+
+    @Test
     void providerErrorsAreMappedToCodesWithoutFallback() {
         var rateLimited = RateLimitException.builder().headers(Headers.builder().build()).build();
         var limited = new FakeModel(prompt -> { throw rateLimited; });

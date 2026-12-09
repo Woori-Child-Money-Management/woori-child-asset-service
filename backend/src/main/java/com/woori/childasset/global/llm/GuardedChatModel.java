@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * 선택한 ChatModel을 감싸 호출 지표를 남기고, 외부 Provider이면 전송 데이터·비용·동시 호출을 제한한다.
+ * 선택한 ChatModel을 감싸 호출 지표를 남기고 동시 호출을 제한한다. 외부 Provider이면 전송 데이터·비용도 제한한다.
  * 다른 Provider로 넘기지 않는다. 오류는 코드만 담은 {@link LlmUnavailableException}으로 바꾼다.
  * 옵션은 원래 모델의 것을 그대로 노출하므로 BE4 Agent의 Tool Calling 흐름은 바뀌지 않는다.
  * 단, Spring AI 2.0.1의 OpenAiChatOptions는 호출별 timeout 기본값(60초)이 클라이언트 설정
@@ -93,9 +93,11 @@ public final class GuardedChatModel implements ChatModel {
     @Override
     public ChatResponse call(Prompt original) {
         Prompt prompt = withCallTimeout(original);
-        if (!provider.external()) return measured(prompt);
-        inspector.inspect(prompt);
-        budget.ensureAvailable();
+        if (provider.external()) {
+            inspector.inspect(prompt);
+            budget.ensureAvailable();
+        }
+        // 동시 호출 상한은 모든 Provider에 건다. 공유 GPU(Ollama)도 동시 요청이 몰리면 전체 응답이 느려진다.
         boolean acquired;
         try {
             acquired = slots.tryAcquire(limits.acquireTimeout().toMillis(), TimeUnit.MILLISECONDS);
@@ -124,8 +126,10 @@ public final class GuardedChatModel implements ChatModel {
             response = delegate.call(prompt);
         } catch (RuntimeException failure) {
             var code = classify(failure);
-            log.warn("LLM call failed provider={} latencyMs={} code={} type={}",
-                    provider.value(), elapsedMs(started), code, failure.getClass().getSimpleName());
+            // root는 터널 단절(ConnectException)과 응답 지연(HttpTimeoutException)을 구분하는 데 쓴다.
+            log.warn("LLM call failed provider={} latencyMs={} code={} type={} root={}",
+                    provider.value(), elapsedMs(started), code, failure.getClass().getSimpleName(),
+                    rootCause(failure).getClass().getSimpleName());
             throw new LlmUnavailableException(code, failure.getClass().getSimpleName(), failure);
         }
         record(response, elapsedMs(started));
@@ -169,6 +173,13 @@ public final class GuardedChatModel implements ChatModel {
         if (unauthorized) return LlmUnavailableException.Code.AI_AUTH_FAILED;
         if (timedOut) return LlmUnavailableException.Code.AI_TIMEOUT;
         return LlmUnavailableException.Code.AI_CALL_FAILED;
+    }
+
+    private static Throwable rootCause(Throwable failure) {
+        Throwable root = failure;
+        for (int depth = 0; root.getCause() != null && root.getCause() != root && depth < 16; depth++)
+            root = root.getCause();
+        return root;
     }
 
     private static long elapsedMs(long started) {

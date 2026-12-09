@@ -50,6 +50,7 @@ GPU Terraform(`security-ai.tf`, `benchmark/`), VPC, ALB, RDS, ASG, 온프레미�
 | `LLM_PROVIDER=none` | ChatModel을 만들지 않는다. AI 검토만 `FAILED`나 503으로 끝나고 일반 금융 API는 정상 동작한다. |
 
 - 값이 없거나 알 수 없는 값이면 기동에 실패한다. 두 starter의 자동 설정은 값이 없으면 모두 켜지기 때문이다.
+- `LLM_TARGET`은 추론 서버 위치 라벨이다. `ollama`는 `local`(기본), `onprem`, `aws` 중 하나이고, `openai`는 `external`만 허용한다. 맞지 않는 조합이면 기동에 실패한다. 동작은 바꾸지 않고, 기동 로그 `LLM provider=… target=… model=… endpoint=…` 한 줄로 두 APP 서버의 설정이 같은지 비교한다. AWS GPU와 온프레미스 GPU는 같은 Ollama Provider를 쓰고 `OLLAMA_BASE_URL`만 다르다.
 - 로컬: `.env`에 `LLM_PROVIDER=openai`와 `OPENAI_API_KEY=...`를 넣고 백엔드를 실행한다. 키는 커밋하지 않는다.
 - AWS: `compose.aws.yml`의 `LLM_PROVIDER`를 바꾼 릴리스를 기존 CD로 배포한다. 두 APP 서버가 같은 compose와 같은 secret을 쓰므로 설정도 같다. compose가 바뀌면 선택적 배포가 backend만 다시 배포한다. secret만 바뀌어도 `secret_files_changed`로 backend가 다시 배포된다.
 
@@ -83,7 +84,9 @@ GPU Terraform(`security-ai.tf`, `benchmark/`), VPC, ALB, RDS, ASG, 온프레미�
 | 위험 | 대응 |
 |---|---|
 | 응답 지연 | `OPENAI_TIMEOUT=20s`, `OPENAI_MAX_RETRIES=1`. Spring AI 2.0.1의 `OpenAiChatOptions`는 호출별 timeout 기본값 60초가 이 설정을 덮어쓴다. 그래서 `GuardedChatModel`이 매 호출 옵션에 설정값을 다시 넣는다(실호출 1ms 테스트로 확인). 호출 한 번은 최대 약 40초(백오프 별도)이고, Agent는 최대 5번 호출하므로 약 200초다. 작업 Lease 5분 안에 끝난다. 다만 서버가 `Retry-After`를 길게 주면 이 계산을 넘을 수 있다. 그때는 기존 Lease·`worker_token` 확인이 중복 저장을 막는다. |
-| Rate Limit (429) | SDK가 429·408·5xx에 한 번 재시도한다. 그래도 실패하면 `AI_RATE_LIMITED`로 처리한다. 프로세스별 동시 호출은 4개이고, 슬롯을 10초 안에 얻지 못하면 `AI_BUSY`로 처리한다. |
+| Ollama 응답 지연·연결 실패 | `OLLAMA_CONNECT_TIMEOUT=5s`, `OLLAMA_READ_TIMEOUT=25s`(`OllamaClientConfiguration`). Spring AI 기본 재시도(10회, 최대 3분 대기)는 Lease를 넘으므로 `spring.ai.retry.max-attempts=1`(재시도 1회), 백오프 1초로 줄였다. 이 설정은 Ollama에만 쓰인다. 호출 한 번은 최대 약 51초, Agent 5번 호출이면 약 255초로 Lease 5분 안에 끝난다. 응답이 멈춘 서버는 `AI_TIMEOUT`, 닫힌 포트(터널 단절 등)는 `AI_CALL_FAILED`로 바로 끝난다(`LlmConfigurationTest`의 루프백 서버 테스트로 확인). 실패 로그의 `root=`로 원인(`ConnectException`, `HttpTimeoutException`)을 구분한다. 모델 첫 적재는 25초보다 길 수 있으므로 GPU 서버에서 미리 적재해 둔다(7장). |
+| Rate Limit (429) | SDK가 429·408·5xx에 한 번 재시도한다. 그래도 실패하면 `AI_RATE_LIMITED`로 처리한다. |
+| 동시 호출 | 모든 Provider에 프로세스별 동시 호출 상한(`LLM_MAX_CONCURRENT_CALLS`, 기본 4)을 건다. 슬롯을 10초 안에 얻지 못하면 `AI_BUSY`로 처리한다. 공유 GPU(`OLLAMA_NUM_PARALLEL=1`)에서는 서버당 1로 낮춰 GPU 대기열을 APP 서버 수 이하로 유지한다. |
 | 비용 | 프로세스별 UTC 일일 토큰 상한은 300,000이다(서버 2대이면 합계 600,000). 상한을 넘으면 호출을 보내지 않고 `AI_BUDGET_EXCEEDED`로 처리한다. 응답을 받은 뒤 집계하므로 마지막 호출만큼은 넘을 수 있다. 계정 전체 상한은 OpenAI 프로젝트 예산으로 건다. |
 | 인증 실패 | `AI_AUTH_FAILED`. 키 값과 응답 본문은 로그에 남기지 않는다. |
 | AI 장애 | 오류는 `LlmUnavailableException`(503, 코드만 포함)으로 바뀐다. 비동기 검토는 기존대로 `FAILED/CALCULATION_FAILED`로 끝나고, 증액 후보 API는 503으로 응답한다. 일반 금융 API는 ChatModel을 쓰지 않으므로 영향이 없다. |
@@ -97,10 +100,16 @@ GPU Terraform(`security-ai.tf`, `benchmark/`), VPC, ALB, RDS, ASG, 온프레미�
 - API 키는 Secrets Manager → `prepare-secrets.sh` → `/opt/cmm/secrets/backend.env`(0600) → backend 컨테이너 `env_file` 순서로만 전달한다. Git, 프런트엔드, Docker 이미지, 로그에는 넣지 않는다. 키 형식이 맞지 않으면 배포가 실패한다.
 - `store=false`로 OpenAI의 대화 저장을 요청하지 않는다.
 
-## 7. GPU 승인 이후 Ollama 전환 절차
+## 7. AWS GPU(Option A) Ollama 전환 절차
 
-1. 기존 GPU Terraform(`security-ai.tf`)으로 Private GPU EC2와 Ollama를 띄우고, 모델 `qwen3.5:9b-q4_K_M`을 준비한다.
-2. `compose.aws.yml`의 backend 환경 변수를 `LLM_PROVIDER: "ollama"`, `OLLAMA_BASE_URL: "http://<private-ip>:11434"`로 바꾼 PR을 배포한다.
+2026-12-09 진행 상태: 1단계는 완료했다(사용자 승인 후 Terraform apply). 2단계 compose 변경과 배포, 3단계 Agent 측정은 남았다.
+
+1. `infra/aws/terraform/prod/ai_gpu.tf`로 Private GPU EC2를 만든다. 기존 `security-ai.tf`의 AI SG(APP SG에서만 11434 허용)를 쓰고, IAM은 SSM 권한만 준다. Bootstrap(`templates/ai-user-data.sh`)은 체크섬을 고정한 Ollama v0.40.21을 설치하고 `qwen3.5:9b-q4_K_M`을 받는다. `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`, context 8192, `OLLAMA_KEEP_ALIVE=-1`로 두고, `ollama-warmup.service`가 부팅·재시작 때마다 모델을 미리 적재한다.
+   - 결과: `i-095c217f7766dfd5b`(g4dn.xlarge, Tesla T4 16GB), `http://10.0.11.144:11434`(`terraform output aws_ai_ollama_base_url`). 33/33 레이어가 GPU에 적재됐다(VRAM 약 6.6GB).
+   - 실측: 처음 적재는 약 68초였고 첫 응답은 120초를 넘었다. 미리 적재한 뒤 Ollama 재시작부터 준비까지 8초였다. APP-A·APP-C 호스트와 운영 backend 컨테이너에서 `/api/tags` 200을 확인했다. 일반 추론은 1.0–1.3초, Tool Calling은 10/10 성공(각 약 1.45–1.77초, 인자 `monthlyAmountKrw=50000`, `remainingMonths=9`)이었다. 모의 프롬프트로 Ollama를 직접 호출한 측정이며, Agent 전체 측정은 3단계에서 한다.
+   - Bootstrap은 생성 때만 실행된다. 템플릿을 바꿔도 실행 중인 인스턴스는 교체하지 않는다(`ignore_changes`). 같은 변경은 SSM으로 적용한다. 인스턴스를 교체하면 사설 IP가 바뀌므로 compose의 `OLLAMA_BASE_URL`도 함께 바꾼다.
+   - 비용: 서울 온디맨드 시간당 $0.647이다. 쓰지 않을 때는 인스턴스를 중지할 수 있다(EBS 유지, 다시 켜면 미리 적재가 자동으로 실행된다). 제거는 `aws_ai_gpu_enabled=false` plan을 승인받아 적용한다.
+2. `compose.aws.yml`의 backend 환경 변수를 `LLM_PROVIDER: "ollama"`, `LLM_TARGET: "aws"`, `OLLAMA_BASE_URL: "http://10.0.11.144:11434"`, `LLM_MAX_CONCURRENT_CALLS: "1"`로 바꾼 PR을 배포한다. OpenAI 전용 값(`OPENAI_MODEL`, 단가)은 남겨도 쓰이지 않는다.
 3. 같은 검증 항목(Tool Calling, 계산 일치, 동시 1·2·4명, 처리 시간)을 Ollama로 다시 측정한다.
 4. 문제가 없으면 Secrets Manager의 `cmm/prod/ai/openai`를 삭제하거나 키를 폐기한다. 이 단계도 승인 후 진행한다. IAM 정책은 남아도 secret이 없으면 효과가 없다.
 5. 되돌릴 때는 `LLM_PROVIDER`만 다시 바꿔 배포한다.

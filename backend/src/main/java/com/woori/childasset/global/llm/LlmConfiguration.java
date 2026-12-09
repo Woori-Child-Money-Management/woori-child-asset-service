@@ -19,6 +19,7 @@ import java.time.Duration;
 @Configuration(proxyBeanMethods = false)
 public class LlmConfiguration {
     static final String PROVIDER_PROPERTY = "spring.ai.model.chat";
+    static final String TARGET_PROPERTY = "llm.target";
 
     @Bean
     static BeanPostProcessor llmGuardPostProcessor(Environment environment) {
@@ -46,9 +47,12 @@ public class LlmConfiguration {
                     ? Binder.get(environment).bind("spring.ai.openai.timeout", Duration.class)
                             .orElse(Duration.ofSeconds(60))
                     : null;
-            log.info("LLM provider={} model={} external={} callTimeout={} dailyTokenLimit={} maxConcurrentCalls={}",
-                    provider.value(), modelName(environment, provider), provider.external(), callTimeout,
-                    limits.dailyTokenLimit(), limits.maxConcurrentCalls());
+            String target = selectedTarget(environment, provider);
+            // APP 서버마다 이 한 줄을 비교해 Provider·위치·모델·주소가 같은지 확인한다. 키 값은 출력하지 않는다.
+            log.info("LLM provider={} target={} model={} endpoint={} external={} callTimeout={} dailyTokenLimit={}"
+                            + " maxConcurrentCalls={}",
+                    provider.value(), target, modelName(environment, provider), endpoint(environment, provider),
+                    provider.external(), callTimeout, limits.dailyTokenLimit(), limits.maxConcurrentCalls());
         }
 
         @Override
@@ -69,6 +73,37 @@ public class LlmConfiguration {
             // 빈 키는 SDK가 인증 없는 호출로 처리하므로 기동 단계에서 막는다. 키 값은 출력하지 않는다.
             throw new IllegalStateException("LLM_PROVIDER=openai에는 OPENAI_API_KEY가 필요합니다.");
         return provider;
+    }
+
+    /**
+     * 추론 서버 위치 라벨(LLM_TARGET). Provider와 분리해 기록하고 조합만 검증한다.
+     * ollama: local | onprem | aws (기본 local), openai: external (기본 external), none: 무시.
+     * 위치는 주소로만 바뀌므로 동작은 같고, 잘못된 조합은 기동 단계에서 막는다.
+     */
+    static String selectedTarget(Environment environment, LlmProvider provider) {
+        String raw = environment.getProperty(TARGET_PROPERTY, "").trim().toLowerCase(java.util.Locale.ROOT);
+        return switch (provider) {
+            case NONE -> raw.isEmpty() ? "none" : raw;
+            case OLLAMA -> {
+                if (raw.isEmpty()) yield "local";
+                if (!java.util.Set.of("local", "onprem", "aws").contains(raw))
+                    throw new IllegalStateException("LLM_PROVIDER=ollama의 LLM_TARGET은 local, onprem, aws 중 하나여야 합니다: " + raw);
+                yield raw;
+            }
+            case OPENAI -> {
+                if (!raw.isEmpty() && !raw.equals("external"))
+                    throw new IllegalStateException("LLM_PROVIDER=openai의 LLM_TARGET은 external이어야 합니다: " + raw);
+                yield "external";
+            }
+        };
+    }
+
+    private static String endpoint(Environment environment, LlmProvider provider) {
+        return switch (provider) {
+            case OLLAMA -> environment.getProperty("spring.ai.ollama.base-url", "");
+            case OPENAI -> environment.getProperty("spring.ai.openai.base-url", "default");
+            case NONE -> "";
+        };
     }
 
     private static String modelName(Environment environment, LlmProvider provider) {
