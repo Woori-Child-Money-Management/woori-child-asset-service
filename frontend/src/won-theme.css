@@ -361,7 +361,7 @@ body { letter-spacing: -0.01em; }
   color: var(--color-primary);
 }
 :root .home-a-summary .home-a-percent span { font-size: 20px; font-weight: 700; }
-:root .home-a-summary .walking-track { margin-top: 0; gap: 6px; }
+:root .home-a-summary .walking-track { margin-top: -26px; gap: 6px; }
 :root .home-a-summary .walking-lane { height: 58px; }
 :root .home-a-summary .walking-bar { height: 10px; background: var(--color-primary-soft); }
 :root .home-a-summary .walking-bar span { background: linear-gradient(90deg, var(--color-brand), var(--color-chart-4)); }
