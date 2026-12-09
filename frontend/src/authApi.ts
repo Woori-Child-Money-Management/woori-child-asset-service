@@ -49,7 +49,8 @@ async function authPost(path: string, body?: object) {
   if (!csrf.ok) {
     throw new AuthError(csrf.status, "로그인 요청을 준비하지 못했어요. 다시 시도해 주세요.");
   }
-  const cookieName = import.meta.env.DEV && ["localhost", "127.0.0.1"].includes(window.location.hostname)
+  // Vite's proxy scopes cookies by port on every host, including LAN phone access.
+  const cookieName = import.meta.env.DEV
     ? devAuthCookieName("XSRF-TOKEN", window.location.port) : "XSRF-TOKEN";
   const cookie = document.cookie.split("; ").find((entry) => entry.startsWith(`${cookieName}=`));
   if (!cookie) throw new AuthError(403, "브라우저에서 쿠키를 허용한 뒤 다시 시도해 주세요.");

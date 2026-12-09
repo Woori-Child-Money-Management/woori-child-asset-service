@@ -2,6 +2,7 @@ import { createUuid } from "./uuid";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ChatComposer from "./ChatComposer";
+import AiReductionCard from "./AiReductionCard";
 import { AccentTitle, AgentBubble, AgentCaption, AgentCard, AgentCheck, AgentChoices, AgentCompareRow, AgentEquation, AgentFlow, AgentNumber, AgentProductRow, AgentProgress, AgentTag, AgentTrendBars, AmountStepper, Button, Icon, KeyValueRow, Notice } from "./components";
 import { financeApi, type DashboardSummary, type ServerFamily } from "./be2FinanceApi";
 import { reviewApi, type ReviewChatReply, type ReviewDecision, type ReviewEvent, type ReviewOption, type ChangeHistory } from "./be4ReviewApi";
@@ -10,12 +11,14 @@ import { manWon, manWonParts } from "./man-won";
 import { agentTerms } from "./agent-terms";
 import { WonField } from "./PlanControls";
 import type { FlowProps } from "./Registration";
+import type { ServerReviewStage, ReviewPreviewOrigin } from "./review-navigation";
 
-export type ServerReviewStage = "surplus-proposal" | "replan-compare" | "replan-products" | "replan-adjust" | "replan-complete";
+export type { ServerReviewStage } from "./review-navigation";
 
-export default function ServerReviewFlow({ family, eventId, back, footer, stage, setStage, onBusyChange }: {
+export default function ServerReviewFlow({ family, eventId, back, footer, stage, setStage, previewFrom, onBusyChange }: {
   family: ServerFamily; eventId: string; back: () => void; footer: FlowProps["footer"];
   stage: ServerReviewStage; setStage: (stage: ServerReviewStage) => void; onBusyChange: (busy: boolean) => void;
+  previewFrom: ReviewPreviewOrigin;
 }) {
   const api = useMemo(() => reviewApi(family), [family]);
   const [event, setEvent] = useState<ReviewEvent>();
@@ -81,14 +84,17 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
   const preparing = currentReview?.proposalStatus === "PREPARING";
   const busyOrPreparing = busy || preparing;
   // 새 메시지가 생기면 그 메시지의 시작 위치까지만 부드럽게 내려가요(페이지 끝으로 한 번에 점프하지 않게).
+  const previousChatStage = useRef(stage);
   useEffect(() => {
+    const stageChanged = previousChatStage.current !== stage;
+    previousChatStage.current = stage;
+    if (stage !== "surplus-proposal" || stageChanged) return;
     if (!messages.length && !typing && intro < 2) return;
     chatEnd.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
-  }, [messages.length, typing, readyOptions.length, preparing, intro]);
+  }, [stage, messages.length, typing, readyOptions.length, preparing, intro]);
   function showStage(next: ServerReviewStage) {
     setError("");
     setStage(next);
-    window.scrollTo(0, 0);
   }
   const target = household?.children.find((candidate) => candidate.childId === child);
   const validBudget = /^\d+$/.test(amount) && Number.isSafeInteger(Number(amount)) && Number(amount) >= 0 && Number(amount) < (target?.confirmedMonthlyContributionKrw ?? 0);
@@ -283,6 +289,7 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
       const ratio = goal.targetAmountKrw > 0 ? (expected / goal.targetAmountKrw) * 100 : 0;
       return <AgentCard title={`${target.displayName}의 ${goal.goalName}`}
         aside={<span className="agent-caption">목표 {manWon(goal.targetAmountKrw)}</span>}>
+        <p className="agent-goal-summary">수정된 계획대로라면 <b>{option.comparison.targetDate.slice(0, 4)}년</b>에는<br /><b>{won(expected)}</b>이 모여요.</p>
         <AgentNumber label="목표일 예상 금액" value={manWonParts(expected)[0]} unit={manWonParts(expected)[1]}
           caption={option.comparison.beforeExpectedAmountKrw != null ? `지금 계획이면 ${manWon(option.comparison.beforeExpectedAmountKrw)}` : undefined} />
         <AgentProgress ratio={ratio} left={`목표의 ${Math.round(ratio * 10) / 10}%`}
@@ -304,7 +311,7 @@ export default function ServerReviewFlow({ family, eventId, back, footer, stage,
           onChange={(checked) => setAgreed({ ...agreed, [term.id]: checked })} />
       ))}
     </AgentCard>
-    <button type="button" className="agent-link-button" disabled={busy} onClick={() => showStage("replan-compare")}>
+    <button type="button" className="agent-link-button" disabled={busy} onClick={() => showStage(previewFrom)}>
       <Icon name="back" size={16} />제안으로 돌아가기
     </button>
     <AgentCaption>지금 계산 가정에 따른 예시예요. 실제 수령액을 보장하지 않아요.</AgentCaption>
@@ -539,31 +546,44 @@ function OptionCard({ option, index, selected, onSelect, selectLabel = "이 조�
 }) {
   const c = option.comparison;
   const amount = (value: number | null) => value == null ? "—" : manWon(value);
-  return <AgentCard className={selected && index !== undefined ? "replan-comparison-card" : ""}
+  if (option.strategy === "AI_ALLOCATION") return <AiReductionCard option={option} disabled={disabled}
+    onSelect={onSelect} selectLabel={selectLabel} householdMonthly={householdMonthly} showForecast={showForecast} />;
+  return <AgentCard className={`agent-option-card${selected && index !== undefined ? " replan-comparison-card" : ""}`}
     title={index !== undefined ? (strategyName[option.strategy ?? ""] ?? `조정안 ${index + 1}`)
       : option.strategy === "AI_ALLOCATION" ? "AI 맞춤안" : "바꾸면 이렇게 돼요"}
     aside={option.strategy === "AI_ALLOCATION" ? <AgentTag>AI 맞춤</AgentTag>
       : index !== undefined ? <>{index === 0 && option.strategy !== "DIRECT" && <AgentTag>AI 추천</AgentTag>}{selected && <AgentTag>선택됨</AgentTag>}</> : undefined}>
-    <AgentCompareRow label="매달 넣는 돈" before={manWon(c.beforeMonthlyKrw)} after={manWon(c.afterMonthlyKrw)} accent />
-    {showForecast && <>
-      <AgentCompareRow label="목표일 예상 금액"
-        before={c.beforeExpectedAmountKrw == null ? undefined : manWon(c.beforeExpectedAmountKrw)} after={amount(c.afterExpectedAmountKrw)} />
-      <AgentCompareRow label="목표까지 부족" before={c.beforeShortfallKrw == null ? undefined : manWon(c.beforeShortfallKrw)} after={amount(c.afterShortfallKrw)} />
-    </>}
+    <div className="agent-option-monthly"><AgentNumber label="매달 넣는 돈" accent value={manWonParts(c.afterMonthlyKrw)[0]} unit={manWonParts(c.afterMonthlyKrw)[1]}
+      caption={<>현재 {manWon(c.beforeMonthlyKrw)}{c.beforeMonthlyKrw > c.afterMonthlyKrw
+        ? <>보다 <b>{manWon(c.beforeMonthlyKrw - c.afterMonthlyKrw)} 줄어요</b></> : "을 유지해요"}</>} /></div>
+    {showForecast && <div className="agent-option-forecast">
+      <dl>
+        {[
+          { label: "목표일 예상 금액", before: c.beforeExpectedAmountKrw, after: c.afterExpectedAmountKrw },
+          { label: "목표까지 부족한 금액", before: c.beforeShortfallKrw, after: c.afterShortfallKrw },
+        ].map(({ label, before, after }) => <div key={label}>
+          <dt>{label}</dt>
+          <dd><b><span className="sr-only">변경 후 </span>{amount(after)}</b>
+            {before != null && after != null && <small>현재 {amount(before)}{after === before
+              ? "을 유지해요" : <>에서 {after < before ? "감소" : "증가"}</>}</small>}
+          </dd>
+        </div>)}
+      </dl>
+    </div>}
     {householdMonthly != null && householdMonthly > c.beforeMonthlyKrw && <AgentCompareRow label="가구 전체 매달 넣는 돈"
       after={manWon(householdMonthly - c.beforeMonthlyKrw + c.afterMonthlyKrw)} />}
     <div>
       {c.changes.map((change, i) => <AgentProductRow key={change.planItemId}
-        name={change.productName ?? `변경 상품 ${i + 1}`} tag="감액"
-        before={change.beforeMonthlyKrw.toLocaleString("ko-KR")} after={won(change.afterMonthlyKrw)} accent />)}
+        name={change.productName ?? `변경 상품 ${i + 1}`} comparison
+        before={won(change.beforeMonthlyKrw)} after={won(change.afterMonthlyKrw)} accent />)}
       {(c.kept ?? []).map((item, i) => <AgentProductRow key={item.planItemId}
-        name={item.productName ?? `유지 상품 ${i + 1}`} tag="유지" after={won(item.afterMonthlyKrw)} />)}
+        name={item.productName ?? `유지 상품 ${i + 1}`} comparison after={won(item.afterMonthlyKrw)} />)}
     </div>
     {c.explanation === "보호자 직접 비교"
       ? <p className="agent-note">직접 고친 금액으로 비교했어요.</p>
       : <details className="agent-why"><summary>{option.strategy === "AI_ALLOCATION" ? "이렇게 나눈 기준"
           : c.explanation.startsWith("비교용") ? "이 안은 어떻게 계산했나요" : "AI가 이 안을 고른 이유"}</summary><p>{c.explanation}</p></details>}
-    {onSelect && <Button variant="secondary" disabled={disabled || !option.canConfirm} onClick={onSelect}>{selectLabel}</Button>}
+    {onSelect && <Button disabled={disabled || !option.canConfirm} onClick={onSelect}>{selectLabel}</Button>}
   </AgentCard>;
 }
 
