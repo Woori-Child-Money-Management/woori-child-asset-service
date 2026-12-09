@@ -69,10 +69,31 @@ class DemoAccountEmailMigrationIntegrationTests {
                 SELECT id, password_hash, display_name, status, created_at FROM users
                 WHERE id IN (?, ?) ORDER BY id
                 """, momId, dadId)).isEqualTo(originalUsers);
-        assertThat(jdbc.queryForList("SELECT * FROM family_members ORDER BY family_id, user_id"))
-                .isEqualTo(originalMembers);
-        assertThat(jdbc.queryForList("SELECT * FROM families ORDER BY id")).isEqualTo(originalFamilies);
-        assertThat(jdbc.queryForList("SELECT * FROM finance_connections ORDER BY id"))
-                .isEqualTo(originalConnections);
+        // V12 이메일 변경은 기존 행을 바꾸지 않는다. V13은 시연 가구 2~5(4가구)만 추가한다.
+        var members = jdbc.queryForList("SELECT * FROM family_members ORDER BY family_id, user_id");
+        assertThat(members).containsAll(originalMembers);
+        assertThat(added(members, originalMembers, "family_id")).containsExactlyElementsOf(ADDITIONAL_FAMILIES);
+
+        var families = jdbc.queryForList("SELECT * FROM families ORDER BY id");
+        assertThat(families).containsAll(originalFamilies);
+        assertThat(added(families, originalFamilies, "id")).containsExactlyElementsOf(ADDITIONAL_FAMILIES);
+
+        var connections = jdbc.queryForList("SELECT * FROM finance_connections ORDER BY id");
+        assertThat(connections).containsAll(originalConnections).hasSize(originalConnections.size() * 5);
+        assertThat(added(connections, originalConnections, "user_id"))
+                .allMatch(user -> user.matches("d2be2612-0000-4000-8000-000000000[2-5]1[12]"));
+    }
+
+    /** V13__seed_additional_demo_families.sql이 추가하는 시연 가구. */
+    private static final java.util.List<String> ADDITIONAL_FAMILIES = java.util.List.of(
+            "d2be2612-0000-4000-8000-000000000201",
+            "d2be2612-0000-4000-8000-000000000301",
+            "d2be2612-0000-4000-8000-000000000401",
+            "d2be2612-0000-4000-8000-000000000501");
+
+    private static java.util.List<String> added(java.util.List<java.util.Map<String, Object>> after,
+                                                java.util.List<java.util.Map<String, Object>> before, String column) {
+        return after.stream().filter(row -> !before.contains(row))
+                .map(row -> String.valueOf(row.get(column))).distinct().sorted().toList();
     }
 }
