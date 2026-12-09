@@ -279,6 +279,13 @@ class GitPackageTest(unittest.TestCase):
         self.assertNotEqual(before["fingerprint"], after["fingerprint"])
         self.assertEqual(len(after["files"]), 1)
 
+    def test_migration_readme_does_not_change_database_fingerprint(self):
+        before = lib.migration_snapshot(self.commit)
+        path = self.root / "backend/src/main/resources/db/README.md"
+        path.parent.mkdir(parents=True)
+        path.write_text("documentation", encoding="utf-8")
+        self.assertEqual(before['fingerprint'], lib.migration_snapshot(self.save())['fingerprint'])
+
 
 class FakeAWS:
     """Small stateful AWS model: CAS writes, targets, ASG and SSM invocations."""

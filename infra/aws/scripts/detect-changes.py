@@ -83,6 +83,8 @@ def affects_shared_backend(path):
 
 
 def affects_service(service, path):
+    if is_readme(path):
+        return False
     if service == "backend":
         return (
             affects_shared_backend(path)
@@ -107,6 +109,10 @@ def affects_service(service, path):
         )
 
     raise ValueError(f"Unknown service: {service}")
+
+
+def is_readme(path):
+    return path.rsplit("/", 1)[-1].lower() == "readme.md"
 
 
 def main():
@@ -205,7 +211,7 @@ def main():
     deployment_changes = sorted(
         path
         for path in artifact_files
-        if path.startswith(DEPLOY_PREFIX)
+        if path.startswith(DEPLOY_PREFIX) and not is_readme(path)
     )
 
     result["artifact_changed"] = bool(
@@ -227,7 +233,7 @@ def main():
             base_sha,
             target_sha,
         ):
-            if (
+            if not is_readme(path) and (
                 path.startswith(
                     "backend/src/main/resources/db/"
                 )

@@ -195,6 +195,16 @@ class DetectChangesIntegrationTest(unittest.TestCase):
         self.assert_builds(result, ["frontend"])
         self.assertTrue(result["deployment_required"])
 
+    def test_readmes_inside_build_deploy_and_migration_contexts(self):
+        for path in ("frontend/README.md", "backend/src/main/resources/db/README.md", "infra/aws/deploy/README.md"):
+            self.write(path, "documentation only")
+        self.commit("context documentation")
+        result = self.detect()
+        self.assert_builds(result, [])
+        self.assertFalse(result["artifact_changed"])
+        self.assertFalse(result["migration_review_required"])
+        self.assertFalse(result["deployment_required"])
+
     def test_multiple_commits_since_release(self):
         self.write("frontend/src/App.tsx", "updated")
         self.commit("frontend update")

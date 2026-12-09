@@ -129,6 +129,11 @@ class DetectChangesTest(unittest.TestCase):
             [],
         )
 
+    def test_readme_in_service_and_named_contexts(self):
+        self.assert_affected_services(
+            ["frontend/README.md", "backend/README.md",
+             "backend/src/main/resources/db/README.md", "infra/aws/deploy/README.md"], [])
+
     def test_terraform(self):
         self.assert_affected_services(
             ["infra/aws/terraform/prod/compute.tf"],

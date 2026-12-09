@@ -123,6 +123,8 @@ def migration_snapshot(commit):
         if mode not in (b"100644", b"100755") or kind != b"blob":
             raise ValueError("Linked migration files are forbidden")
         name = path.decode()
+        if name.rsplit("/", 1)[-1].lower() == "readme.md":
+            continue
         data = git("cat-file", "blob", oid.decode())
         entries[name] = checksum(data)
         if re.search(r"/(migration|migration-local)/[VR][^/]+\.sql$", name):
